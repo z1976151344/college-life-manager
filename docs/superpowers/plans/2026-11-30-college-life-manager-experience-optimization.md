@@ -203,7 +203,7 @@
 - [x] Point favicon, Apple touch icon, manifest, and offline app shell at the new variants; bump the cache identifier to v34.
 - [x] Run the Playwright/Edge regression suite and confirm all 62 checks pass.
 - [x] Review the light/dark mobile screenshots and icon assets.
-- [ ] Publish to main and confirm the live icon, cache version, and category UI.
+- [x] Publish to main and confirm the live icon, cache version, and category UI.
 
 ## Self-review
 
