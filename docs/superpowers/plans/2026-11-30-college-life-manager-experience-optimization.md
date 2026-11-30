@@ -205,12 +205,36 @@
 - [x] Review the light/dark mobile screenshots and icon assets.
 - [x] Publish to main and confirm the live icon, cache version, and category UI.
 
+### Task 12: Fix mobile disclosure, date details, splash palette, and glass surfaces
+
+**Files:**
+- Modify: index.html, service-worker.js, tools/e2e.mjs, tools/screenshot.mjs
+- Add: icons/icon-splash-violet-512.png
+- Modify: spec and plan documents
+
+**Interfaces:**
+- Statistics category rows use explicit buttons with synchronized `aria-expanded`, `aria-controls`, visible label, and hidden detail state.
+- Recorded-day rows reveal only ledger entries for that date, including category, amount, and optional note.
+- Liquid-glass surfaces retain a sufficiently opaque base and system preference fallbacks.
+
+- [x] Replace the unreliable native category disclosure with an explicit button and verify actual open/close behavior through mobile touch taps.
+- [x] Add expandable daily ledger details with 52px row targets and safe text rendering for notes.
+- [x] Recolor the splash artwork toward violet/teal while preserving the original Z + LIFE silhouette and existing animation timing.
+- [x] Apply restrained glass highlights to cards, date details, and bottom navigation; respect reduced motion and reduced transparency.
+- [x] Remove the duplicate dark-mode amount-input focus outline and add a computed-style regression check.
+- [x] Add tests for valid button content, mobile opening/collapsing, real ledger details, glass readability, and splash palette pixels.
+- [x] Audit screenshot output in light/dark themes and on narrow mobile layouts; fix any visible focus or hierarchy issues found.
+- [x] Run the complete Playwright/Edge suite: 125 checks passed, 0 failed; run syntax and diff checks.
+- [x] Bump Service Worker cache identifier to v35 and prepare the verified deployment.
+
 ## Self-review
 
 - Spec coverage: achievement removal and data retention are covered in Task 2; navigation in Task 2; categories in Task 3; statistics in Task 4; insight and assistant in Task 5; visual and cache requirements in Task 6; regression checks and deployment in Tasks 1 and 7.
 - Historical data: no task rewrites prior expense records or deletes achievement storage keys.
 - Protected visuals: every task inherits the constraint to preserve splash, Z + LIFE, dark mode, and established animation.
 - Desktop/PWA icon recoloring affects only new icon variants; the original source asset and splash icon remain unchanged.
-- Category disclosure retains native semantics, with a visible 48px touch control and touch regression coverage.
+- Category disclosure uses a button with a visible 50px target and mobile-touch regression coverage; recorded-day rows expose true ledger details.
 - Stage summaries derive from ledger entries; the old manual-summary key is removed on startup and excluded from backup restore/export.
+- The latest focus-style regression checks computed outline and shadow, so nested input focus indicators cannot silently return.
+- Glass surfaces preserve opaque/reduced-transparency fallbacks and do not change the established splash timing.
 - No schema or dependency additions are planned.

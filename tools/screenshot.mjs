@@ -114,6 +114,7 @@ async function capturePage(name) {
   for (const theme of ['light', 'dark']) {
     await setTheme(theme);
     await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: path.join(OUT, name + '-' + theme + '-viewport.png') });
     await page.screenshot({ path: path.join(OUT, name + '-' + theme + '.png'), fullPage: true });
   }
 }
@@ -121,6 +122,16 @@ async function capturePage(name) {
 await capturePage('home');
 await page.locator('.nav-button[data-page="statsPage"]').click();
 await capturePage('stats');
+for (const theme of ['light', 'dark']) {
+  await setTheme(theme);
+  const dayToggle = page.locator('#recordedDayTrend .recorded-day-toggle').first();
+  await dayToggle.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  await dayToggle.click();
+  await page.waitForTimeout(80);
+  await page.screenshot({ path: path.join(OUT, 'stats-day-expanded-' + theme + '-viewport.png') });
+  await page.screenshot({ path: path.join(OUT, 'stats-day-expanded-' + theme + '.png'), fullPage: true });
+}
+await page.evaluate(() => window.scrollTo(0, 0));
 await page.locator('#openInsightButton').click();
 await capturePage('insights');
 await page.locator('#backToStatsButton').click();
@@ -134,6 +145,8 @@ await page.locator('#expenseDateDisclosure > summary').click();
 await page.screenshot({ path: path.join(OUT, 'record-date-expanded-dark.png'), fullPage: true });
 await page.locator('#expenseDateDisclosure > summary').click();
 await capturePage('record');
+await page.locator('#amountInput').focus();
+await page.screenshot({ path: path.join(OUT, 'record-amount-focused-dark-viewport.png') });
 
 await context.close();
 await browser.close();

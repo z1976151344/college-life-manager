@@ -279,6 +279,11 @@
       background: var(--card);
     }
 
+    .stat-card {
+      background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.08) 38%, rgba(139, 92, 246, 0.025));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68), 0 8px 20px rgba(24, 32, 47, 0.035);
+    }
+
     .stats-section {
       margin-bottom: 14px;
     }
@@ -432,8 +437,8 @@
     }
 
     .amount-input:focus-within {
-      border-color: var(--blue);
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+      border-color: var(--brand);
+      box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.14);
     }
 
     .amount-input .currency {
@@ -500,21 +505,25 @@
       min-height: 52px;
       border: 0;
       border-radius: 12px;
-      background: var(--blue);
+      background: linear-gradient(135deg, #8b5cf6 0%, #742fe3 58%, #6425c8 100%);
       color: #ffffff;
       font-size: 16px;
       font-weight: 700;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 8px 20px rgba(109, 40, 217, 0.16);
+      transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease;
     }
 
     .primary-button:active {
-      background: var(--blue-dark);
+      transform: translateY(1px);
+      filter: brightness(0.94);
+      box-shadow: inset 0 2px 6px rgba(32, 15, 77, 0.2);
     }
 
     .hint {
       margin: 12px 0 0;
       color: var(--muted);
       font-size: 13px;
-      line-height: 1.6;
+      line-height: 1.45;
     }
 
     .text-input {
@@ -530,8 +539,8 @@
 
     .text-input:focus {
       outline: 0;
-      border-color: var(--blue);
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+      border-color: var(--brand);
+      box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.14);
     }
 
     .date-disclosure {
@@ -546,7 +555,7 @@
       padding: 0 14px;
       border: 1px solid var(--line);
       border-radius: 12px;
-      background: var(--card);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.04) 70%), var(--card);
       color: var(--text);
       cursor: pointer;
       list-style: none;
@@ -715,6 +724,12 @@
       border: 1px solid var(--line);
       border-radius: 14px;
       background: var(--card);
+    }
+
+    .card,
+    .budget-card {
+      background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.08) 38%, rgba(139, 92, 246, 0.025));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68), 0 8px 20px rgba(24, 32, 47, 0.035);
     }
 
     .budget-card-head {
@@ -988,16 +1003,23 @@
 
     .stats-category-summary {
       display: block;
+      width: 100%;
       min-height: 50px;
       padding: 12px 2px;
+      border: 0;
+      background: transparent;
+      color: inherit;
       cursor: pointer;
-      list-style: none;
+      font: inherit;
+      text-align: left;
       touch-action: manipulation;
       -webkit-tap-highlight-color: rgba(139, 92, 246, 0.16);
     }
 
-    .stats-category-summary::-webkit-details-marker {
-      display: none;
+    .stats-category-summary:focus-visible,
+    .recorded-day-toggle:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
     }
 
     .stats-category-summary:active {
@@ -1015,12 +1037,14 @@
       padding: 0 14px;
       border: 1px solid rgba(91, 33, 182, 0.24);
       border-radius: 14px;
-      background: rgba(139, 92, 246, 0.08);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.42), rgba(139, 92, 246, 0.09) 72%);
       color: var(--blue-dark);
       font-size: 14px;
       font-weight: 650;
       line-height: 1;
-      transition: background-color 140ms ease, border-color 140ms ease;
+      pointer-events: none;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68), 0 4px 12px rgba(91, 33, 182, 0.07);
+      transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
     }
 
     .stats-category-toggle::after {
@@ -1034,12 +1058,12 @@
       transition: transform 140ms ease;
     }
 
-    .stats-category[open] .stats-category-toggle {
+    .stats-category[data-open="true"] .stats-category-toggle {
       border-color: rgba(91, 33, 182, 0.38);
-      background: rgba(139, 92, 246, 0.14);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.48), rgba(139, 92, 246, 0.15) 72%);
     }
 
-    .stats-category[open] .stats-category-toggle::after {
+    .stats-category[data-open="true"] .stats-category-toggle::after {
       transform: rotate(225deg) translate(-2px, -1px);
     }
 
@@ -1063,6 +1087,11 @@
       display: grid;
       gap: 8px;
       padding: 0 2px 14px 12px;
+    }
+
+    .stats-subcategory-list[hidden],
+    .recorded-day-details[hidden] {
+      display: none;
     }
 
     .stats-subcategory-row {
@@ -1095,11 +1124,6 @@
     }
 
     .recorded-day-row {
-      display: grid;
-      grid-template-columns: minmax(82px, 1fr) minmax(88px, 1fr) auto;
-      align-items: center;
-      gap: 8px;
-      min-height: 48px;
       border-top: 1px solid var(--line);
       font-size: 13px;
     }
@@ -1108,8 +1132,30 @@
       border-top: 0;
     }
 
+    .recorded-day-toggle {
+      display: grid;
+      grid-template-columns: minmax(82px, 1fr) minmax(78px, 0.9fr) auto 12px;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 52px;
+      padding: 4px 0;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: rgba(139, 92, 246, 0.16);
+    }
+
+    .recorded-day-toggle:active {
+      background: rgba(139, 92, 246, 0.08);
+    }
+
     .recorded-day-date {
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .recorded-day-count {
@@ -1120,6 +1166,65 @@
       font-size: 14px;
       font-variant-numeric: tabular-nums;
       text-align: right;
+      white-space: nowrap;
+    }
+
+    .recorded-day-chevron {
+      width: 8px;
+      height: 8px;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      color: var(--muted);
+      transform: rotate(45deg) translateY(-2px);
+      transition: transform 140ms ease;
+    }
+
+    .recorded-day-row[data-open="true"] .recorded-day-chevron {
+      transform: rotate(225deg) translate(-2px, -1px);
+    }
+
+    .recorded-day-details {
+      display: grid;
+      gap: 2px;
+      padding: 0 4px 10px 10px;
+      border: 1px solid rgba(139, 92, 246, 0.14);
+      border-radius: 12px;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0.14) 48%, rgba(139, 92, 246, 0.035));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68);
+    }
+
+    .recorded-day-entry {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .recorded-day-entry-main {
+      display: grid;
+      min-width: 0;
+      gap: 3px;
+    }
+
+    .recorded-day-entry-title {
+      color: var(--text);
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .recorded-day-entry-note {
+      color: var(--muted);
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .recorded-day-entry-amount {
+      flex: 0 0 auto;
+      color: var(--text);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
 
@@ -1202,7 +1307,18 @@
       margin: 0 auto;
       padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
       border-top: 1px solid var(--line);
-      background: rgba(255, 255, 255, 0.98);
+      background-color: rgba(243, 245, 249, 0.95);
+      background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.05) 45%, transparent);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 -8px 24px rgba(16, 24, 32, 0.05);
+    }
+
+    @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      .bottom-nav,
+      .date-disclosure-summary,
+      .recorded-day-details {
+        -webkit-backdrop-filter: blur(16px) saturate(1.18);
+        backdrop-filter: blur(16px) saturate(1.18);
+      }
     }
 
     .nav-button {
@@ -1215,9 +1331,29 @@
     }
 
     .nav-button.active {
-      background: #eff6ff;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.52), rgba(139, 92, 246, 0.14) 70%);
       color: var(--blue-dark);
       font-weight: 700;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.62), 0 4px 14px rgba(91, 33, 182, 0.08);
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      .bottom-nav {
+        background-color: var(--page);
+        background-image: none;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+      }
+
+      .recorded-day-details {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+      }
+
+      .date-disclosure-summary {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+      }
     }
 
     /* 简短提示条，不使用动画 */
@@ -1286,6 +1422,11 @@
 
       .category-button {
         font-size: 13px;
+      }
+
+      .recorded-day-toggle {
+        grid-template-columns: minmax(72px, 0.9fr) minmax(68px, 0.8fr) auto 10px;
+        gap: 5px;
       }
 
       .stats-coverage {
@@ -1684,6 +1825,13 @@
       outline-offset: 3px;
     }
 
+    /* 金额输入框由圆角外壳承载焦点提示，避免内部输入再绘制矩形轮廓。 */
+    html[data-theme="dark"] .amount-input input:focus-visible {
+      outline: none;
+      outline-offset: 0;
+      box-shadow: none;
+    }
+
     html[data-theme="dark"] body {
       background: var(--page);
       color: var(--text);
@@ -1711,7 +1859,7 @@
     html[data-theme="dark"] .amount-input:focus-within,
     html[data-theme="dark"] .text-input:focus-visible {
       border-color: var(--brand);
-      box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.22);
+      box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.14);
       outline: none;
     }
 
@@ -1742,12 +1890,21 @@
 
     html[data-theme="dark"] .bottom-nav {
       border-color: rgba(167, 182, 192, 0.16);
-      background: rgba(16, 24, 32, 0.97);
+      background-color: rgba(16, 24, 32, 0.95);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 -8px 24px rgba(0, 0, 0, 0.2);
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      html[data-theme="dark"] .bottom-nav {
+        background-color: var(--deep-bg);
+        background-image: none;
+      }
     }
 
     html[data-theme="dark"] .nav-button.active {
-      background: rgba(139, 92, 246, 0.18);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.1), rgba(139, 92, 246, 0.26) 70%, rgba(50, 214, 160, 0.07));
       color: var(--brand);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 14px rgba(139, 92, 246, 0.12);
     }
 
     html[data-theme="dark"] .budget-card,
@@ -1756,7 +1913,24 @@
     html[data-theme="dark"] .suggestion-item,
     html[data-theme="dark"] .history-item {
       border-color: var(--line);
-      background: var(--card);
+      background-color: var(--card);
+    }
+
+    html[data-theme="dark"] .budget-card,
+    html[data-theme="dark"] .stat-card,
+    html[data-theme="dark"] .card {
+      background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.07), rgba(139, 92, 246, 0.035) 42%, transparent 76%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 10px 24px rgba(0, 0, 0, 0.14);
+    }
+
+    html[data-theme="dark"] .recorded-day-details {
+      border-color: rgba(167, 139, 250, 0.22);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.09), rgba(139, 92, 246, 0.08) 62%, rgba(50, 214, 160, 0.025));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    html[data-theme="dark"] .date-disclosure-summary {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.07), rgba(139, 92, 246, 0.035) 70%), var(--deep-card);
     }
 
     html[data-theme="dark"] .overview-item,
@@ -1782,13 +1956,13 @@
 
     html[data-theme="dark"] .stats-category-toggle {
       border-color: rgba(167, 139, 250, 0.34);
-      background: rgba(139, 92, 246, 0.14);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.1), rgba(139, 92, 246, 0.16) 72%);
       color: var(--blue-dark);
     }
 
-    html[data-theme="dark"] .stats-category[open] .stats-category-toggle {
+    html[data-theme="dark"] .stats-category[data-open="true"] .stats-category-toggle {
       border-color: rgba(167, 139, 250, 0.52);
-      background: rgba(139, 92, 246, 0.22);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(139, 92, 246, 0.23) 72%);
     }
 
     html[data-theme="dark"] .assistant-basis {
@@ -1996,8 +2170,8 @@
       justify-content: center;
       /* 保留 #101820 深色基底；紫色焦点光晕随启动层淡出，图标底图仍与首页同色。 */
       background:
-        radial-gradient(ellipse 270px 270px at 50% 49%, rgba(139, 92, 246, 0.24) 0%, rgba(107, 71, 205, 0.12) 38%, transparent 74%),
-        radial-gradient(ellipse 160px 200px at 50% 51%, rgba(66, 214, 232, 0.035) 0%, transparent 76%),
+        radial-gradient(ellipse 270px 270px at 50% 49%, rgba(139, 92, 246, 0.18) 0%, rgba(107, 71, 205, 0.07) 38%, transparent 74%),
+        radial-gradient(ellipse 160px 200px at 50% 51%, rgba(66, 214, 232, 0.02) 0%, transparent 76%),
         #101820;
       /* V6.9：预提合成层，动画首帧即稳定（跟随设备刷新率 60/90/120Hz） */
       will-change: opacity;
@@ -2015,7 +2189,7 @@
       width: 96px;
       height: 96px;
       border-radius: 22px;
-      box-shadow: 0 12px 36px rgba(139, 92, 246, 0.28), 0 2px 14px rgba(66, 214, 232, 0.08);
+      box-shadow: 0 12px 36px rgba(139, 92, 246, 0.18), 0 2px 14px rgba(66, 214, 232, 0.04);
       transform-origin: center;
       /* 初始稳定展示，缩小动画由 .splash-exit 触发 */
       opacity: 1;
@@ -2076,6 +2250,13 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
+      .stats-category-toggle,
+      .recorded-day-chevron,
+      .primary-button,
+      .nav-button {
+        transition: none !important;
+      }
+
       .splash-screen {
         display: none;
         animation: none;
@@ -2163,8 +2344,8 @@
         <span class="splash-frame" data-frame="2"></span>
         <span class="splash-frame" data-frame="3"></span>
         <span class="splash-frame" data-frame="4"></span>
-        <!-- 原版 Z + LIFE 图标资源：保留透明圆角适配与 #101820 底色。 -->
-      <img class="splash-logo" id="splashLogo" src="./icons/icon-splash-512.png" width="96" height="96" alt="">
+        <!-- Z + LIFE 紫青调图标变体：保留原始几何、透明圆角适配与 #101820 底色。 -->
+      <img class="splash-logo" id="splashLogo" src="./icons/icon-splash-violet-512.png" width="96" height="96" alt="">
       </div>
     </div>
   </div>
@@ -2378,7 +2559,7 @@
           <button class="primary-button" type="submit">保存记录</button>
         </form>
 
-        <p class="hint">数据只保存在当前手机浏览器中，不需要登录，也不会上传到服务器。</p>
+        <p class="hint">数据仅保存在本机浏览器，不需要登录，也不会上传。</p>
 
         <section class="card" aria-labelledby="recentRecordsTitle">
           <div class="card-title-row">
@@ -4990,14 +5171,17 @@
 
         var fragment = document.createDocumentFragment();
         categoryData.forEach(function (item, index) {
-          var group = document.createElement("details");
+          var group = document.createElement("section");
           group.className = "stats-category";
           group.setAttribute("data-stats-category", item.category);
-          group.open = index === 0;
+          var initiallyOpen = index === 0;
+          group.setAttribute("data-open", initiallyOpen ? "true" : "false");
 
-          var summary = document.createElement("summary");
+          var summary = document.createElement("button");
+          summary.type = "button";
           summary.className = "stats-category-summary";
-          var head = document.createElement("div");
+          summary.setAttribute("aria-expanded", initiallyOpen ? "true" : "false");
+          var head = document.createElement("span");
           head.className = "ranking-head";
           var name = document.createElement("span");
           name.className = "ranking-name";
@@ -5020,18 +5204,19 @@
           bar.appendChild(fill);
           var toggleLabel = document.createElement("span");
           toggleLabel.className = "stats-category-toggle";
-          toggleLabel.textContent = group.open ? "收起子分类" : "展开子分类";
-          group.addEventListener("toggle", function () {
-            toggleLabel.textContent = group.open ? "收起子分类" : "展开子分类";
-          });
+          toggleLabel.textContent = initiallyOpen ? "收起子分类" : "展开子分类";
+          var childrenId = "stats-subcategories-" + index;
+          summary.setAttribute("aria-controls", childrenId);
+          summary.setAttribute("aria-label", item.category + "，" + item.count + " 笔，" + (initiallyOpen ? "收起子分类" : "展开子分类"));
           summary.appendChild(head);
           summary.appendChild(meta);
           summary.appendChild(bar);
           summary.appendChild(toggleLabel);
-          group.appendChild(summary);
 
           var children = document.createElement("div");
           children.className = "stats-subcategory-list";
+          children.id = childrenId;
+          children.hidden = !initiallyOpen;
           item.subcategories.forEach(function (subcategory) {
             var row = document.createElement("div");
             row.className = "stats-subcategory-row";
@@ -5043,6 +5228,15 @@
             row.appendChild(detail);
             children.appendChild(row);
           });
+          summary.addEventListener("click", function () {
+            var open = summary.getAttribute("aria-expanded") !== "true";
+            group.setAttribute("data-open", open ? "true" : "false");
+            summary.setAttribute("aria-expanded", open ? "true" : "false");
+            summary.setAttribute("aria-label", item.category + "，" + item.count + " 笔，" + (open ? "收起子分类" : "展开子分类"));
+            toggleLabel.textContent = open ? "收起子分类" : "展开子分类";
+            children.hidden = !open;
+          });
+          group.appendChild(summary);
           group.appendChild(children);
           fragment.appendChild(group);
         });
@@ -5060,10 +5254,19 @@
           list.appendChild(empty);
           return;
         }
+        var monthExpenses = getMonthExpenses(new Date());
         recordedDayData.slice().reverse().forEach(function (day) {
           var row = document.createElement("div");
           row.className = "recorded-day-row";
           row.setAttribute("data-date", day.date);
+          row.setAttribute("data-recorded-day", day.date);
+          var detailsId = "recorded-day-details-" + day.date.replace(/[^0-9]/g, "");
+          var button = document.createElement("button");
+          button.type = "button";
+          button.className = "recorded-day-toggle";
+          button.setAttribute("aria-expanded", "false");
+          button.setAttribute("aria-controls", detailsId);
+          button.setAttribute("aria-label", day.date + "，" + day.count + " 笔已记录，¥" + formatMoney(day.amount) + "，展开明细");
           var date = document.createElement("span");
           date.className = "recorded-day-date";
           date.textContent = day.date;
@@ -5073,9 +5276,54 @@
           var amount = document.createElement("strong");
           amount.className = "recorded-day-amount";
           amount.textContent = "¥" + formatMoney(day.amount);
-          row.appendChild(date);
-          row.appendChild(count);
-          row.appendChild(amount);
+          var chevron = document.createElement("span");
+          chevron.className = "recorded-day-chevron";
+          chevron.setAttribute("aria-hidden", "true");
+          button.appendChild(date);
+          button.appendChild(count);
+          button.appendChild(amount);
+          button.appendChild(chevron);
+
+          var details = document.createElement("div");
+          details.className = "recorded-day-details";
+          details.id = detailsId;
+          details.hidden = true;
+          monthExpenses.filter(function (expense) {
+            return expense.date === day.date;
+          }).slice().sort(function (first, second) {
+            return String(second.createdAt || "").localeCompare(String(first.createdAt || ""));
+          }).forEach(function (expense) {
+            var entry = document.createElement("div");
+            entry.className = "recorded-day-entry";
+            var main = document.createElement("div");
+            main.className = "recorded-day-entry-main";
+            var title = document.createElement("span");
+            title.className = "recorded-day-entry-title";
+            title.textContent = expense.category + (expense.subcategory ? " · " + expense.subcategory : "");
+            main.appendChild(title);
+            if (expense.note) {
+              var note = document.createElement("span");
+              note.className = "recorded-day-entry-note";
+              note.textContent = expense.note;
+              main.appendChild(note);
+            }
+            var entryAmount = document.createElement("strong");
+            entryAmount.className = "recorded-day-entry-amount";
+            entryAmount.textContent = "¥" + formatMoney(expense.amount);
+            entry.appendChild(main);
+            entry.appendChild(entryAmount);
+            details.appendChild(entry);
+          });
+
+          button.addEventListener("click", function () {
+            var open = button.getAttribute("aria-expanded") !== "true";
+            button.setAttribute("aria-expanded", open ? "true" : "false");
+            button.setAttribute("aria-label", day.date + "，" + day.count + " 笔已记录，¥" + formatMoney(day.amount) + "，" + (open ? "收起明细" : "展开明细"));
+            row.setAttribute("data-open", open ? "true" : "false");
+            details.hidden = !open;
+          });
+          row.appendChild(button);
+          row.appendChild(details);
           list.appendChild(row);
         });
       }

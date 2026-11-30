@@ -132,7 +132,36 @@ async function main() {
     check('startup_four_primary_nav_items', startup.navCount === 4, 'count=' + startup.navCount);
     check('achievement_ui_removed', !startup.achievementPage && !startup.achievementHome, JSON.stringify(startup));
     check('legacy_achievement_data_untouched', startup.legacyAchievement === achievementSentinel && startup.legacyLevel === levelSentinel, JSON.stringify(startup));
-    check('protected_splash_logo_kept', startup.splashLogo === './icons/icon-splash-512.png', startup.splashLogo);
+    check('splash_logo_uses_violet_palette_variant', startup.splashLogo === './icons/icon-splash-violet-512.png', startup.splashLogo);
+    const splashPalette = await page.evaluate(async () => {
+      try {
+        const response = await fetch(document.getElementById('splashLogo').getAttribute('src'));
+        const bitmap = await createImageBitmap(await response.blob());
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const context = canvas.getContext('2d');
+        context.drawImage(bitmap, 0, 0);
+        const sample = (x, y) => Array.from(context.getImageData(x, y, 1, 1).data);
+        const result = {
+          size: [bitmap.width, bitmap.height],
+          top: sample(200, 170),
+          lower: sample(205, 290),
+          background: sample(100, 250),
+          corner: sample(0, 0)
+        };
+        bitmap.close();
+        return result;
+      } catch (error) {
+        return null;
+      }
+    });
+    const splashPaletteIsHarmonized = Boolean(splashPalette && splashPalette.size[0] === 512 && splashPalette.size[1] === 512 &&
+      splashPalette.top[0] > splashPalette.top[1] && splashPalette.top[2] > 200 &&
+      splashPalette.lower[1] > splashPalette.lower[0] + 80 && splashPalette.lower[2] > splashPalette.lower[0] + 80 &&
+      splashPalette.background[0] === 16 && splashPalette.background[1] === 24 && splashPalette.background[2] === 32 &&
+      splashPalette.corner[3] === 0);
+    check('splash_logo_uses_violet_teal_palette_on_blended_background', splashPaletteIsHarmonized, JSON.stringify(splashPalette));
     const installedIconState = await page.evaluate(async () => {
       const manifestResponse = await fetch('./manifest.json');
       const manifest = await manifestResponse.json();
@@ -140,6 +169,7 @@ async function main() {
       const appleIcon = document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href') || '';
       const manifestIcons = Array.isArray(manifest.icons) ? manifest.icons : [];
       const assetSizes = [
+        { src: document.getElementById('splashLogo')?.getAttribute('src') || '', size: 512 },
         { src: browserIcon, size: 192 },
         { src: appleIcon, size: 180 },
         { src: manifestIcons.find((icon) => icon.sizes === '192x192')?.src || '', size: 192 },
@@ -174,7 +204,7 @@ async function main() {
       installedIconState.manifestIcons.some((icon) => icon.src === './icons/icon-maskable-512-violet.png'),
       JSON.stringify(installedIconState));
     check('desktop_and_pwa_icon_assets_load_at_expected_sizes',
-      installedIconState.loadedAssets.length === 5 && installedIconState.loadedAssets.every((asset) => asset.loaded),
+      installedIconState.loadedAssets.length === 6 && installedIconState.loadedAssets.every((asset) => asset.loaded),
       JSON.stringify(installedIconState.loadedAssets));
     let splashFrameTint = '';
     try {
@@ -211,9 +241,15 @@ async function main() {
     check('stats_keeps_existing_parent_category', stats.categoryParents.includes('固定支出'), JSON.stringify(stats.categoryParents));
     check('stats_keeps_milk_tea_under_nonmeal', stats.categoryParents.includes('非正餐'), JSON.stringify(stats.categoryParents));
     const fixedCategory = page.locator('[data-stats-category="固定支出"]');
-    await fixedCategory.locator('summary').click().catch(() => {});
+    const fixedCategoryButton = fixedCategory.locator('button.stats-category-summary');
+    const fixedCategoryButtonTag = await fixedCategory.evaluate((element) => element.querySelector('.stats-category-summary')?.tagName || 'MISSING');
+    const fixedCategoryButtonBlockContent = await fixedCategory.evaluate((element) => Boolean(element.querySelector('.stats-category-summary div, .stats-category-summary section, .stats-category-summary article, .stats-category-summary p')));
+    check('stats_category_toggle_uses_explicit_button', fixedCategoryButtonTag === 'BUTTON', fixedCategoryButtonTag);
+    check('stats_category_button_uses_valid_content_structure', !fixedCategoryButtonBlockContent, fixedCategoryButtonBlockContent ? 'block element nested in button' : 'phrasing content only');
+    if (await fixedCategoryButton.count()) await fixedCategoryButton.click().catch(() => {});
     const fixedCategoryDetail = await fixedCategory.innerText().catch(() => '');
-    check('stats_category_detail_includes_count_and_legacy_child', /1\s*笔/.test(fixedCategoryDetail) && fixedCategoryDetail.includes('服饰鞋包'), fixedCategoryDetail);
+    const fixedCategoryExpanded = await fixedCategory.evaluate((element) => element.querySelector('button.stats-category-summary')?.getAttribute('aria-expanded') || null);
+    check('stats_category_detail_includes_count_and_legacy_child', fixedCategoryExpanded === 'true' && /1\s*笔/.test(fixedCategoryDetail) && fixedCategoryDetail.includes('服饰鞋包'), fixedCategoryDetail);
 
     const touchContext = await browser.newContext({
       viewport: { width: 390, height: 844 },
@@ -228,6 +264,8 @@ async function main() {
     await clickIfPresent(touchPage, '.nav-button[data-page="statsPage"]');
     const touchCategory = touchPage.locator('[data-stats-category="固定支出"]');
     const touchControl = touchCategory.locator('.stats-category-toggle');
+    const touchButtonTag = await touchCategory.evaluate((element) => element.querySelector('.stats-category-summary')?.tagName || 'MISSING');
+    check('stats_mobile_control_is_explicit_button', touchButtonTag === 'BUTTON', touchButtonTag);
     await touchControl.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' })).catch(() => {});
     const touchControlMetrics = await touchControl.evaluate((element) => {
       const rect = element.getBoundingClientRect();
@@ -243,10 +281,11 @@ async function main() {
       await touchPage.touchscreen.tap(touchControlMetrics.centerX, touchControlMetrics.centerY);
       await touchPage.waitForFunction(() => {
         const category = document.querySelector('[data-stats-category="固定支出"]');
-        return category?.open === true && category.querySelector('.stats-category-toggle')?.textContent.trim() === '收起子分类';
+        const button = category?.querySelector('button.stats-category-summary');
+        return button?.getAttribute('aria-expanded') === 'true' && category.querySelector('.stats-subcategory-list')?.hidden === false;
       }, null, { timeout: 1200 }).catch(() => {});
       const openedByTouch = await touchCategory.evaluate((element) => ({
-        open: element.open,
+        open: element.querySelector('button.stats-category-summary')?.getAttribute('aria-expanded') === 'true',
         label: element.querySelector('.stats-category-toggle')?.textContent.trim() || ''
       }));
       check('stats_subcategory_opens_with_touch', openedByTouch.open && openedByTouch.label === '收起子分类', JSON.stringify(openedByTouch));
@@ -258,16 +297,160 @@ async function main() {
       await touchPage.touchscreen.tap(openControlMetrics.centerX, openControlMetrics.centerY);
       await touchPage.waitForFunction(() => {
         const category = document.querySelector('[data-stats-category="固定支出"]');
-        return category?.open === false && category.querySelector('.stats-category-toggle')?.textContent.trim() === '展开子分类';
+        const button = category?.querySelector('button.stats-category-summary');
+        return button?.getAttribute('aria-expanded') === 'false' && category.querySelector('.stats-subcategory-list')?.hidden === true;
       }, null, { timeout: 1200 }).catch(() => {});
       const closedByTouch = await touchCategory.evaluate((element) => ({
-        open: element.open,
+        open: element.querySelector('button.stats-category-summary')?.getAttribute('aria-expanded') === 'true',
         label: element.querySelector('.stats-category-toggle')?.textContent.trim() || ''
       }));
       check('stats_subcategory_closes_with_touch', !closedByTouch.open && closedByTouch.label === '展开子分类', JSON.stringify(closedByTouch));
     } else {
       check('stats_subcategory_opens_with_touch', false, 'touch toggle target unavailable');
       check('stats_subcategory_closes_with_touch', false, 'touch toggle target unavailable');
+    }
+
+    const dateRow = touchPage.locator('#recordedDayTrend [data-date="' + secondDate + '"]');
+    const dateButton = dateRow.locator('button.recorded-day-toggle');
+    const dateButtonCount = await dateButton.count();
+    if (dateButtonCount) await dateButton.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+    const dateButtonMetrics = dateButtonCount ? await dateButton.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      return { tagName: element.tagName, height: rect.height, centerX: rect.left + rect.width / 2, centerY: rect.top + rect.height / 2 };
+    }).catch(() => null) : null;
+    check('recorded_day_detail_has_accessible_touch_control', Boolean(dateButtonMetrics && dateButtonMetrics.tagName === 'BUTTON' && dateButtonMetrics.height >= 48), JSON.stringify(dateButtonMetrics));
+    if (dateButtonMetrics && dateButtonMetrics.tagName === 'BUTTON' && dateButtonMetrics.height >= 48) {
+      await touchPage.touchscreen.tap(dateButtonMetrics.centerX, dateButtonMetrics.centerY);
+      await touchPage.waitForFunction((expectedDate) => {
+        const row = document.querySelector('#recordedDayTrend [data-date="' + expectedDate + '"]');
+        return row?.querySelector('.recorded-day-toggle')?.getAttribute('aria-expanded') === 'true' && row.querySelector('.recorded-day-details')?.hidden === false;
+      }, secondDate, { timeout: 1200 }).catch(() => {});
+      const dayDetails = await dateRow.locator('.recorded-day-details').innerText().catch(() => '');
+      check('recorded_day_expands_real_ledger_entries', /奶茶饮料/.test(dayDetails) && /服饰鞋包/.test(dayDetails) && dayDetails.includes('¥10.00') && dayDetails.includes('¥5.00'), dayDetails);
+      const closeDateMetrics = await dateButton.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return { centerX: rect.left + rect.width / 2, centerY: rect.top + rect.height / 2 };
+      });
+      await touchPage.touchscreen.tap(closeDateMetrics.centerX, closeDateMetrics.centerY);
+      await touchPage.waitForFunction((expectedDate) => {
+        const row = document.querySelector('#recordedDayTrend [data-date="' + expectedDate + '"]');
+        return row?.querySelector('.recorded-day-toggle')?.getAttribute('aria-expanded') === 'false' && row.querySelector('.recorded-day-details')?.hidden === true;
+      }, secondDate, { timeout: 1200 }).catch(() => {});
+      const dateCollapsed = await dateButton.getAttribute('aria-expanded').catch(() => 'missing');
+      check('recorded_day_details_collapse_with_touch', dateCollapsed === 'false', dateCollapsed);
+    } else {
+      check('recorded_day_expands_real_ledger_entries', false, 'date detail button unavailable');
+      check('recorded_day_details_collapse_with_touch', false, 'date detail button unavailable');
+    }
+
+    await clickIfPresent(touchPage, '.nav-button[data-page="recordPage"]');
+    await touchPage.evaluate(() => {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      window.scrollTo(0, 0);
+    });
+    const recordViewportAudit = await touchPage.evaluate(() => {
+      const hint = document.querySelector('#recordPage .hint');
+      const nav = document.querySelector('.bottom-nav');
+      const amount = document.querySelector('#amountInput');
+      const amountShell = amount?.closest('.amount-input');
+      const navStyle = getComputedStyle(nav);
+      const lightNav = { color: navStyle.backgroundColor, filter: navStyle.backdropFilter || navStyle.webkitBackdropFilter || '' };
+      document.documentElement.setAttribute('data-theme', 'dark');
+      const darkNavStyle = getComputedStyle(nav);
+      const darkNav = { color: darkNavStyle.backgroundColor, filter: darkNavStyle.backdropFilter || darkNavStyle.webkitBackdropFilter || '' };
+      const cardImage = getComputedStyle(document.querySelector('#recordPage .card')).backgroundImage;
+      const dayDetails = document.querySelector('#statsPage .recorded-day-details');
+      const hintRect = hint?.getBoundingClientRect();
+      const navRect = nav?.getBoundingClientRect();
+      const hintRange = document.createRange();
+      if (hint) hintRange.selectNodeContents(hint);
+      amount?.focus();
+      const focusShadow = amountShell ? getComputedStyle(amountShell).boxShadow : '';
+      const amountFocusStyle = amount ? getComputedStyle(amount) : null;
+      return {
+        hintBottom: hintRect?.bottom ?? null,
+        navTop: navRect?.top ?? null,
+        hintText: hint?.textContent.trim() || '',
+        hintLineCount: hint ? hintRange.getClientRects().length : 0,
+        navColor: darkNav.color,
+        navFilter: darkNav.filter,
+        navBackgroundImage: navStyle.backgroundImage,
+        lightNav,
+        darkNav,
+        cardImage,
+        dayDetailsImage: dayDetails ? getComputedStyle(dayDetails).backgroundImage : '',
+        focusShadow,
+        amountFocusOutline: amountFocusStyle?.outline || '',
+        amountFocusBoxShadow: amountFocusStyle?.boxShadow || '',
+        pageWidth: document.documentElement.clientWidth,
+        documentWidth: document.documentElement.scrollWidth
+      };
+    });
+    const navSurfaceIsReadable = (surface) => {
+      const alpha = surface.color.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/);
+      const opacity = alpha ? Number(alpha[1]) : 1;
+      return opacity === 1 || (opacity >= 0.95 && /blur\(16px\)/.test(surface.filter));
+    };
+    check('bottom_nav_glass_surface_keeps_content_obscured', navSurfaceIsReadable(recordViewportAudit.lightNav) && navSurfaceIsReadable(recordViewportAudit.darkNav), JSON.stringify({ light: recordViewportAudit.lightNav, dark: recordViewportAudit.darkNav }));
+    check('glass_surfaces_have_layered_highlights', recordViewportAudit.navBackgroundImage.includes('linear-gradient') && recordViewportAudit.cardImage.includes('linear-gradient') && recordViewportAudit.dayDetailsImage.includes('linear-gradient'), JSON.stringify({ nav: recordViewportAudit.navBackgroundImage, card: recordViewportAudit.cardImage, dayDetails: recordViewportAudit.dayDetailsImage }));
+    const reducedTransparencySession = await touchPage.context().newCDPSession(touchPage);
+    await reducedTransparencySession.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] });
+    const reducedTransparencyAudit = await touchPage.evaluate(() => ({
+      matchesPreference: window.matchMedia('(prefers-reduced-transparency: reduce)').matches,
+      navFilter: getComputedStyle(document.querySelector('.bottom-nav')).backdropFilter,
+      dateFilter: getComputedStyle(document.querySelector('.date-disclosure-summary')).backdropFilter,
+      dayDetailsFilter: getComputedStyle(document.querySelector('.recorded-day-details')).backdropFilter
+    }));
+    check('reduced_transparency_disables_glass_blur', reducedTransparencyAudit.matchesPreference && [reducedTransparencyAudit.navFilter, reducedTransparencyAudit.dateFilter, reducedTransparencyAudit.dayDetailsFilter].every((filter) => filter === 'none'), JSON.stringify(reducedTransparencyAudit));
+    await reducedTransparencySession.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'no-preference' }] });
+    await reducedTransparencySession.detach();
+    check('record_privacy_hint_stays_above_bottom_nav', Number.isFinite(recordViewportAudit.hintBottom) && recordViewportAudit.hintBottom <= recordViewportAudit.navTop + 1, JSON.stringify(recordViewportAudit));
+    check('record_privacy_hint_is_compact_on_mobile', recordViewportAudit.hintLineCount <= 1, JSON.stringify(recordViewportAudit));
+    const focusMetrics = recordViewportAudit.focusShadow.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)\s+0px 0px 0px ([\d.]+)px/);
+    check('amount_focus_ring_is_clear_but_not_double_heavy', Boolean(focusMetrics && Number(focusMetrics[1]) <= 0.16 && Number(focusMetrics[2]) <= 2), recordViewportAudit.focusShadow);
+    check('amount_input_does_not_draw_a_second_focus_ring', /none/.test(recordViewportAudit.amountFocusOutline) && /none/.test(recordViewportAudit.amountFocusBoxShadow), JSON.stringify({ outline: recordViewportAudit.amountFocusOutline, boxShadow: recordViewportAudit.amountFocusBoxShadow }));
+    check('mobile_record_page_has_no_horizontal_overflow', recordViewportAudit.documentWidth <= recordViewportAudit.pageWidth, JSON.stringify(recordViewportAudit));
+
+    const responsiveSizes = [
+      { width: 320, height: 700 },
+      { width: 360, height: 780 },
+      { width: 390, height: 844 },
+      { width: 585, height: 1280 }
+    ];
+    const primaryPages = ['homePage', 'recordPage', 'budgetPage', 'statsPage'];
+    for (const size of responsiveSizes) {
+      await touchPage.setViewportSize(size);
+      for (const theme of ['light', 'dark']) {
+        await touchPage.evaluate((selectedTheme) => document.documentElement.setAttribute('data-theme', selectedTheme), theme);
+        for (const targetPage of primaryPages) {
+          await clickIfPresent(touchPage, '.nav-button[data-page="' + targetPage + '"]');
+          const metrics = await touchPage.evaluate(() => ({
+            activePage: document.querySelector('.page.active')?.id || '',
+            viewportWidth: document.documentElement.clientWidth,
+            documentWidth: document.documentElement.scrollWidth
+          }));
+          check('responsive_width_' + size.width + '_' + theme + '_' + targetPage,
+            metrics.activePage === targetPage && metrics.documentWidth <= metrics.viewportWidth, JSON.stringify(metrics));
+        }
+        await clickIfPresent(touchPage, '.nav-button[data-page="statsPage"]');
+        await clickIfPresent(touchPage, '#openInsightButton');
+        const insightMetrics = await touchPage.evaluate(() => ({
+          activePage: document.querySelector('.page.active')?.id || '',
+          viewportWidth: document.documentElement.clientWidth,
+          documentWidth: document.documentElement.scrollWidth
+        }));
+        check('responsive_width_' + size.width + '_' + theme + '_insightPage',
+          insightMetrics.activePage === 'insightPage' && insightMetrics.documentWidth <= insightMetrics.viewportWidth, JSON.stringify(insightMetrics));
+        await clickIfPresent(touchPage, '.nav-button[data-page="budgetPage"]');
+        await clickIfPresent(touchPage, '#openBudgetAssistantButton');
+        const assistantMetrics = await touchPage.evaluate(() => ({
+          activePage: document.querySelector('.page.active')?.id || '',
+          viewportWidth: document.documentElement.clientWidth,
+          documentWidth: document.documentElement.scrollWidth
+        }));
+        check('responsive_width_' + size.width + '_' + theme + '_budgetAssistantPage',
+          assistantMetrics.activePage === 'budgetAssistantPage' && assistantMetrics.documentWidth <= assistantMetrics.viewportWidth, JSON.stringify(assistantMetrics));
+      }
     }
     await touchContext.close();
 
