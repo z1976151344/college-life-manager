@@ -190,10 +190,27 @@
 - [x] Review the visual result and diff.
 - [x] Publish the correction and confirm the live Pages deployment.
 
+### Task 11: Improve category touch controls and purple desktop icons
+
+**Files:**
+- Modify: index.html, manifest.json, service-worker.js, tools/e2e.mjs
+- Add: violet variants for the browser, PWA, maskable, and Apple touch icons
+- Modify: spec and plan documents
+
+- [x] Add a mobile touch regression for a 48px category disclosure control and open/close label sync; confirm it fails before implementation.
+- [x] Keep native details/summary behavior and provide a clear 48px control with immediate press/open feedback.
+- [x] Generate violet icon variants while preserving the Z + LIFE geometry; leave the splash asset and theme colors unchanged.
+- [x] Point favicon, Apple touch icon, manifest, and offline app shell at the new variants; bump the cache identifier to v34.
+- [x] Run the Playwright/Edge regression suite and confirm all 62 checks pass.
+- [x] Review the light/dark mobile screenshots and icon assets.
+- [ ] Publish to main and confirm the live icon, cache version, and category UI.
+
 ## Self-review
 
 - Spec coverage: achievement removal and data retention are covered in Task 2; navigation in Task 2; categories in Task 3; statistics in Task 4; insight and assistant in Task 5; visual and cache requirements in Task 6; regression checks and deployment in Tasks 1 and 7.
 - Historical data: no task rewrites prior expense records or deletes achievement storage keys.
 - Protected visuals: every task inherits the constraint to preserve splash, Z + LIFE, dark mode, and established animation.
+- Desktop/PWA icon recoloring affects only new icon variants; the original source asset and splash icon remain unchanged.
+- Category disclosure retains native semantics, with a visible 48px touch control and touch regression coverage.
 - Stage summaries derive from ledger entries; the old manual-summary key is removed on startup and excluded from backup restore/export.
 - No schema or dependency additions are planned.

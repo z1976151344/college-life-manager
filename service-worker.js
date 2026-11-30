@@ -2,15 +2,15 @@
 /* 大学生生活费管家 Service Worker
  * 作用：缓存应用文件，支持离线打开和自动更新缓存。
  */
-var CACHE_NAME = "college-life-manager-v33";
+var CACHE_NAME = "college-life-manager-v34";
 var APP_SHELL = [
   "./index.html",
   "./manifest.json",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png",
+  "./icons/icon-192-violet.png",
+  "./icons/icon-512-violet.png",
   "./icons/icon-splash-512.png",
-  "./icons/icon-maskable-512.png",
-  "./icons/apple-touch-icon.png"
+  "./icons/icon-maskable-512-violet.png",
+  "./icons/apple-touch-icon-violet.png"
 ];
 var INDEX_URL = new URL("./index.html", self.location).href;
 

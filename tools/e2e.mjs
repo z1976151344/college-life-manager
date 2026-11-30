@@ -133,6 +133,49 @@ async function main() {
     check('achievement_ui_removed', !startup.achievementPage && !startup.achievementHome, JSON.stringify(startup));
     check('legacy_achievement_data_untouched', startup.legacyAchievement === achievementSentinel && startup.legacyLevel === levelSentinel, JSON.stringify(startup));
     check('protected_splash_logo_kept', startup.splashLogo === './icons/icon-splash-512.png', startup.splashLogo);
+    const installedIconState = await page.evaluate(async () => {
+      const manifestResponse = await fetch('./manifest.json');
+      const manifest = await manifestResponse.json();
+      const browserIcon = document.querySelector('link[rel="icon"]')?.getAttribute('href') || '';
+      const appleIcon = document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href') || '';
+      const manifestIcons = Array.isArray(manifest.icons) ? manifest.icons : [];
+      const assetSizes = [
+        { src: browserIcon, size: 192 },
+        { src: appleIcon, size: 180 },
+        { src: manifestIcons.find((icon) => icon.sizes === '192x192')?.src || '', size: 192 },
+        { src: manifestIcons.find((icon) => icon.purpose === 'any' && icon.sizes === '512x512')?.src || '', size: 512 },
+        { src: manifestIcons.find((icon) => icon.purpose === 'maskable')?.src || '', size: 512 }
+      ];
+      const loadedAssets = await Promise.all(assetSizes.map(async ({ src, size }) => {
+        if (!src) return { src, size, loaded: false };
+        try {
+          const response = await fetch(src);
+          if (!response.ok) return { src, size, loaded: false };
+          const bitmap = await createImageBitmap(await response.blob());
+          const result = { src, size, loaded: bitmap.width === size && bitmap.height === size };
+          bitmap.close();
+          return result;
+        } catch (error) {
+          return { src, size, loaded: false };
+        }
+      }));
+      return {
+        browserIcon,
+        appleIcon,
+        manifestIcons,
+        loadedAssets
+      };
+    });
+    check('desktop_and_pwa_icons_use_violet_assets',
+      installedIconState.browserIcon === './icons/icon-192-violet.png' &&
+      installedIconState.appleIcon === './icons/apple-touch-icon-violet.png' &&
+      installedIconState.manifestIcons.some((icon) => icon.src === './icons/icon-192-violet.png') &&
+      installedIconState.manifestIcons.some((icon) => icon.src === './icons/icon-512-violet.png') &&
+      installedIconState.manifestIcons.some((icon) => icon.src === './icons/icon-maskable-512-violet.png'),
+      JSON.stringify(installedIconState));
+    check('desktop_and_pwa_icon_assets_load_at_expected_sizes',
+      installedIconState.loadedAssets.length === 5 && installedIconState.loadedAssets.every((asset) => asset.loaded),
+      JSON.stringify(installedIconState.loadedAssets));
     let splashFrameTint = '';
     try {
       await page.waitForFunction(() => {
@@ -171,6 +214,62 @@ async function main() {
     await fixedCategory.locator('summary').click().catch(() => {});
     const fixedCategoryDetail = await fixedCategory.innerText().catch(() => '');
     check('stats_category_detail_includes_count_and_legacy_child', /1\s*笔/.test(fixedCategoryDetail) && fixedCategoryDetail.includes('服饰鞋包'), fixedCategoryDetail);
+
+    const touchContext = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      deviceScaleFactor: 3,
+      isMobile: true,
+      hasTouch: true
+    });
+    const touchPage = await openApp(touchContext, {
+      collegeLifeExpensesV1: JSON.stringify(expenses),
+      collegeLifeBudgetSettingsV2: JSON.stringify(baseSettings)
+    }, false);
+    await clickIfPresent(touchPage, '.nav-button[data-page="statsPage"]');
+    const touchCategory = touchPage.locator('[data-stats-category="固定支出"]');
+    const touchControl = touchCategory.locator('.stats-category-toggle');
+    await touchControl.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' })).catch(() => {});
+    const touchControlMetrics = await touchControl.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      return {
+        height: rect.height,
+        centerX: rect.left + rect.width / 2,
+        centerY: rect.top + rect.height / 2,
+        label: element.textContent.trim()
+      };
+    }).catch(() => null);
+    check('stats_subcategory_toggle_has_touch_target', Boolean(touchControlMetrics && touchControlMetrics.height >= 44), JSON.stringify(touchControlMetrics));
+    if (touchControlMetrics && touchControlMetrics.height >= 44) {
+      await touchPage.touchscreen.tap(touchControlMetrics.centerX, touchControlMetrics.centerY);
+      await touchPage.waitForFunction(() => {
+        const category = document.querySelector('[data-stats-category="固定支出"]');
+        return category?.open === true && category.querySelector('.stats-category-toggle')?.textContent.trim() === '收起子分类';
+      }, null, { timeout: 1200 }).catch(() => {});
+      const openedByTouch = await touchCategory.evaluate((element) => ({
+        open: element.open,
+        label: element.querySelector('.stats-category-toggle')?.textContent.trim() || ''
+      }));
+      check('stats_subcategory_opens_with_touch', openedByTouch.open && openedByTouch.label === '收起子分类', JSON.stringify(openedByTouch));
+
+      const openControlMetrics = await touchControl.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return { centerX: rect.left + rect.width / 2, centerY: rect.top + rect.height / 2 };
+      });
+      await touchPage.touchscreen.tap(openControlMetrics.centerX, openControlMetrics.centerY);
+      await touchPage.waitForFunction(() => {
+        const category = document.querySelector('[data-stats-category="固定支出"]');
+        return category?.open === false && category.querySelector('.stats-category-toggle')?.textContent.trim() === '展开子分类';
+      }, null, { timeout: 1200 }).catch(() => {});
+      const closedByTouch = await touchCategory.evaluate((element) => ({
+        open: element.open,
+        label: element.querySelector('.stats-category-toggle')?.textContent.trim() || ''
+      }));
+      check('stats_subcategory_closes_with_touch', !closedByTouch.open && closedByTouch.label === '展开子分类', JSON.stringify(closedByTouch));
+    } else {
+      check('stats_subcategory_opens_with_touch', false, 'touch toggle target unavailable');
+      check('stats_subcategory_closes_with_touch', false, 'touch toggle target unavailable');
+    }
+    await touchContext.close();
 
     await clickIfPresent(page, '#openReviewButton');
     const monthlyReview = await page.locator('#reviewSummary').innerText().catch(() => '');
