@@ -260,6 +260,38 @@ async function main() {
     check('stats_category_detail_visible_without_toggle', /1\s*笔/.test(fixedCategoryDetail) && fixedCategoryDetail.includes('服饰鞋包') && !fixedCategoryDetail.includes('展开子分类') && !fixedCategoryDetail.includes('收起子分类'), fixedCategoryDetail);
     const trendDates = await page.locator('#recordedDayTrend [data-date]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-date')));
     check('recorded_day_list_is_within_ten_days', trendDates.length === 2 && trendDates.every((date) => date >= tenDayCutoff && date <= dateKey(now)), JSON.stringify(trendDates));
+    const crossContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await crossContext.addInitScript(() => {
+      const fixed = new Date(2026, 11, 3, 12, 0, 0).getTime();
+      const OriginalDate = Date;
+      function FrozenDate(...args) {
+        if (args.length === 0) return new OriginalDate(fixed);
+        return new OriginalDate(...args);
+      }
+      FrozenDate.now = () => fixed;
+      FrozenDate.parse = OriginalDate.parse;
+      FrozenDate.UTC = OriginalDate.UTC;
+      FrozenDate.prototype = OriginalDate.prototype;
+      window.Date = FrozenDate;
+    });
+    const crossPage = await openApp(crossContext, {
+      collegeLifeExpensesV1: JSON.stringify([
+        { id: 'prior-month', amount: 12, category: '正餐', subcategory: '午餐', date: '2026-11-28', note: '', createdAt: '2026-11-28T10:00:00.000Z' },
+        { id: 'outside-window', amount: 99, category: '正餐', subcategory: '午餐', date: '2026-11-20', note: '', createdAt: '2026-11-20T10:00:00.000Z' },
+        { id: 'current-month', amount: 7, category: '非正餐', subcategory: '咖啡', date: '2026-12-02', note: '', createdAt: '2026-12-02T10:00:00.000Z' }
+      ]),
+      collegeLifeBudgetSettingsV2: JSON.stringify(baseSettings)
+    }, false);
+    await crossPage.evaluate(() => document.getElementById('splashScreen')?.remove());
+    await clickIfPresent(crossPage, '.nav-button[data-page="statsPage"]');
+    const crossStats = await crossPage.evaluate(() => ({
+      month: document.getElementById('statsMonthSpent')?.textContent.trim() || '',
+      days: document.getElementById('statsRecordedDayCount')?.textContent.trim() || '',
+      dates: Array.from(document.querySelectorAll('#recordedDayTrend [data-date]')).map((row) => row.getAttribute('data-date')),
+      caption: document.querySelector('#recordedDaySectionToggle .section-caption')?.textContent.trim() || ''
+    }));
+    check('recorded_day_list_includes_previous_month_inside_ten_days', crossStats.dates.includes('2026-11-28') && crossStats.dates.includes('2026-12-02') && !crossStats.dates.includes('2026-11-20') && crossStats.month.includes('7.00') && /1/.test(crossStats.days) && crossStats.caption.includes('含跨月'), JSON.stringify(crossStats));
+    await crossContext.close();
 
     const touchContext = await browser.newContext({
       viewport: { width: 390, height: 844 },
@@ -316,6 +348,7 @@ async function main() {
       const nav = document.querySelector('.bottom-nav');
       const amount = document.querySelector('#amountInput');
       const amountShell = amount?.closest('.amount-input');
+      document.documentElement.setAttribute('data-theme', 'light');
       const navStyle = getComputedStyle(nav);
       const lightNav = { color: navStyle.backgroundColor, filter: navStyle.backdropFilter || navStyle.webkitBackdropFilter || '' };
       document.documentElement.setAttribute('data-theme', 'dark');
@@ -352,7 +385,7 @@ async function main() {
     const navSurfaceIsReadable = (surface) => {
       const alpha = surface.color.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/);
       const opacity = alpha ? Number(alpha[1]) : 1;
-      return opacity === 1 || (opacity >= 0.62 && /blur\(/.test(surface.filter));
+      return opacity === 1 || (opacity >= 0.88 && /blur\(/.test(surface.filter));
     };
     check('bottom_nav_glass_surface_keeps_content_obscured', navSurfaceIsReadable(recordViewportAudit.lightNav) && navSurfaceIsReadable(recordViewportAudit.darkNav), JSON.stringify({ light: recordViewportAudit.lightNav, dark: recordViewportAudit.darkNav }));
     check('glass_surfaces_have_layered_highlights', recordViewportAudit.navBackgroundImage.includes('linear-gradient') && recordViewportAudit.cardImage.includes('linear-gradient') && recordViewportAudit.daySectionImage.includes('linear-gradient'), JSON.stringify({ nav: recordViewportAudit.navBackgroundImage, card: recordViewportAudit.cardImage, daySection: recordViewportAudit.daySectionImage }));
@@ -493,6 +526,20 @@ async function main() {
       check('category_selectable_' + child, selected === 'true', 'aria-pressed=' + selected);
     }
     await clickIfPresent(page, '[data-category="非正餐"]');
+    const touchTargets = await page.evaluate(() => {
+      const heightOf = (selector) => {
+        const element = document.querySelector(selector);
+        if (!element) return 0;
+        const minHeight = parseFloat(getComputedStyle(element).minHeight) || 0;
+        return Math.max(minHeight, element.getBoundingClientRect().height);
+      };
+      return {
+        delete: heightOf('.delete-button'),
+        quickNote: heightOf('.quick-note-button'),
+        suggestion: heightOf('.suggestion-action')
+      };
+    });
+    check('primary_touch_targets_are_at_least_44', touchTargets.delete >= 44 && touchTargets.quickNote >= 44 && touchTargets.suggestion >= 44, JSON.stringify(touchTargets));
     const newSubcategoryExists = await page.locator('[data-subcategory="烘焙面包"]').count().catch(() => 0);
     check('new_nonmeal_child_available', newSubcategoryExists === 1, 'count=' + newSubcategoryExists);
     if (newSubcategoryExists) {

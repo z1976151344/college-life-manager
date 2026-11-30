@@ -130,7 +130,7 @@
 
     .install-button {
       display: none;
-      min-height: 38px;
+      min-height: 44px;
       padding: 0 12px;
       border: 1px solid var(--blue);
       border-radius: 9px;
@@ -668,8 +668,8 @@
     }
 
     .quick-note-button {
-      min-height: 34px;
-      padding: 0 10px;
+      min-height: 44px;
+      padding: 0 12px;
       border: 1px solid #d0d5dd;
       border-radius: 8px;
       background: #ffffff;
@@ -704,8 +704,8 @@
     }
 
     .delete-button {
-      min-height: 30px;
-      padding: 0 9px;
+      min-height: 44px;
+      padding: 0 12px;
       border: 1px solid #fecaca;
       border-radius: 8px;
       background: #ffffff;
@@ -1286,7 +1286,7 @@
       border: 1px solid rgba(255, 255, 255, 0.62);
       border-bottom: 0;
       border-radius: 22px 22px 0 0;
-      background-color: rgba(243, 245, 249, 0.66);
+      background-color: rgba(243, 245, 249, 0.92);
       background-image:
         linear-gradient(180deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.08) 42%, transparent),
         linear-gradient(145deg, rgba(139, 92, 246, 0.08), transparent 70%);
@@ -1671,7 +1671,7 @@
     }
 
     .suggestion-action {
-      min-height: 36px;
+      min-height: 44px;
       padding: 0 10px;
       border: 1px solid var(--blue);
       border-radius: 8px;
@@ -1890,7 +1890,7 @@
 
     html[data-theme="dark"] .bottom-nav {
       border-color: rgba(255, 255, 255, 0.14);
-      background-color: rgba(16, 24, 32, 0.66);
+      background-color: rgba(16, 24, 32, 0.92);
       background-image:
         linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 40%, transparent),
         linear-gradient(145deg, rgba(139, 92, 246, 0.18), transparent 72%);
@@ -2830,7 +2830,7 @@
                 <span class="recorded-day-section-title" id="recordedTrendTitle" role="heading" aria-level="3">近 10 天记账</span>
                 <span class="recorded-day-section-chevron" aria-hidden="true"></span>
               </span>
-              <span class="section-caption">只列出这 10 天里有账目的日期，不补空白日期。</span>
+              <span class="section-caption">只列出这 10 天里有账目的日期，含跨月，不补空白日期。</span>
             </button>
             <div class="recorded-trend-list" id="recordedDayTrend"></div>
           </div>
@@ -5222,17 +5222,24 @@
         elements.categoryRanking.appendChild(fragment);
       }
 
-      function renderRecordedDayTrend(recordedDayData) {
+      function renderRecordedDayTrend() {
         var list = document.getElementById("recordedDayTrend");
         if (!list) return;
         list.textContent = "";
         var today = new Date();
         var windowStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 9);
-        var recentDays = recordedDayData.filter(function (day) {
-          var parts = String(day.date).split("-");
-          if (parts.length !== 3) return false;
+        var dayTotals = {};
+        var dayCounts = {};
+        state.expenses.forEach(function (item) {
+          var parts = String(item.date || "").split("-");
+          if (parts.length !== 3) return;
           var date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-          return date >= windowStart && date <= today;
+          if (Number.isNaN(date.getTime()) || date < windowStart || date > today) return;
+          dayTotals[item.date] = roundMoney((dayTotals[item.date] || 0) + Number(item.amount));
+          dayCounts[item.date] = (dayCounts[item.date] || 0) + 1;
+        });
+        var recentDays = Object.keys(dayTotals).sort().map(function (date) {
+          return { date: date, amount: dayTotals[date], count: dayCounts[date] };
         });
         if (!recentDays.length) {
           var empty = document.createElement("p");
@@ -5317,7 +5324,7 @@
           : "暂无记录";
 
         renderCategoryRanking(statistics.categoryData);
-        renderRecordedDayTrend(statistics.recordedDayData);
+        renderRecordedDayTrend();
         renderStatisticsAnalysis(statistics);
 
         var evaluatedExpenses = getMonthExpenses(new Date()).filter(function (item) {
