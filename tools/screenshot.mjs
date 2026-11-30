@@ -124,10 +124,14 @@ await page.locator('.nav-button[data-page="statsPage"]').click();
 await capturePage('stats');
 for (const theme of ['light', 'dark']) {
   await setTheme(theme);
-  const dayToggle = page.locator('#recordedDayTrend .recorded-day-toggle').first();
-  await dayToggle.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
-  await dayToggle.click();
-  await page.waitForTimeout(80);
+  const sectionToggle = page.locator('#recordedDaySectionToggle');
+  await sectionToggle.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  if (await sectionToggle.getAttribute('aria-expanded') !== 'false') await sectionToggle.click();
+  await page.waitForFunction(() => document.querySelector('#recordedDayTrend')?.hidden === true);
+  await page.screenshot({ path: path.join(OUT, 'stats-day-collapsed-' + theme + '-viewport.png') });
+  await page.screenshot({ path: path.join(OUT, 'stats-day-collapsed-' + theme + '.png'), fullPage: true });
+  await sectionToggle.click();
+  await page.waitForFunction(() => document.querySelector('#recordedDayTrend')?.hidden === false);
   await page.screenshot({ path: path.join(OUT, 'stats-day-expanded-' + theme + '-viewport.png') });
   await page.screenshot({ path: path.join(OUT, 'stats-day-expanded-' + theme + '.png'), fullPage: true });
 }

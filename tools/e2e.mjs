@@ -241,14 +241,14 @@ async function main() {
     check('stats_keeps_existing_parent_category', stats.categoryParents.includes('固定支出'), JSON.stringify(stats.categoryParents));
     check('stats_keeps_milk_tea_under_nonmeal', stats.categoryParents.includes('非正餐'), JSON.stringify(stats.categoryParents));
     const fixedCategory = page.locator('[data-stats-category="固定支出"]');
-    const fixedCategoryButton = fixedCategory.locator('button.stats-category-summary');
-    const fixedCategoryButtonTag = await fixedCategory.evaluate((element) => element.querySelector('.stats-category-summary')?.tagName || 'MISSING');
-    const fixedCategoryButtonBlockContent = await fixedCategory.evaluate((element) => Boolean(element.querySelector('.stats-category-summary div, .stats-category-summary section, .stats-category-summary article, .stats-category-summary p')));
-    check('stats_category_toggle_uses_explicit_button', fixedCategoryButtonTag === 'BUTTON', fixedCategoryButtonTag);
-    check('stats_category_button_uses_valid_content_structure', !fixedCategoryButtonBlockContent, fixedCategoryButtonBlockContent ? 'block element nested in button' : 'phrasing content only');
-    if (await fixedCategoryButton.count()) await fixedCategoryButton.click().catch(() => {});
+    const fixedCategoryToggle = fixedCategory.locator('button.stats-category-toggle');
+    const fixedCategoryToggleTag = await fixedCategory.evaluate((element) => element.querySelector('.stats-category-toggle')?.tagName || 'MISSING');
+    check('stats_category_toggle_is_its_own_real_button', fixedCategoryToggleTag === 'BUTTON', fixedCategoryToggleTag);
+    if (await fixedCategoryToggle.count()) await fixedCategoryToggle.click({ timeout: 800 }).catch(() => {});
     const fixedCategoryDetail = await fixedCategory.innerText().catch(() => '');
-    const fixedCategoryExpanded = await fixedCategory.evaluate((element) => element.querySelector('button.stats-category-summary')?.getAttribute('aria-expanded') || null);
+    const fixedCategoryExpanded = (await fixedCategoryToggle.count())
+      ? await fixedCategoryToggle.getAttribute('aria-expanded', { timeout: 800 }).catch(() => null)
+      : null;
     check('stats_category_detail_includes_count_and_legacy_child', fixedCategoryExpanded === 'true' && /1\s*笔/.test(fixedCategoryDetail) && fixedCategoryDetail.includes('服饰鞋包'), fixedCategoryDetail);
 
     const touchContext = await browser.newContext({
@@ -263,29 +263,32 @@ async function main() {
     }, false);
     await clickIfPresent(touchPage, '.nav-button[data-page="statsPage"]');
     const touchCategory = touchPage.locator('[data-stats-category="固定支出"]');
-    const touchControl = touchCategory.locator('.stats-category-toggle');
-    const touchButtonTag = await touchCategory.evaluate((element) => element.querySelector('.stats-category-summary')?.tagName || 'MISSING');
-    check('stats_mobile_control_is_explicit_button', touchButtonTag === 'BUTTON', touchButtonTag);
-    await touchControl.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' })).catch(() => {});
-    const touchControlMetrics = await touchControl.evaluate((element) => {
-      const rect = element.getBoundingClientRect();
-      return {
-        height: rect.height,
-        centerX: rect.left + rect.width / 2,
-        centerY: rect.top + rect.height / 2,
-        label: element.textContent.trim()
-      };
-    }).catch(() => null);
-    check('stats_subcategory_toggle_has_touch_target', Boolean(touchControlMetrics && touchControlMetrics.height >= 44), JSON.stringify(touchControlMetrics));
-    if (touchControlMetrics && touchControlMetrics.height >= 44) {
+    const touchControl = touchCategory.locator('button.stats-category-toggle');
+    const touchButtonTag = await touchCategory.evaluate((element) => element.querySelector('.stats-category-toggle')?.tagName || 'MISSING');
+    check('stats_mobile_visible_pill_is_touchable_button', touchButtonTag === 'BUTTON', touchButtonTag);
+    let touchControlMetrics = null;
+    if (await touchControl.count()) {
+      await touchControl.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+      touchControlMetrics = await touchControl.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          height: rect.height,
+          centerX: rect.left + rect.width / 2,
+          centerY: rect.top + rect.height / 2,
+          label: element.textContent.trim()
+        };
+      });
+    }
+    check('stats_subcategory_toggle_has_touch_target', Boolean(touchControlMetrics && touchControlMetrics.height >= 48), JSON.stringify(touchControlMetrics));
+    if (touchButtonTag === 'BUTTON' && touchControlMetrics && touchControlMetrics.height >= 48) {
       await touchPage.touchscreen.tap(touchControlMetrics.centerX, touchControlMetrics.centerY);
       await touchPage.waitForFunction(() => {
         const category = document.querySelector('[data-stats-category="固定支出"]');
-        const button = category?.querySelector('button.stats-category-summary');
+        const button = category?.querySelector('button.stats-category-toggle');
         return button?.getAttribute('aria-expanded') === 'true' && category.querySelector('.stats-subcategory-list')?.hidden === false;
       }, null, { timeout: 1200 }).catch(() => {});
       const openedByTouch = await touchCategory.evaluate((element) => ({
-        open: element.querySelector('button.stats-category-summary')?.getAttribute('aria-expanded') === 'true',
+        open: element.querySelector('button.stats-category-toggle')?.getAttribute('aria-expanded') === 'true',
         label: element.querySelector('.stats-category-toggle')?.textContent.trim() || ''
       }));
       check('stats_subcategory_opens_with_touch', openedByTouch.open && openedByTouch.label === '收起子分类', JSON.stringify(openedByTouch));
@@ -297,11 +300,11 @@ async function main() {
       await touchPage.touchscreen.tap(openControlMetrics.centerX, openControlMetrics.centerY);
       await touchPage.waitForFunction(() => {
         const category = document.querySelector('[data-stats-category="固定支出"]');
-        const button = category?.querySelector('button.stats-category-summary');
+        const button = category?.querySelector('button.stats-category-toggle');
         return button?.getAttribute('aria-expanded') === 'false' && category.querySelector('.stats-subcategory-list')?.hidden === true;
       }, null, { timeout: 1200 }).catch(() => {});
       const closedByTouch = await touchCategory.evaluate((element) => ({
-        open: element.querySelector('button.stats-category-summary')?.getAttribute('aria-expanded') === 'true',
+        open: element.querySelector('button.stats-category-toggle')?.getAttribute('aria-expanded') === 'true',
         label: element.querySelector('.stats-category-toggle')?.textContent.trim() || ''
       }));
       check('stats_subcategory_closes_with_touch', !closedByTouch.open && closedByTouch.label === '展开子分类', JSON.stringify(closedByTouch));
@@ -310,37 +313,31 @@ async function main() {
       check('stats_subcategory_closes_with_touch', false, 'touch toggle target unavailable');
     }
 
-    const dateRow = touchPage.locator('#recordedDayTrend [data-date="' + secondDate + '"]');
-    const dateButton = dateRow.locator('button.recorded-day-toggle');
-    const dateButtonCount = await dateButton.count();
-    if (dateButtonCount) await dateButton.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
-    const dateButtonMetrics = dateButtonCount ? await dateButton.evaluate((element) => {
-      const rect = element.getBoundingClientRect();
-      return { tagName: element.tagName, height: rect.height, centerX: rect.left + rect.width / 2, centerY: rect.top + rect.height / 2 };
-    }).catch(() => null) : null;
-    check('recorded_day_detail_has_accessible_touch_control', Boolean(dateButtonMetrics && dateButtonMetrics.tagName === 'BUTTON' && dateButtonMetrics.height >= 48), JSON.stringify(dateButtonMetrics));
-    if (dateButtonMetrics && dateButtonMetrics.tagName === 'BUTTON' && dateButtonMetrics.height >= 48) {
-      await touchPage.touchscreen.tap(dateButtonMetrics.centerX, dateButtonMetrics.centerY);
-      await touchPage.waitForFunction((expectedDate) => {
-        const row = document.querySelector('#recordedDayTrend [data-date="' + expectedDate + '"]');
-        return row?.querySelector('.recorded-day-toggle')?.getAttribute('aria-expanded') === 'true' && row.querySelector('.recorded-day-details')?.hidden === false;
-      }, secondDate, { timeout: 1200 }).catch(() => {});
-      const dayDetails = await dateRow.locator('.recorded-day-details').innerText().catch(() => '');
-      check('recorded_day_expands_real_ledger_entries', /奶茶饮料/.test(dayDetails) && /服饰鞋包/.test(dayDetails) && dayDetails.includes('¥10.00') && dayDetails.includes('¥5.00'), dayDetails);
-      const closeDateMetrics = await dateButton.evaluate((element) => {
+    const dateSectionToggle = touchPage.locator('#recordedDaySectionToggle');
+    const dateList = touchPage.locator('#recordedDayTrend');
+    const dateSectionMetrics = (await dateSectionToggle.count())
+      ? await dateSectionToggle.evaluate((element) => {
         const rect = element.getBoundingClientRect();
-        return { centerX: rect.left + rect.width / 2, centerY: rect.top + rect.height / 2 };
-      });
-      await touchPage.touchscreen.tap(closeDateMetrics.centerX, closeDateMetrics.centerY);
-      await touchPage.waitForFunction((expectedDate) => {
-        const row = document.querySelector('#recordedDayTrend [data-date="' + expectedDate + '"]');
-        return row?.querySelector('.recorded-day-toggle')?.getAttribute('aria-expanded') === 'false' && row.querySelector('.recorded-day-details')?.hidden === true;
-      }, secondDate, { timeout: 1200 }).catch(() => {});
-      const dateCollapsed = await dateButton.getAttribute('aria-expanded').catch(() => 'missing');
-      check('recorded_day_details_collapse_with_touch', dateCollapsed === 'false', dateCollapsed);
+        return { tagName: element.tagName, height: rect.height, centerX: rect.left + rect.width / 2, centerY: rect.top + rect.height / 2 };
+      })
+      : null;
+    check('recorded_days_use_a_full_section_button', Boolean(dateSectionMetrics && dateSectionMetrics.tagName === 'BUTTON' && dateSectionMetrics.height >= 56), JSON.stringify(dateSectionMetrics));
+    if (dateSectionMetrics && dateSectionMetrics.tagName === 'BUTTON' && dateSectionMetrics.height >= 56) {
+      await touchPage.touchscreen.tap(dateSectionMetrics.centerX, dateSectionMetrics.centerY);
+      await touchPage.waitForFunction(() => document.querySelector('#recordedDaySectionToggle')?.getAttribute('aria-expanded') === 'false' && document.querySelector('#recordedDayTrend')?.hidden === true, null, { timeout: 1200 }).catch(() => {});
+      const closedDateSection = await dateSectionToggle.getAttribute('aria-expanded', { timeout: 800 }).catch(() => 'missing');
+      check('recorded_day_section_collapses_as_a_whole', closedDateSection === 'false' && await dateList.evaluate((element) => element.hidden), closedDateSection);
+      const openDateMetrics = await dateSectionToggle.boundingBox();
+      await touchPage.touchscreen.tap(openDateMetrics.x + openDateMetrics.width / 2, openDateMetrics.y + openDateMetrics.height / 2);
+      await touchPage.waitForFunction(() => document.querySelector('#recordedDaySectionToggle')?.getAttribute('aria-expanded') === 'true' && document.querySelector('#recordedDayTrend')?.hidden === false, null, { timeout: 1200 }).catch(() => {});
+      const reopenedDateSection = await dateSectionToggle.getAttribute('aria-expanded', { timeout: 800 }).catch(() => 'missing');
+      check('recorded_day_section_expands_as_a_whole', reopenedDateSection === 'true' && !(await dateList.evaluate((element) => element.hidden)), reopenedDateSection);
+      const rowDisclosureCount = await dateList.locator('.recorded-day-toggle, .recorded-day-chevron, .recorded-day-details').count();
+      check('recorded_day_rows_have_no_individual_trailing_disclosures', rowDisclosureCount === 0, 'row-level disclosure nodes=' + rowDisclosureCount);
     } else {
-      check('recorded_day_expands_real_ledger_entries', false, 'date detail button unavailable');
-      check('recorded_day_details_collapse_with_touch', false, 'date detail button unavailable');
+      check('recorded_day_section_collapses_as_a_whole', false, 'section toggle unavailable');
+      check('recorded_day_section_expands_as_a_whole', false, 'section toggle unavailable');
+      check('recorded_day_rows_have_no_individual_trailing_disclosures', false, 'section toggle unavailable');
     }
 
     await clickIfPresent(touchPage, '.nav-button[data-page="recordPage"]');
@@ -359,7 +356,7 @@ async function main() {
       const darkNavStyle = getComputedStyle(nav);
       const darkNav = { color: darkNavStyle.backgroundColor, filter: darkNavStyle.backdropFilter || darkNavStyle.webkitBackdropFilter || '' };
       const cardImage = getComputedStyle(document.querySelector('#recordPage .card')).backgroundImage;
-      const dayDetails = document.querySelector('#statsPage .recorded-day-details');
+      const daySection = document.querySelector('#recordedDaySectionToggle');
       const hintRect = hint?.getBoundingClientRect();
       const navRect = nav?.getBoundingClientRect();
       const hintRange = document.createRange();
@@ -378,7 +375,7 @@ async function main() {
         lightNav,
         darkNav,
         cardImage,
-        dayDetailsImage: dayDetails ? getComputedStyle(dayDetails).backgroundImage : '',
+        daySectionImage: daySection ? getComputedStyle(daySection).backgroundImage : '',
         focusShadow,
         amountFocusOutline: amountFocusStyle?.outline || '',
         amountFocusBoxShadow: amountFocusStyle?.boxShadow || '',
@@ -392,16 +389,16 @@ async function main() {
       return opacity === 1 || (opacity >= 0.95 && /blur\(16px\)/.test(surface.filter));
     };
     check('bottom_nav_glass_surface_keeps_content_obscured', navSurfaceIsReadable(recordViewportAudit.lightNav) && navSurfaceIsReadable(recordViewportAudit.darkNav), JSON.stringify({ light: recordViewportAudit.lightNav, dark: recordViewportAudit.darkNav }));
-    check('glass_surfaces_have_layered_highlights', recordViewportAudit.navBackgroundImage.includes('linear-gradient') && recordViewportAudit.cardImage.includes('linear-gradient') && recordViewportAudit.dayDetailsImage.includes('linear-gradient'), JSON.stringify({ nav: recordViewportAudit.navBackgroundImage, card: recordViewportAudit.cardImage, dayDetails: recordViewportAudit.dayDetailsImage }));
+    check('glass_surfaces_have_layered_highlights', recordViewportAudit.navBackgroundImage.includes('linear-gradient') && recordViewportAudit.cardImage.includes('linear-gradient') && recordViewportAudit.daySectionImage.includes('linear-gradient'), JSON.stringify({ nav: recordViewportAudit.navBackgroundImage, card: recordViewportAudit.cardImage, daySection: recordViewportAudit.daySectionImage }));
     const reducedTransparencySession = await touchPage.context().newCDPSession(touchPage);
     await reducedTransparencySession.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] });
     const reducedTransparencyAudit = await touchPage.evaluate(() => ({
       matchesPreference: window.matchMedia('(prefers-reduced-transparency: reduce)').matches,
       navFilter: getComputedStyle(document.querySelector('.bottom-nav')).backdropFilter,
       dateFilter: getComputedStyle(document.querySelector('.date-disclosure-summary')).backdropFilter,
-      dayDetailsFilter: getComputedStyle(document.querySelector('.recorded-day-details')).backdropFilter
+      daySectionFilter: getComputedStyle(document.querySelector('#recordedDaySectionToggle')).backdropFilter
     }));
-    check('reduced_transparency_disables_glass_blur', reducedTransparencyAudit.matchesPreference && [reducedTransparencyAudit.navFilter, reducedTransparencyAudit.dateFilter, reducedTransparencyAudit.dayDetailsFilter].every((filter) => filter === 'none'), JSON.stringify(reducedTransparencyAudit));
+    check('reduced_transparency_disables_glass_blur', reducedTransparencyAudit.matchesPreference && [reducedTransparencyAudit.navFilter, reducedTransparencyAudit.dateFilter, reducedTransparencyAudit.daySectionFilter].every((filter) => filter === 'none'), JSON.stringify(reducedTransparencyAudit));
     await reducedTransparencySession.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'no-preference' }] });
     await reducedTransparencySession.detach();
     check('record_privacy_hint_stays_above_bottom_nav', Number.isFinite(recordViewportAudit.hintBottom) && recordViewportAudit.hintBottom <= recordViewportAudit.navTop + 1, JSON.stringify(recordViewportAudit));

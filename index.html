@@ -1004,27 +1004,7 @@
     .stats-category-summary {
       display: block;
       width: 100%;
-      min-height: 50px;
-      padding: 12px 2px;
-      border: 0;
-      background: transparent;
-      color: inherit;
-      cursor: pointer;
-      font: inherit;
-      text-align: left;
-      touch-action: manipulation;
-      -webkit-tap-highlight-color: rgba(139, 92, 246, 0.16);
-    }
-
-    .stats-category-summary:focus-visible,
-    .recorded-day-toggle:focus-visible {
-      outline: 2px solid var(--brand);
-      outline-offset: 2px;
-    }
-
-    .stats-category-summary:active {
-      border-radius: 12px;
-      background: rgba(139, 92, 246, 0.08);
+      padding: 12px 2px 4px;
     }
 
     .stats-category-toggle {
@@ -1039,12 +1019,26 @@
       border-radius: 14px;
       background: linear-gradient(145deg, rgba(255, 255, 255, 0.42), rgba(139, 92, 246, 0.09) 72%);
       color: var(--blue-dark);
+      cursor: pointer;
+      font: inherit;
       font-size: 14px;
       font-weight: 650;
       line-height: 1;
-      pointer-events: none;
+      text-align: left;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: rgba(139, 92, 246, 0.16);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68), 0 4px 12px rgba(91, 33, 182, 0.07);
       transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    }
+
+    .stats-category-toggle:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    .stats-category-toggle:active {
+      background: rgba(139, 92, 246, 0.2);
+      border-color: rgba(91, 33, 182, 0.5);
     }
 
     .stats-category-toggle::after {
@@ -1065,11 +1059,6 @@
 
     .stats-category[data-open="true"] .stats-category-toggle::after {
       transform: rotate(225deg) translate(-2px, -1px);
-    }
-
-    .stats-category-summary:active .stats-category-toggle {
-      background: rgba(139, 92, 246, 0.2);
-      border-color: rgba(91, 33, 182, 0.5);
     }
 
     .stats-category-meta {
@@ -1113,44 +1102,78 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .stats-category-summary:focus-visible {
-      border-radius: 8px;
-      outline: 2px solid var(--blue);
+    .recorded-day-section-toggle {
+      display: block;
+      width: 100%;
+      min-height: 56px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 12px;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0.14) 48%, rgba(139, 92, 246, 0.035));
+      color: inherit;
+      cursor: pointer;
+      font: inherit;
+      text-align: left;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: rgba(139, 92, 246, 0.16);
+    }
+
+    .recorded-day-section-toggle:focus-visible {
+      border-radius: 12px;
+      outline: 2px solid var(--brand);
       outline-offset: 2px;
+    }
+
+    .recorded-day-section-toggle:active {
+      border-radius: 12px;
+      background: rgba(139, 92, 246, 0.08);
+    }
+
+    .recorded-day-section-title {
+      margin: 0;
+      color: var(--text);
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    .recorded-day-section-chevron {
+      width: 8px;
+      height: 8px;
+      flex: 0 0 8px;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      color: var(--muted);
+      transform: rotate(225deg) translate(-1px, -1px);
+      transition: transform 140ms ease;
+    }
+
+    .recorded-day-section-toggle[aria-expanded="false"] .recorded-day-section-chevron {
+      transform: rotate(45deg) translateY(-2px);
     }
 
     .recorded-trend-list {
       display: grid;
     }
 
+    .recorded-trend-list[hidden] {
+      display: none;
+    }
+
     .recorded-day-row {
+      display: grid;
+      grid-template-columns: minmax(82px, 1fr) minmax(78px, 0.9fr) auto;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 4px 0;
       border-top: 1px solid var(--line);
       font-size: 13px;
     }
 
     .recorded-day-row:first-child {
       border-top: 0;
-    }
-
-    .recorded-day-toggle {
-      display: grid;
-      grid-template-columns: minmax(82px, 1fr) minmax(78px, 0.9fr) auto 12px;
-      align-items: center;
-      gap: 8px;
-      width: 100%;
-      min-height: 52px;
-      padding: 4px 0;
-      border: 0;
-      border-radius: 8px;
-      background: transparent;
-      color: var(--text);
-      text-align: left;
-      touch-action: manipulation;
-      -webkit-tap-highlight-color: rgba(139, 92, 246, 0.16);
-    }
-
-    .recorded-day-toggle:active {
-      background: rgba(139, 92, 246, 0.08);
     }
 
     .recorded-day-date {
@@ -1167,20 +1190,6 @@
       font-variant-numeric: tabular-nums;
       text-align: right;
       white-space: nowrap;
-    }
-
-    .recorded-day-chevron {
-      width: 8px;
-      height: 8px;
-      border-right: 2px solid currentColor;
-      border-bottom: 2px solid currentColor;
-      color: var(--muted);
-      transform: rotate(45deg) translateY(-2px);
-      transition: transform 140ms ease;
-    }
-
-    .recorded-day-row[data-open="true"] .recorded-day-chevron {
-      transform: rotate(225deg) translate(-2px, -1px);
     }
 
     .recorded-day-details {
@@ -1315,7 +1324,7 @@
     @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
       .bottom-nav,
       .date-disclosure-summary,
-      .recorded-day-details {
+      .recorded-day-section-toggle {
         -webkit-backdrop-filter: blur(16px) saturate(1.18);
         backdrop-filter: blur(16px) saturate(1.18);
       }
@@ -1345,7 +1354,8 @@
         backdrop-filter: none;
       }
 
-      .recorded-day-details {
+      .recorded-day-section-toggle {
+        background-image: none;
         -webkit-backdrop-filter: none;
         backdrop-filter: none;
       }
@@ -1424,8 +1434,8 @@
         font-size: 13px;
       }
 
-      .recorded-day-toggle {
-        grid-template-columns: minmax(72px, 0.9fr) minmax(68px, 0.8fr) auto 10px;
+      .recorded-day-row {
+        grid-template-columns: minmax(72px, 0.9fr) minmax(68px, 0.8fr) auto;
         gap: 5px;
       }
 
@@ -1923,8 +1933,7 @@
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 10px 24px rgba(0, 0, 0, 0.14);
     }
 
-    html[data-theme="dark"] .recorded-day-details {
-      border-color: rgba(167, 139, 250, 0.22);
+    html[data-theme="dark"] .recorded-day-section-toggle {
       background: linear-gradient(145deg, rgba(255, 255, 255, 0.09), rgba(139, 92, 246, 0.08) 62%, rgba(50, 214, 160, 0.025));
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
@@ -1963,6 +1972,11 @@
     html[data-theme="dark"] .stats-category[data-open="true"] .stats-category-toggle {
       border-color: rgba(167, 139, 250, 0.52);
       background: linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(139, 92, 246, 0.23) 72%);
+    }
+
+    html[data-theme="dark"] .stats-category-toggle:active,
+    html[data-theme="dark"] .recorded-day-section-toggle:active {
+      background: rgba(139, 92, 246, 0.22);
     }
 
     html[data-theme="dark"] .assistant-basis {
@@ -2251,7 +2265,7 @@
 
     @media (prefers-reduced-motion: reduce) {
       .stats-category-toggle,
-      .recorded-day-chevron,
+      .recorded-day-section-chevron,
       .primary-button,
       .nav-button {
         transition: none !important;
@@ -2823,8 +2837,13 @@
         </section>
 
         <section class="card" aria-labelledby="recordedTrendTitle">
-          <div class="card-title-row"><h2 id="recordedTrendTitle">记账日期</h2></div>
-          <p class="section-caption">这里只列出有账目的日期，不补空白日期。</p>
+          <button class="recorded-day-section-toggle" type="button" id="recordedDaySectionToggle" aria-expanded="true" aria-controls="recordedDayTrend">
+            <span class="card-title-row">
+              <span class="recorded-day-section-title" id="recordedTrendTitle" role="heading" aria-level="2">记账日期</span>
+              <span class="recorded-day-section-chevron" aria-hidden="true"></span>
+            </span>
+            <span class="section-caption">这里只列出有账目的日期，不补空白日期。</span>
+          </button>
           <div class="recorded-trend-list" id="recordedDayTrend"></div>
         </section>
 
@@ -5177,10 +5196,8 @@
           var initiallyOpen = index === 0;
           group.setAttribute("data-open", initiallyOpen ? "true" : "false");
 
-          var summary = document.createElement("button");
-          summary.type = "button";
+          var summary = document.createElement("div");
           summary.className = "stats-category-summary";
-          summary.setAttribute("aria-expanded", initiallyOpen ? "true" : "false");
           var head = document.createElement("span");
           head.className = "ranking-head";
           var name = document.createElement("span");
@@ -5202,12 +5219,13 @@
           fill.style.width = Math.max(0, Math.min(100, item.percent)) + "%";
           fill.style.background = getChartColors()[index % CHART_COLORS.length];
           bar.appendChild(fill);
-          var toggleLabel = document.createElement("span");
+          var toggleLabel = document.createElement("button");
+          toggleLabel.type = "button";
           toggleLabel.className = "stats-category-toggle";
           toggleLabel.textContent = initiallyOpen ? "收起子分类" : "展开子分类";
           var childrenId = "stats-subcategories-" + index;
-          summary.setAttribute("aria-controls", childrenId);
-          summary.setAttribute("aria-label", item.category + "，" + item.count + " 笔，" + (initiallyOpen ? "收起子分类" : "展开子分类"));
+          toggleLabel.setAttribute("aria-expanded", initiallyOpen ? "true" : "false");
+          toggleLabel.setAttribute("aria-controls", childrenId);
           summary.appendChild(head);
           summary.appendChild(meta);
           summary.appendChild(bar);
@@ -5228,11 +5246,10 @@
             row.appendChild(detail);
             children.appendChild(row);
           });
-          summary.addEventListener("click", function () {
-            var open = summary.getAttribute("aria-expanded") !== "true";
+          toggleLabel.addEventListener("click", function () {
+            var open = toggleLabel.getAttribute("aria-expanded") !== "true";
             group.setAttribute("data-open", open ? "true" : "false");
-            summary.setAttribute("aria-expanded", open ? "true" : "false");
-            summary.setAttribute("aria-label", item.category + "，" + item.count + " 笔，" + (open ? "收起子分类" : "展开子分类"));
+            toggleLabel.setAttribute("aria-expanded", open ? "true" : "false");
             toggleLabel.textContent = open ? "收起子分类" : "展开子分类";
             children.hidden = !open;
           });
@@ -5254,19 +5271,11 @@
           list.appendChild(empty);
           return;
         }
-        var monthExpenses = getMonthExpenses(new Date());
         recordedDayData.slice().reverse().forEach(function (day) {
           var row = document.createElement("div");
           row.className = "recorded-day-row";
           row.setAttribute("data-date", day.date);
           row.setAttribute("data-recorded-day", day.date);
-          var detailsId = "recorded-day-details-" + day.date.replace(/[^0-9]/g, "");
-          var button = document.createElement("button");
-          button.type = "button";
-          button.className = "recorded-day-toggle";
-          button.setAttribute("aria-expanded", "false");
-          button.setAttribute("aria-controls", detailsId);
-          button.setAttribute("aria-label", day.date + "，" + day.count + " 笔已记录，¥" + formatMoney(day.amount) + "，展开明细");
           var date = document.createElement("span");
           date.className = "recorded-day-date";
           date.textContent = day.date;
@@ -5276,55 +5285,22 @@
           var amount = document.createElement("strong");
           amount.className = "recorded-day-amount";
           amount.textContent = "¥" + formatMoney(day.amount);
-          var chevron = document.createElement("span");
-          chevron.className = "recorded-day-chevron";
-          chevron.setAttribute("aria-hidden", "true");
-          button.appendChild(date);
-          button.appendChild(count);
-          button.appendChild(amount);
-          button.appendChild(chevron);
-
-          var details = document.createElement("div");
-          details.className = "recorded-day-details";
-          details.id = detailsId;
-          details.hidden = true;
-          monthExpenses.filter(function (expense) {
-            return expense.date === day.date;
-          }).slice().sort(function (first, second) {
-            return String(second.createdAt || "").localeCompare(String(first.createdAt || ""));
-          }).forEach(function (expense) {
-            var entry = document.createElement("div");
-            entry.className = "recorded-day-entry";
-            var main = document.createElement("div");
-            main.className = "recorded-day-entry-main";
-            var title = document.createElement("span");
-            title.className = "recorded-day-entry-title";
-            title.textContent = expense.category + (expense.subcategory ? " · " + expense.subcategory : "");
-            main.appendChild(title);
-            if (expense.note) {
-              var note = document.createElement("span");
-              note.className = "recorded-day-entry-note";
-              note.textContent = expense.note;
-              main.appendChild(note);
-            }
-            var entryAmount = document.createElement("strong");
-            entryAmount.className = "recorded-day-entry-amount";
-            entryAmount.textContent = "¥" + formatMoney(expense.amount);
-            entry.appendChild(main);
-            entry.appendChild(entryAmount);
-            details.appendChild(entry);
-          });
-
-          button.addEventListener("click", function () {
-            var open = button.getAttribute("aria-expanded") !== "true";
-            button.setAttribute("aria-expanded", open ? "true" : "false");
-            button.setAttribute("aria-label", day.date + "，" + day.count + " 笔已记录，¥" + formatMoney(day.amount) + "，" + (open ? "收起明细" : "展开明细"));
-            row.setAttribute("data-open", open ? "true" : "false");
-            details.hidden = !open;
-          });
-          row.appendChild(button);
-          row.appendChild(details);
+          row.appendChild(date);
+          row.appendChild(count);
+          row.appendChild(amount);
           list.appendChild(row);
+        });
+      }
+
+      function setupRecordedDaySection() {
+        var toggle = document.getElementById("recordedDaySectionToggle");
+        var list = document.getElementById("recordedDayTrend");
+        if (!toggle || !list || toggle.dataset.bound === "true") return;
+        toggle.dataset.bound = "true";
+        toggle.addEventListener("click", function () {
+          var open = toggle.getAttribute("aria-expanded") !== "true";
+          toggle.setAttribute("aria-expanded", open ? "true" : "false");
+          list.hidden = !open;
         });
       }
 
@@ -5925,6 +5901,7 @@
 
       registerServiceWorker();
       setupInstallPrompt();
+      setupRecordedDaySection();
 
       applyTheme(loadThemeSetting());
       if (window.matchMedia) {
