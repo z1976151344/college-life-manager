@@ -86,9 +86,14 @@ async function main() {
 
   try {
     const now = new Date();
-    const recordDays = now.getDate() > 5 ? [1, 3] : [10, 12];
-    const firstDate = dateKey(new Date(now.getFullYear(), now.getMonth(), recordDays[0]));
-    const secondDate = dateKey(new Date(now.getFullYear(), now.getMonth(), recordDays[1]));
+    const recentDates = [];
+    for (let offset = 1; offset <= 9 && recentDates.length < 2; offset += 1) {
+      const candidate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
+      if (candidate.getMonth() === now.getMonth()) recentDates.push(dateKey(candidate));
+    }
+    const secondDate = recentDates[0];
+    const firstDate = recentDates[1] || recentDates[0];
+    const tenDayCutoff = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 9));
     const achievementSentinel = '{"preserve":"legacy-achievement-data"}';
     const levelSentinel = '{"xp":95,"best":2}';
     const summarySentinel = JSON.stringify({ text: '旧版手写总结', savedAt: '2026-11-01T00:00:00.000Z' });
@@ -133,6 +138,15 @@ async function main() {
     check('achievement_ui_removed', !startup.achievementPage && !startup.achievementHome, JSON.stringify(startup));
     check('legacy_achievement_data_untouched', startup.legacyAchievement === achievementSentinel && startup.legacyLevel === levelSentinel, JSON.stringify(startup));
     check('splash_logo_uses_violet_palette_variant', startup.splashLogo === './icons/icon-splash-violet-512.png', startup.splashLogo);
+    const splashHold = await page.evaluate(() => {
+      const screen = document.querySelector('.splash-screen');
+      const logo = document.querySelector('.splash-logo');
+      if (!screen || !logo) return { present: false, background: '', shadow: '' };
+      const screenStyle = getComputedStyle(screen);
+      const logoStyle = getComputedStyle(logo);
+      return { present: true, background: screenStyle.backgroundImage, shadow: logoStyle.boxShadow };
+    });
+    check('splash_hold_frame_feathers_logo_edge', splashHold.present && splashHold.background.includes('rgba(139, 92, 246') && /64px/.test(splashHold.shadow), JSON.stringify(splashHold));
     const splashPalette = await page.evaluate(async () => {
       try {
         const response = await fetch(document.getElementById('splashLogo').getAttribute('src'));
@@ -240,16 +254,12 @@ async function main() {
     check('stats_month_forecast_removed', !stats.forecast, '');
     check('stats_keeps_existing_parent_category', stats.categoryParents.includes('固定支出'), JSON.stringify(stats.categoryParents));
     check('stats_keeps_milk_tea_under_nonmeal', stats.categoryParents.includes('非正餐'), JSON.stringify(stats.categoryParents));
-    const fixedCategory = page.locator('[data-stats-category="固定支出"]');
-    const fixedCategoryToggle = fixedCategory.locator('button.stats-category-toggle');
-    const fixedCategoryToggleTag = await fixedCategory.evaluate((element) => element.querySelector('.stats-category-toggle')?.tagName || 'MISSING');
-    check('stats_category_toggle_is_its_own_real_button', fixedCategoryToggleTag === 'BUTTON', fixedCategoryToggleTag);
-    if (await fixedCategoryToggle.count()) await fixedCategoryToggle.click({ timeout: 800 }).catch(() => {});
-    const fixedCategoryDetail = await fixedCategory.innerText().catch(() => '');
-    const fixedCategoryExpanded = (await fixedCategoryToggle.count())
-      ? await fixedCategoryToggle.getAttribute('aria-expanded', { timeout: 800 }).catch(() => null)
-      : null;
-    check('stats_category_detail_includes_count_and_legacy_child', fixedCategoryExpanded === 'true' && /1\s*笔/.test(fixedCategoryDetail) && fixedCategoryDetail.includes('服饰鞋包'), fixedCategoryDetail);
+    const subcategoryToggleCount = await page.locator('button.stats-category-toggle, .stats-category-toggle').count();
+    check('stats_category_has_no_subcategory_toggle', subcategoryToggleCount === 0, 'toggles=' + subcategoryToggleCount);
+    const fixedCategoryDetail = await page.locator('[data-stats-category="固定支出"]').innerText().catch(() => '');
+    check('stats_category_detail_visible_without_toggle', /1\s*笔/.test(fixedCategoryDetail) && fixedCategoryDetail.includes('服饰鞋包') && !fixedCategoryDetail.includes('展开子分类') && !fixedCategoryDetail.includes('收起子分类'), fixedCategoryDetail);
+    const trendDates = await page.locator('#recordedDayTrend [data-date]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-date')));
+    check('recorded_day_list_is_within_ten_days', trendDates.length === 2 && trendDates.every((date) => date >= tenDayCutoff && date <= dateKey(now)), JSON.stringify(trendDates));
 
     const touchContext = await browser.newContext({
       viewport: { width: 390, height: 844 },
@@ -262,59 +272,15 @@ async function main() {
       collegeLifeBudgetSettingsV2: JSON.stringify(baseSettings)
     }, false);
     await clickIfPresent(touchPage, '.nav-button[data-page="statsPage"]');
-    const touchCategory = touchPage.locator('[data-stats-category="固定支出"]');
-    const touchControl = touchCategory.locator('button.stats-category-toggle');
-    const touchButtonTag = await touchCategory.evaluate((element) => element.querySelector('.stats-category-toggle')?.tagName || 'MISSING');
-    check('stats_mobile_visible_pill_is_touchable_button', touchButtonTag === 'BUTTON', touchButtonTag);
-    let touchControlMetrics = null;
-    if (await touchControl.count()) {
-      await touchControl.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
-      touchControlMetrics = await touchControl.evaluate((element) => {
-        const rect = element.getBoundingClientRect();
-        return {
-          height: rect.height,
-          centerX: rect.left + rect.width / 2,
-          centerY: rect.top + rect.height / 2,
-          label: element.textContent.trim()
-        };
-      });
-    }
-    check('stats_subcategory_toggle_has_touch_target', Boolean(touchControlMetrics && touchControlMetrics.height >= 48), JSON.stringify(touchControlMetrics));
-    if (touchButtonTag === 'BUTTON' && touchControlMetrics && touchControlMetrics.height >= 48) {
-      await touchPage.touchscreen.tap(touchControlMetrics.centerX, touchControlMetrics.centerY);
-      await touchPage.waitForFunction(() => {
-        const category = document.querySelector('[data-stats-category="固定支出"]');
-        const button = category?.querySelector('button.stats-category-toggle');
-        return button?.getAttribute('aria-expanded') === 'true' && category.querySelector('.stats-subcategory-list')?.hidden === false;
-      }, null, { timeout: 1200 }).catch(() => {});
-      const openedByTouch = await touchCategory.evaluate((element) => ({
-        open: element.querySelector('button.stats-category-toggle')?.getAttribute('aria-expanded') === 'true',
-        label: element.querySelector('.stats-category-toggle')?.textContent.trim() || ''
-      }));
-      check('stats_subcategory_opens_with_touch', openedByTouch.open && openedByTouch.label === '收起子分类', JSON.stringify(openedByTouch));
-
-      const openControlMetrics = await touchControl.evaluate((element) => {
-        const rect = element.getBoundingClientRect();
-        return { centerX: rect.left + rect.width / 2, centerY: rect.top + rect.height / 2 };
-      });
-      await touchPage.touchscreen.tap(openControlMetrics.centerX, openControlMetrics.centerY);
-      await touchPage.waitForFunction(() => {
-        const category = document.querySelector('[data-stats-category="固定支出"]');
-        const button = category?.querySelector('button.stats-category-toggle');
-        return button?.getAttribute('aria-expanded') === 'false' && category.querySelector('.stats-subcategory-list')?.hidden === true;
-      }, null, { timeout: 1200 }).catch(() => {});
-      const closedByTouch = await touchCategory.evaluate((element) => ({
-        open: element.querySelector('button.stats-category-toggle')?.getAttribute('aria-expanded') === 'true',
-        label: element.querySelector('.stats-category-toggle')?.textContent.trim() || ''
-      }));
-      check('stats_subcategory_closes_with_touch', !closedByTouch.open && closedByTouch.label === '展开子分类', JSON.stringify(closedByTouch));
-    } else {
-      check('stats_subcategory_opens_with_touch', false, 'touch toggle target unavailable');
-      check('stats_subcategory_closes_with_touch', false, 'touch toggle target unavailable');
-    }
+    const touchToggleCount = await touchPage.locator('button.stats-category-toggle, .stats-category-toggle').count();
+    const touchFixedDetail = await touchPage.locator('[data-stats-category="固定支出"]').innerText().catch(() => '');
+    check('stats_mobile_category_detail_has_no_toggle', touchToggleCount === 0 && touchFixedDetail.includes('服饰鞋包'), JSON.stringify({ touchToggleCount, touchFixedDetail }));
 
     const dateSectionToggle = touchPage.locator('#recordedDaySectionToggle');
     const dateList = touchPage.locator('#recordedDayTrend');
+    if (await dateSectionToggle.count()) {
+      await dateSectionToggle.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+    }
     const dateSectionMetrics = (await dateSectionToggle.count())
       ? await dateSectionToggle.evaluate((element) => {
         const rect = element.getBoundingClientRect();
@@ -386,7 +352,7 @@ async function main() {
     const navSurfaceIsReadable = (surface) => {
       const alpha = surface.color.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/);
       const opacity = alpha ? Number(alpha[1]) : 1;
-      return opacity === 1 || (opacity >= 0.95 && /blur\(16px\)/.test(surface.filter));
+      return opacity === 1 || (opacity >= 0.62 && /blur\(/.test(surface.filter));
     };
     check('bottom_nav_glass_surface_keeps_content_obscured', navSurfaceIsReadable(recordViewportAudit.lightNav) && navSurfaceIsReadable(recordViewportAudit.darkNav), JSON.stringify({ light: recordViewportAudit.lightNav, dark: recordViewportAudit.darkNav }));
     check('glass_surfaces_have_layered_highlights', recordViewportAudit.navBackgroundImage.includes('linear-gradient') && recordViewportAudit.cardImage.includes('linear-gradient') && recordViewportAudit.daySectionImage.includes('linear-gradient'), JSON.stringify({ nav: recordViewportAudit.navBackgroundImage, card: recordViewportAudit.cardImage, daySection: recordViewportAudit.daySectionImage }));
@@ -532,17 +498,28 @@ async function main() {
     if (newSubcategoryExists) {
       await page.locator('[data-subcategory="烘焙面包"]').click();
       await page.locator('#amountInput').fill('8.50');
+      page.once('dialog', (dialog) => dialog.accept());
       await page.locator('#expenseForm button[type="submit"]').click();
       const savedChild = await page.evaluate(() => {
         const rows = JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]');
         return rows.find((item) => item.subcategory === '烘焙面包');
       });
       check('new_child_saved_under_nonmeal', Boolean(savedChild && savedChild.category === '非正餐' && savedChild.amount === 8.5 && savedChild.date === yesterday), JSON.stringify(savedChild));
-      if (await page.locator('#satisfactionModal:not([hidden])').count()) {
-        await page.locator('#satisfactionModal [data-satisfaction="neutral"]').click();
+      const satisfactionChoice = page.locator('#satisfactionModal:not([hidden]) [data-satisfaction="neutral"]');
+      if (await satisfactionChoice.count() || await page.locator('#satisfactionModal').waitFor({ state: 'visible', timeout: 800 }).then(() => true).catch(() => false)) {
+        await page.locator('#satisfactionModal [data-satisfaction="neutral"]').click({ timeout: 1500 });
       }
+      if (await page.locator('#impulseModal:not([hidden])').count()) {
+        await page.locator('#impulseCancel').click({ timeout: 1500 });
+      }
+      const savedRowDelete = page.locator('.record-item').filter({ hasText: '烘焙面包' }).locator('[data-delete-id]');
       page.once('dialog', (dialog) => dialog.accept());
-      await page.locator('.record-item').filter({ hasText: '烘焙面包' }).locator('[data-delete-id]').click();
+      if (await savedRowDelete.count()) {
+        await savedRowDelete.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+        await savedRowDelete.click({ timeout: 3000 });
+      } else {
+        check('expense_delete_still_works', false, 'saved row not visible');
+      }
       const childAfterDelete = await page.evaluate(() => JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]').some((item) => item.subcategory === '烘焙面包'));
       check('expense_delete_still_works', !childAfterDelete, '');
       const legacyExpenseAfterActions = await page.evaluate(() => JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]').find((item) => item.id === 'legacy-shopping'));

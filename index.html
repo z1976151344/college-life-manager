@@ -66,7 +66,11 @@
     body {
       min-height: 100vh;
       margin: 0;
-      background: var(--page);
+      background:
+        radial-gradient(ellipse 86% 42% at 8% -12%, rgba(139, 92, 246, 0.2), transparent 58%),
+        radial-gradient(ellipse 72% 38% at 108% 0%, rgba(66, 214, 232, 0.16), transparent 52%),
+        var(--page);
+      background-attachment: fixed;
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
         "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
@@ -274,14 +278,13 @@
     .stat-card {
       min-width: 0;
       padding: 16px;
-      border: 1px solid var(--line);
+      border: 1px solid rgba(255, 255, 255, 0.72);
       border-radius: 14px;
-      background: var(--card);
-    }
-
-    .stat-card {
-      background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.08) 38%, rgba(139, 92, 246, 0.025));
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68), 0 8px 20px rgba(24, 32, 47, 0.035);
+      background-color: rgba(255, 255, 255, 0.5);
+      background-image:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.12) 34%, transparent 58%),
+        linear-gradient(145deg, rgba(255, 255, 255, 0.2), rgba(139, 92, 246, 0.05));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.86), 0 8px 18px rgba(24, 32, 47, 0.04);
     }
 
     .stats-section {
@@ -368,9 +371,16 @@
     .card {
       margin-top: 14px;
       padding: 16px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: var(--card);
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      border-radius: 18px;
+      background-color: rgba(255, 255, 255, 0.58);
+      background-image:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.74), rgba(255, 255, 255, 0.08) 26%, transparent 48%),
+        linear-gradient(145deg, rgba(255, 255, 255, 0.34), rgba(139, 92, 246, 0.07) 72%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.92),
+        inset 0 -1px 0 rgba(139, 92, 246, 0.06),
+        0 16px 36px rgba(24, 32, 47, 0.07);
     }
 
     .card-title-row {
@@ -721,15 +731,15 @@
     .budget-card {
       min-width: 0;
       padding: 16px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: var(--card);
-    }
-
-    .card,
-    .budget-card {
-      background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.08) 38%, rgba(139, 92, 246, 0.025));
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68), 0 8px 20px rgba(24, 32, 47, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      border-radius: 18px;
+      background-color: rgba(255, 255, 255, 0.58);
+      background-image:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.74), rgba(255, 255, 255, 0.08) 26%, transparent 48%),
+        linear-gradient(145deg, rgba(255, 255, 255, 0.34), rgba(139, 92, 246, 0.07) 72%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.92),
+        0 16px 36px rgba(24, 32, 47, 0.07);
     }
 
     .budget-card-head {
@@ -1004,66 +1014,24 @@
     .stats-category-summary {
       display: block;
       width: 100%;
-      padding: 12px 2px 4px;
+      padding: 10px 0 2px;
     }
 
-    .stats-category-toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 48px;
-      min-height: 48px;
-      margin-top: 8px;
-      padding: 0 14px;
-      border: 1px solid rgba(91, 33, 182, 0.24);
-      border-radius: 14px;
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.42), rgba(139, 92, 246, 0.09) 72%);
-      color: var(--blue-dark);
-      cursor: pointer;
-      font: inherit;
-      font-size: 14px;
-      font-weight: 650;
-      line-height: 1;
-      text-align: left;
-      touch-action: manipulation;
-      -webkit-tap-highlight-color: rgba(139, 92, 246, 0.16);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68), 0 4px 12px rgba(91, 33, 182, 0.07);
-      transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    .stats-sheet-block {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
     }
 
-    .stats-category-toggle:focus-visible {
-      outline: 2px solid var(--brand);
-      outline-offset: 2px;
-    }
-
-    .stats-category-toggle:active {
-      background: rgba(139, 92, 246, 0.2);
-      border-color: rgba(91, 33, 182, 0.5);
-    }
-
-    .stats-category-toggle::after {
-      width: 8px;
-      height: 8px;
-      flex: 0 0 8px;
-      border-right: 2px solid currentColor;
-      border-bottom: 2px solid currentColor;
-      content: "";
-      transform: rotate(45deg) translateY(-2px);
-      transition: transform 140ms ease;
-    }
-
-    .stats-category[data-open="true"] .stats-category-toggle {
-      border-color: rgba(91, 33, 182, 0.38);
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.48), rgba(139, 92, 246, 0.15) 72%);
-    }
-
-    .stats-category[data-open="true"] .stats-category-toggle::after {
-      transform: rotate(225deg) translate(-2px, -1px);
+    .stats-sheet-label {
+      margin: 0 0 8px;
+      font-size: 15px;
+      line-height: 1.35;
     }
 
     .stats-category-meta {
       display: block;
-      margin: 0 0 8px;
+      margin: 0 0 4px;
       color: var(--muted);
       font-size: 12px;
     }
@@ -1074,8 +1042,8 @@
 
     .stats-subcategory-list {
       display: grid;
-      gap: 8px;
-      padding: 0 2px 14px 12px;
+      gap: 2px;
+      padding: 0 0 8px 12px;
     }
 
     .stats-subcategory-list[hidden],
@@ -1315,18 +1283,24 @@
       max-width: 560px;
       margin: 0 auto;
       padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
-      border-top: 1px solid var(--line);
-      background-color: rgba(243, 245, 249, 0.95);
-      background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.05) 45%, transparent);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 -8px 24px rgba(16, 24, 32, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.62);
+      border-bottom: 0;
+      border-radius: 22px 22px 0 0;
+      background-color: rgba(243, 245, 249, 0.66);
+      background-image:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.08) 42%, transparent),
+        linear-gradient(145deg, rgba(139, 92, 246, 0.08), transparent 70%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88), 0 -16px 36px rgba(16, 24, 32, 0.08);
     }
 
     @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
       .bottom-nav,
-      .date-disclosure-summary,
-      .recorded-day-section-toggle {
-        -webkit-backdrop-filter: blur(16px) saturate(1.18);
-        backdrop-filter: blur(16px) saturate(1.18);
+      .card,
+      .budget-card,
+      .modal-card,
+      .date-disclosure-summary {
+        -webkit-backdrop-filter: blur(28px) saturate(1.7);
+        backdrop-filter: blur(28px) saturate(1.7);
       }
     }
 
@@ -1347,22 +1321,30 @@
     }
 
     @media (prefers-reduced-transparency: reduce) {
+      .bottom-nav,
+      .card,
+      .budget-card,
+      .stat-card,
+      .modal-card,
+      .date-disclosure-summary,
+      .recorded-day-section-toggle,
+      .modal-backdrop {
+        background-image: none;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+      }
+
       .bottom-nav {
         background-color: var(--page);
-        background-image: none;
-        -webkit-backdrop-filter: none;
-        backdrop-filter: none;
       }
 
+      .card,
+      .budget-card,
+      .stat-card,
+      .modal-card,
+      .date-disclosure-summary,
       .recorded-day-section-toggle {
-        background-image: none;
-        -webkit-backdrop-filter: none;
-        backdrop-filter: none;
-      }
-
-      .date-disclosure-summary {
-        -webkit-backdrop-filter: none;
-        backdrop-filter: none;
+        background-color: var(--card);
       }
     }
 
@@ -1736,17 +1718,21 @@
       align-items: center;
       justify-content: center;
       padding: 20px;
-      background: rgba(15, 23, 42, 0.55);
+      background: rgba(16, 24, 32, 0.34);
     }
 
     .modal-card {
       width: 100%;
       max-width: 420px;
       padding: 20px;
-      border-radius: 16px;
-      background: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      border-radius: 22px;
+      background-color: rgba(255, 255, 255, 0.72);
+      background-image:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.12) 30%, transparent 52%),
+        linear-gradient(145deg, rgba(139, 92, 246, 0.08), transparent 70%);
       color: var(--text);
-      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 24px 60px rgba(15, 23, 42, 0.2);
     }
 
     .modal-card h2 {
@@ -1843,7 +1829,11 @@
     }
 
     html[data-theme="dark"] body {
-      background: var(--page);
+      background:
+        radial-gradient(ellipse 84% 46% at 0% -10%, rgba(139, 92, 246, 0.28), transparent 56%),
+        radial-gradient(ellipse 64% 34% at 100% 0%, rgba(50, 214, 160, 0.1), transparent 48%),
+        var(--page);
+      background-attachment: fixed;
       color: var(--text);
       /* V6.10: smoother font rendering in dark mode */
       -webkit-font-smoothing: antialiased;
@@ -1899,9 +1889,12 @@
     }
 
     html[data-theme="dark"] .bottom-nav {
-      border-color: rgba(167, 182, 192, 0.16);
-      background-color: rgba(16, 24, 32, 0.95);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 -8px 24px rgba(0, 0, 0, 0.2);
+      border-color: rgba(255, 255, 255, 0.14);
+      background-color: rgba(16, 24, 32, 0.66);
+      background-image:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 40%, transparent),
+        linear-gradient(145deg, rgba(139, 92, 246, 0.18), transparent 72%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 -16px 36px rgba(0, 0, 0, 0.28);
     }
 
     @media (prefers-reduced-transparency: reduce) {
@@ -1917,20 +1910,30 @@
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 14px rgba(139, 92, 246, 0.12);
     }
 
-    html[data-theme="dark"] .budget-card,
-    html[data-theme="dark"] .stat-card,
-    html[data-theme="dark"] .card,
     html[data-theme="dark"] .suggestion-item,
     html[data-theme="dark"] .history-item {
       border-color: var(--line);
-      background-color: var(--card);
+      background-color: rgba(21, 31, 41, 0.72);
     }
 
     html[data-theme="dark"] .budget-card,
-    html[data-theme="dark"] .stat-card,
-    html[data-theme="dark"] .card {
-      background-image: linear-gradient(145deg, rgba(255, 255, 255, 0.07), rgba(139, 92, 246, 0.035) 42%, transparent 76%);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 10px 24px rgba(0, 0, 0, 0.14);
+    html[data-theme="dark"] .card,
+    html[data-theme="dark"] .modal-card {
+      border-color: rgba(255, 255, 255, 0.14);
+      background-color: rgba(27, 39, 50, 0.62);
+      background-image:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.02) 28%, transparent 50%),
+        linear-gradient(145deg, rgba(139, 92, 246, 0.2), rgba(50, 214, 160, 0.04) 70%, transparent 78%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 16px 36px rgba(0, 0, 0, 0.22);
+    }
+
+    html[data-theme="dark"] .stat-card {
+      border-color: rgba(255, 255, 255, 0.12);
+      background-color: rgba(16, 24, 32, 0.42);
+      background-image:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.1), transparent 42%),
+        linear-gradient(145deg, rgba(139, 92, 246, 0.12), transparent 74%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
     }
 
     html[data-theme="dark"] .recorded-day-section-toggle {
@@ -1963,18 +1966,6 @@
       border-color: var(--line);
     }
 
-    html[data-theme="dark"] .stats-category-toggle {
-      border-color: rgba(167, 139, 250, 0.34);
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.1), rgba(139, 92, 246, 0.16) 72%);
-      color: var(--blue-dark);
-    }
-
-    html[data-theme="dark"] .stats-category[data-open="true"] .stats-category-toggle {
-      border-color: rgba(167, 139, 250, 0.52);
-      background: linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(139, 92, 246, 0.23) 72%);
-    }
-
-    html[data-theme="dark"] .stats-category-toggle:active,
     html[data-theme="dark"] .recorded-day-section-toggle:active {
       background: rgba(139, 92, 246, 0.22);
     }
@@ -2184,8 +2175,8 @@
       justify-content: center;
       /* 保留 #101820 深色基底；紫色焦点光晕随启动层淡出，图标底图仍与首页同色。 */
       background:
-        radial-gradient(ellipse 270px 270px at 50% 49%, rgba(139, 92, 246, 0.18) 0%, rgba(107, 71, 205, 0.07) 38%, transparent 74%),
-        radial-gradient(ellipse 160px 200px at 50% 51%, rgba(66, 214, 232, 0.02) 0%, transparent 76%),
+        radial-gradient(ellipse 460px 420px at 50% 48%, rgba(139, 92, 246, 0.12) 0%, rgba(107, 71, 205, 0.045) 42%, transparent 78%),
+        radial-gradient(ellipse 280px 300px at 50% 52%, rgba(66, 214, 232, 0.035) 0%, transparent 74%),
         #101820;
       /* V6.9：预提合成层，动画首帧即稳定（跟随设备刷新率 60/90/120Hz） */
       will-change: opacity;
@@ -2203,7 +2194,11 @@
       width: 96px;
       height: 96px;
       border-radius: 22px;
-      box-shadow: 0 12px 36px rgba(139, 92, 246, 0.18), 0 2px 14px rgba(66, 214, 232, 0.04);
+      box-shadow:
+        0 0 18px 8px rgba(16, 24, 32, 0.92),
+        0 0 42px 18px rgba(16, 24, 32, 0.62),
+        0 0 64px 26px rgba(16, 24, 32, 0.28),
+        0 0 88px 18px rgba(139, 92, 246, 0.08);
       transform-origin: center;
       /* 初始稳定展示，缩小动画由 .splash-exit 触发 */
       opacity: 1;
@@ -2224,17 +2219,19 @@
       left: 50%;
       top: 50%;
       box-sizing: border-box;
-      border: 1px solid rgba(150, 130, 188, 0.16);
+      border: 1px solid rgba(167, 139, 250, 0.08);
       background: transparent;
+      filter: blur(0.8px);
+      opacity: 0.42;
       transform: translate(-50%, -50%);
       pointer-events: none;
       will-change: transform, opacity;
     }
 
-    .splash-frame[data-frame="1"] { width: 128px; height: 128px; border-radius: 26px; border-color: rgba(167, 139, 250, 0.2); }
-    .splash-frame[data-frame="2"] { width: 164px; height: 164px; border-radius: 30px; border-color: rgba(167, 139, 250, 0.18); }
-    .splash-frame[data-frame="3"] { width: 204px; height: 204px; border-radius: 34px; border-color: rgba(167, 139, 250, 0.16); }
-    .splash-frame[data-frame="4"] { width: 248px; height: 248px; border-radius: 38px; border-color: rgba(167, 139, 250, 0.14); }
+    .splash-frame[data-frame="1"] { width: 128px; height: 128px; border-radius: 26px; border-color: rgba(167, 139, 250, 0.1); }
+    .splash-frame[data-frame="2"] { width: 164px; height: 164px; border-radius: 30px; border-color: rgba(167, 139, 250, 0.08); }
+    .splash-frame[data-frame="3"] { width: 204px; height: 204px; border-radius: 34px; border-color: rgba(167, 139, 250, 0.07); }
+    .splash-frame[data-frame="4"] { width: 248px; height: 248px; border-radius: 38px; border-color: rgba(167, 139, 250, 0.05); }
 
     /* V7.0 兜底路径（无 rAF 的极旧环境）：CSS 关键帧实现方框收敛，
      * 与 .splash-exit 的图标/启动层过渡同刻开始。 */
@@ -2264,7 +2261,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .stats-category-toggle,
+      .stats-category-meta,
       .recorded-day-section-chevron,
       .primary-button,
       .nav-button {
@@ -2788,63 +2785,55 @@
         </section>
       </section>
 
-      <!-- 统计页：只呈现有账目支撑的数据 -->
+      <!-- 统计页：本月账目放在同一张表里，分类明细直接展开 -->
       <section class="page" id="statsPage" aria-labelledby="statsTitle">
         <div class="page-title">
           <h2 id="statsTitle">消费统计</h2>
-          <p>仅统计已记录账目，未记账日期不按零消费处理。</p>
+          <p>只统计已记录账目。日均按有记账的日期计算，空档日期不当作零消费。</p>
         </div>
         <button class="secondary-button page-entry-button" type="button" id="openInsightButton">查看消费洞察</button>
 
-        <section class="card stats-section" aria-labelledby="statsOverviewTitle">
-          <div class="card-title-row"><h2 id="statsOverviewTitle">已记录支出</h2></div>
+        <section class="card stats-sheet" aria-labelledby="statsOverviewTitle">
+          <div class="card-title-row"><h2 id="statsOverviewTitle">本月账目</h2></div>
           <div class="stats-grid stats-overview">
-          <article class="stat-card">
-            <span class="stat-label">今日已记录</span>
-            <strong class="stat-value" id="statsTodaySpent">¥0.00</strong>
-          </article>
-          <article class="stat-card">
-            <span class="stat-label">本周已记录</span>
-            <strong class="stat-value" id="statsWeekSpent">¥0.00</strong>
-          </article>
-          <article class="stat-card">
-            <span class="stat-label">本月已记录</span>
-            <strong class="stat-value" id="statsMonthSpent">¥0.00</strong>
-          </article>
-          <article class="stat-card">
-            <span class="stat-label">本月可用预算剩余</span>
-            <strong class="stat-value" id="statsRemainingBudget">¥0.00</strong>
-          </article>
-          </div>
-        </section>
-
-        <section class="card stats-section" aria-labelledby="recordCoverageTitle">
-          <div class="card-title-row"><h2 id="recordCoverageTitle">本月记录覆盖</h2></div>
-          <div class="stats-grid stats-coverage">
+            <article class="stat-card">
+              <span class="stat-label">今日已记录</span>
+              <strong class="stat-value" id="statsTodaySpent">¥0.00</strong>
+            </article>
+            <article class="stat-card">
+              <span class="stat-label">本周已记录</span>
+              <strong class="stat-value" id="statsWeekSpent">¥0.00</strong>
+            </article>
+            <article class="stat-card">
+              <span class="stat-label">本月已记录</span>
+              <strong class="stat-value" id="statsMonthSpent">¥0.00</strong>
+            </article>
+            <article class="stat-card">
+              <span class="stat-label">本月可用预算剩余</span>
+              <strong class="stat-value" id="statsRemainingBudget">¥0.00</strong>
+            </article>
             <article class="stat-card"><span class="stat-label">记账笔数</span><strong class="stat-value" id="statsRecordedExpenseCount">0 笔</strong></article>
             <article class="stat-card"><span class="stat-label">有记账日期</span><strong class="stat-value" id="statsRecordedDayCount">0 天</strong></article>
-            <article class="stat-card"><span class="stat-label">有记账日均</span><strong class="stat-value" id="statsRecordedDayAverage">—</strong></article>
+            <article class="stat-card stat-card-wide"><span class="stat-label">有记账日均</span><strong class="stat-value" id="statsRecordedDayAverage">—</strong></article>
           </div>
           <p class="section-caption">日均只按有消费记录的日期计算。</p>
-        </section>
 
-        <section class="card" aria-labelledby="rankingTitle">
-          <div class="card-title-row">
-            <h2 id="rankingTitle">消费分类</h2>
+          <div class="stats-sheet-block">
+            <h3 class="stats-sheet-label" id="rankingTitle">消费分类</h3>
+            <p class="section-caption">按金额排列。子分类直接列在对应分类下。</p>
+            <div class="ranking-list" id="categoryRanking"></div>
           </div>
-          <p class="section-caption">按已记录金额排序，可展开查看子分类金额、笔数和占比。</p>
-          <div class="ranking-list" id="categoryRanking"></div>
-        </section>
 
-        <section class="card" aria-labelledby="recordedTrendTitle">
-          <button class="recorded-day-section-toggle" type="button" id="recordedDaySectionToggle" aria-expanded="true" aria-controls="recordedDayTrend">
-            <span class="card-title-row">
-              <span class="recorded-day-section-title" id="recordedTrendTitle" role="heading" aria-level="2">记账日期</span>
-              <span class="recorded-day-section-chevron" aria-hidden="true"></span>
-            </span>
-            <span class="section-caption">这里只列出有账目的日期，不补空白日期。</span>
-          </button>
-          <div class="recorded-trend-list" id="recordedDayTrend"></div>
+          <div class="stats-sheet-block">
+            <button class="recorded-day-section-toggle" type="button" id="recordedDaySectionToggle" aria-expanded="true" aria-controls="recordedDayTrend">
+              <span class="card-title-row">
+                <span class="recorded-day-section-title" id="recordedTrendTitle" role="heading" aria-level="3">近 10 天记账</span>
+                <span class="recorded-day-section-chevron" aria-hidden="true"></span>
+              </span>
+              <span class="section-caption">只列出这 10 天里有账目的日期，不补空白日期。</span>
+            </button>
+            <div class="recorded-trend-list" id="recordedDayTrend"></div>
+          </div>
         </section>
 
         <section class="card" aria-labelledby="analysisTitle">
@@ -5189,12 +5178,10 @@
         }
 
         var fragment = document.createDocumentFragment();
-        categoryData.forEach(function (item, index) {
+        categoryData.forEach(function (item) {
           var group = document.createElement("section");
           group.className = "stats-category";
           group.setAttribute("data-stats-category", item.category);
-          var initiallyOpen = index === 0;
-          group.setAttribute("data-open", initiallyOpen ? "true" : "false");
 
           var summary = document.createElement("div");
           summary.className = "stats-category-summary";
@@ -5212,29 +5199,11 @@
           var meta = document.createElement("span");
           meta.className = "stats-category-meta";
           meta.textContent = item.count + " 笔 · 占本月 " + formatPercent(item.percent);
-          var bar = document.createElement("span");
-          bar.className = "ranking-bar";
-          var fill = document.createElement("span");
-          fill.className = "ranking-bar-fill";
-          fill.style.width = Math.max(0, Math.min(100, item.percent)) + "%";
-          fill.style.background = getChartColors()[index % CHART_COLORS.length];
-          bar.appendChild(fill);
-          var toggleLabel = document.createElement("button");
-          toggleLabel.type = "button";
-          toggleLabel.className = "stats-category-toggle";
-          toggleLabel.textContent = initiallyOpen ? "收起子分类" : "展开子分类";
-          var childrenId = "stats-subcategories-" + index;
-          toggleLabel.setAttribute("aria-expanded", initiallyOpen ? "true" : "false");
-          toggleLabel.setAttribute("aria-controls", childrenId);
           summary.appendChild(head);
           summary.appendChild(meta);
-          summary.appendChild(bar);
-          summary.appendChild(toggleLabel);
 
           var children = document.createElement("div");
           children.className = "stats-subcategory-list";
-          children.id = childrenId;
-          children.hidden = !initiallyOpen;
           item.subcategories.forEach(function (subcategory) {
             var row = document.createElement("div");
             row.className = "stats-subcategory-row";
@@ -5245,13 +5214,6 @@
             row.appendChild(label);
             row.appendChild(detail);
             children.appendChild(row);
-          });
-          toggleLabel.addEventListener("click", function () {
-            var open = toggleLabel.getAttribute("aria-expanded") !== "true";
-            group.setAttribute("data-open", open ? "true" : "false");
-            toggleLabel.setAttribute("aria-expanded", open ? "true" : "false");
-            toggleLabel.textContent = open ? "收起子分类" : "展开子分类";
-            children.hidden = !open;
           });
           group.appendChild(summary);
           group.appendChild(children);
@@ -5264,14 +5226,22 @@
         var list = document.getElementById("recordedDayTrend");
         if (!list) return;
         list.textContent = "";
-        if (!recordedDayData.length) {
+        var today = new Date();
+        var windowStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 9);
+        var recentDays = recordedDayData.filter(function (day) {
+          var parts = String(day.date).split("-");
+          if (parts.length !== 3) return false;
+          var date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+          return date >= windowStart && date <= today;
+        });
+        if (!recentDays.length) {
           var empty = document.createElement("p");
           empty.className = "empty-records";
-          empty.textContent = "本月暂无记账日期";
+          empty.textContent = "近 10 天暂无记账日期";
           list.appendChild(empty);
           return;
         }
-        recordedDayData.slice().reverse().forEach(function (day) {
+        recentDays.slice().reverse().forEach(function (day) {
           var row = document.createElement("div");
           row.className = "recorded-day-row";
           row.setAttribute("data-date", day.date);
@@ -6045,13 +6015,13 @@
           for (var i = 0; i < frameEls.length; i++) {
             var fp = clamp01((ms - i * frameGapMs) / frameMs);
             var fe = easeInOut(fp);
-            var baseAlpha = [0.14, 0.16, 0.15, 0.12][i] || 0.14;
+            var baseAlpha = [0.07, 0.06, 0.05, 0.04][i] || 0.05;
             var red = Math.round(150 + (167 - 150) * fe);
             var green = Math.round(130 + (139 - 130) * fe);
             var blue = Math.round(188 + (250 - 188) * fe);
             frameEls[i].style.transform = "translate(-50%, -50%) scale(" + (1 - 0.38 * fe).toFixed(4) + ")";
-            frameEls[i].style.borderColor = "rgba(" + red + ", " + green + ", " + blue + ", " + (baseAlpha + 0.08 * fe).toFixed(3) + ")";
-            frameEls[i].style.opacity = (1 - fe).toFixed(4);
+            frameEls[i].style.borderColor = "rgba(" + red + ", " + green + ", " + blue + ", " + (baseAlpha + 0.03 * (1 - fe)).toFixed(3) + ")";
+            frameEls[i].style.opacity = (0.42 * (1 - fe)).toFixed(4);
           }
           // 中央图标：前半段保持稳定清晰，后半段轻微缩小（100% -> 65%）并淡出。
           var lp = clamp01((ms - logoStartMs) / logoDurMs);
