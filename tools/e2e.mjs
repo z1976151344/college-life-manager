@@ -189,13 +189,11 @@ async function main() {
     check('insight_not_duplicate_summary_grid', !hasDuplicateInsightGrid, '');
     const systemSummary = await page.locator('#stageSummaryContent').innerText().catch(() => '');
     check('system_stage_summary_uses_recorded_facts', systemSummary.includes('支出结构') && systemSummary.includes('消费节奏'), systemSummary);
-    const legacySummaryArchive = await page.evaluate(() => ({
-      visible: !document.getElementById('legacySummaryArchive')?.hidden,
-      text: document.getElementById('legacySummaryText')?.textContent || '',
+    const legacySummaryState = await page.evaluate(() => ({
+      archiveExists: Boolean(document.getElementById('legacySummaryArchive')),
       stored: localStorage.getItem('collegeLifeSummaryV1') || ''
     }));
-    check('legacy_manual_summary_preserved_read_only', legacySummaryArchive.visible &&
-      legacySummaryArchive.text === '旧版手写总结' && legacySummaryArchive.stored === summarySentinel, JSON.stringify(legacySummaryArchive));
+    check('legacy_manual_summary_removed', !legacySummaryState.archiveExists && !legacySummaryState.stored, JSON.stringify(legacySummaryState));
     await clickIfPresent(page, '#backToStatsButton');
 
     await clickIfPresent(page, '.nav-button[data-page="recordPage"]');

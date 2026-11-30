@@ -51,7 +51,7 @@
 
 - [x] Remove achievement-only home/page markup, nav button, CSS, element references, rendering, event listeners, XP/challenge/filter handlers, and record-event calls.
 - [x] Keep shared budget history, savings history, review history, and data backup code.
-- [x] Move the manual stage-summary editor out of the achievement timeline card into the insight page, retaining SUMMARY_KEY and the existing two-character minimum.
+- [x] Move the manual stage-summary editor into insights; Task 10 later replaces it with generated summaries and removes the legacy key.
 - [x] Add a visible stats-to-insight entry and an insight-to-stats return action.
 - [x] Add a visible budget-to-assistant entry and an assistant-to-budget return action.
 - [x] Run the focused regression harness; verify old achievement keys remain byte-for-byte unchanged after startup and backup export.
@@ -171,7 +171,8 @@
 - [x] Add a violet-led splash glow and stronger inward frame contraction without changing the logo or configured timing.
 - [x] Retarget the existing splash color assertion to the violet motion accent.
 - [x] Bump the Service Worker cache identifier to v32.
-- [ ] Review the visual result, diff, and live Pages deployment.
+- [x] Review the visual result and diff.
+- [ ] Confirm the live Pages deployment.
 
 ### Task 10: Deepen evidence-based insights and automate stage summary
 
@@ -184,14 +185,15 @@
 - [x] Replace the manual editor with concise, automatically generated observations from recorded category and date data; retain milk tea detail in the nonmeal ranking.
 - [x] Add same-period previous-month comparison only when both periods have recorded expenses.
 - [x] Keep the nonmeal ranking available as a collapsed detail section and sort it by recorded amount.
-- [x] Keep the legacy hand-written summary as a collapsed, read-only archive and leave its stored value untouched.
+- [x] Remove the old hand-written summary from the UI and local storage; skip it during backup restore.
 - [x] Update existing regression expectations and dark-mode placeholder target for the removed editor.
-- [ ] Review the visual result and diff, then publish the combined update.
+- [x] Review the visual result and diff.
+- [ ] Publish the correction and confirm the live Pages deployment.
 
 ## Self-review
 
 - Spec coverage: achievement removal and data retention are covered in Task 2; navigation in Task 2; categories in Task 3; statistics in Task 4; insight and assistant in Task 5; visual and cache requirements in Task 6; regression checks and deployment in Tasks 1 and 7.
 - Historical data: no task rewrites prior expense records or deletes achievement storage keys.
 - Protected visuals: every task inherits the constraint to preserve splash, Z + LIFE, dark mode, and established animation.
-- Stage summaries derive from ledger entries; legacy hand-written text remains visible in a collapsed read-only archive and stays in local backups.
+- Stage summaries derive from ledger entries; the old manual-summary key is removed on startup and excluded from backup restore/export.
 - No schema or dependency additions are planned.

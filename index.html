@@ -1370,15 +1370,6 @@
       font-weight: 400;
     }
 
-    .legacy-summary-text {
-      margin: 12px 0 0;
-      color: var(--text);
-      font-size: 14px;
-      line-height: 1.65;
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-    }
-
     .smart-reminder {
       margin: 0;
       color: #1e3a8a;
@@ -2681,16 +2672,6 @@
           <p class="insight-helper">只根据已记账数据生成；空档日期不作为零消费。</p>
           <div class="stage-summary-list" id="stageSummaryContent" role="list"></div>
         </section>
-        <details class="card collapsible-card insight-disclosure" id="legacySummaryArchive" hidden>
-          <summary>
-            <div>
-              <h2>旧版手写总结</h2>
-              <p class="insight-disclosure-meta" id="legacySummaryMeta">只读保留，不会被自动总结覆盖</p>
-            </div>
-            <span class="system-generated-tag">历史记录</span>
-          </summary>
-          <p class="legacy-summary-text" id="legacySummaryText"></p>
-        </details>
         <details class="card collapsible-card insight-disclosure" id="nonmealInsightCard">
           <summary aria-controls="nonmealInsightRanking">
             <div>
@@ -2815,8 +2796,11 @@
       var EXPENSES_KEY = "collegeLifeExpensesV1";
       var THEME_KEY = "collegeLifeThemeV1";
       var REVIEW_KEY = "collegeLifeReviewHistoryV1";
-      var SUMMARY_KEY = "collegeLifeSummaryV1";
+      var LEGACY_SUMMARY_KEY = "collegeLifeSummaryV1";
       var SAVINGS_HISTORY_KEY = "collegeLifeSavingsHistoryV1";
+      try {
+        window.localStorage.removeItem(LEGACY_SUMMARY_KEY);
+      } catch (error) {}
       var UNEXPECTED_CATEGORY = "应急支出";
       var LEGACY_EMERGENCY_CATEGORY = "意外支出";
       var FIXED_CATEGORY = "固定支出";
@@ -3909,22 +3893,6 @@
         return Object.keys(dates).length;
       }
 
-      function renderLegacySummaryArchive() {
-        var archive = document.getElementById("legacySummaryArchive");
-        var textElement = document.getElementById("legacySummaryText");
-        if (!archive || !textElement) return;
-        var legacySummary = null;
-        try {
-          legacySummary = JSON.parse(window.localStorage.getItem(SUMMARY_KEY) || "null");
-        } catch (error) {}
-        if (!legacySummary || typeof legacySummary.text !== "string" || !legacySummary.text.trim()) {
-          archive.hidden = true;
-          return;
-        }
-        textElement.textContent = legacySummary.text;
-        archive.hidden = false;
-      }
-
       function renderSystemStageSummary(target, statistics, monthExpenses, now) {
         if (!target) return;
         target.textContent = "";
@@ -4050,7 +4018,6 @@
           }
         }
         renderSystemStageSummary(document.getElementById("stageSummaryContent"), statistics, monthExpenses, now);
-        renderLegacySummaryArchive();
       }
 
       function applyTheme(theme) {
@@ -4304,7 +4271,7 @@
               }
             });
             Object.keys(backup.data).forEach(function (key) {
-              if (typeof backup.data[key] === "string") {
+              if (key !== LEGACY_SUMMARY_KEY && typeof backup.data[key] === "string") {
                 window.localStorage.setItem(key, backup.data[key]);
               }
             });

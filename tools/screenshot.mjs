@@ -53,8 +53,7 @@ const seed = {
     nonmeal: 130,
     dailyDining: 35,
     emergencyReserve: 1000
-  }),
-  collegeLifeSummaryV1: JSON.stringify({ text: '这是一条只读保留的旧版手写总结。', savedAt: '2026-11-01T00:00:00.000Z' })
+  })
 };
 
 fs.mkdirSync(OUT, { recursive: true });
