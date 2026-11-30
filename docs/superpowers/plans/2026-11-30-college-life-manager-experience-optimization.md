@@ -14,7 +14,7 @@
 
 - Keep the existing six first-level categories; add only children under them.
 - Preserve user expense, budget, savings, preference, and backup data.
-- Preserve the launch transition, Z + LIFE artwork, dark fintech background, theme tokens, and established animation; make only local dark-mode readability improvements.
+- Preserve launch timing, Z + LIFE artwork, dark fintech background, theme tokens, and established animation structure; make only local visual refinements.
 - Do not add runtime dependencies, backend services, or new storage schema.
 - Treat dates without ledger entries as unknown, not zero spend.
 - Update the Service Worker cache version when shipped files change.
@@ -142,6 +142,23 @@
 - [x] Confirm git status, current branch, and origin/main ancestry before publishing.
 - [x] Commit the verified change and push to the authorized GitHub repository default branch.
 - [x] Recheck the Pages URL and confirm the live page and Service Worker return the deployed version.
+
+### Task 8: Refine date entry and existing splash motion
+
+**Files:**
+- Modify: index.html
+- Modify: service-worker.js
+- Modify: tools/e2e.mjs
+- Modify: tools/screenshot.mjs
+- Test: tools/e2e.mjs
+
+- [x] Make the expense date a collapsed-by-default disclosure that shows the selected date, opens for edits, and closes after selection.
+- [x] Refine the current splash frames with a subtle cyan color shift without changing the logo or timing configuration.
+- [x] Replace the emergency category emoji that rendered as a missing glyph in Edge.
+- [x] Add regression checks for date disclosure behavior, saved dates, emergency icon rendering, and the in-flight splash accent.
+- [x] Capture and inspect the existing splash animation at rest and during frame contraction.
+- [x] Bump the Service Worker cache identifier to v31.
+- [ ] Run the full regression suite, review the diff, and publish the follow-up.
 
 ## Self-review
 

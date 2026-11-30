@@ -534,6 +534,68 @@
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
     }
 
+    .date-disclosure {
+      margin-bottom: 16px;
+    }
+
+    .date-disclosure-summary {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 50px;
+      padding: 0 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .date-disclosure-summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .date-disclosure-summary:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+    }
+
+    .date-disclosure-label {
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .date-disclosure-value {
+      margin-left: auto;
+      font-size: 16px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .date-disclosure-summary::after {
+      content: "";
+      width: 8px;
+      height: 8px;
+      flex: 0 0 8px;
+      border-right: 2px solid var(--muted);
+      border-bottom: 2px solid var(--muted);
+      transform: rotate(45deg) translateY(-2px);
+    }
+
+    .date-disclosure[open] > .date-disclosure-summary {
+      border-color: var(--blue);
+    }
+
+    .date-disclosure[open] > .date-disclosure-summary::after {
+      transform: rotate(225deg) translate(-2px, -1px);
+    }
+
+    .date-disclosure-control {
+      margin-top: 8px;
+    }
+
     .record-list {
       display: block;
     }
@@ -1867,8 +1929,8 @@
     /* V7.0 兜底路径（无 rAF 的极旧环境）：CSS 关键帧实现方框收敛，
      * 与 .splash-exit 的图标/启动层过渡同刻开始。 */
     @keyframes splashFrameShrink {
-      from { transform: translate(-50%, -50%) scale(1); opacity: 1; }
-      to { transform: translate(-50%, -50%) scale(0.76); opacity: 0; }
+      from { transform: translate(-50%, -50%) scale(1); border-color: rgba(167, 182, 192, 0.14); opacity: 1; }
+      to { transform: translate(-50%, -50%) scale(0.76); border-color: rgba(66, 214, 232, 0.2); opacity: 0; }
     }
 
     .splash-screen.splash-exit .splash-frame {
@@ -2068,7 +2130,7 @@
 
         <div class="budget-card-grid">
           <article class="budget-card">
-            <div class="budget-card-head"><h3>🛟 应急支出</h3><span class="budget-card-status green" id="unexpectedBudgetStatus">安全</span></div>
+          <div class="budget-card-head"><h3>⚠️ 应急支出</h3><span class="budget-card-status green" id="unexpectedBudgetStatus">安全</span></div>
             <strong class="budget-card-remaining" id="unexpectedBudgetRemaining">¥200.00 / ¥200.00</strong>
             <span class="budget-card-used" id="unexpectedBudgetUsed">已使用 ¥0.00</span>
             <div class="budget-card-usage"><span id="unexpectedBudgetBattery">██████████ 0%</span><strong id="unexpectedBudgetUsage">0%</strong></div>
@@ -2172,7 +2234,7 @@
               <button class="category-button" type="button" data-category="娱乐消费" aria-pressed="false">🎮 娱乐消费</button>
               <button class="category-button" type="button" data-category="固定支出" aria-pressed="false">🏠 固定支出</button>
               <button class="category-button" type="button" data-category="学习成长" aria-pressed="false">📚 学习成长</button>
-              <button class="category-button" type="button" data-category="应急支出" aria-pressed="false">🛟 应急支出</button>
+              <button class="category-button" type="button" data-category="应急支出" aria-pressed="false">⚠️ 应急支出</button>
             </div>
           </fieldset>
 
@@ -2183,16 +2245,22 @@
 
           <p class="dining-alert" id="diningAlert" hidden></p>
 
-          <div class="form-group">
-            <label class="form-label" for="expenseDate">消费日期</label>
-            <input
-              class="text-input"
-              id="expenseDate"
-              name="date"
-              type="date"
-              autocomplete="off"
-            >
-          </div>
+          <details class="date-disclosure form-group" id="expenseDateDisclosure">
+            <summary class="date-disclosure-summary">
+              <span class="date-disclosure-label">消费日期</span>
+              <time class="date-disclosure-value" id="expenseDateSummary"></time>
+            </summary>
+            <div class="date-disclosure-control">
+              <label class="sr-only" for="expenseDate">选择消费日期</label>
+              <input
+                class="text-input"
+                id="expenseDate"
+                name="date"
+                type="date"
+                autocomplete="off"
+              >
+            </div>
+          </details>
 
           <div class="form-group">
             <label class="form-label" for="expenseNote">备注（可选）</label>
@@ -2748,6 +2816,8 @@
         amountInput: document.getElementById("amountInput"),
         expenseForm: document.getElementById("expenseForm"),
         expenseDate: document.getElementById("expenseDate"),
+        expenseDateDisclosure: document.getElementById("expenseDateDisclosure"),
+        expenseDateSummary: document.getElementById("expenseDateSummary"),
         expenseNote: document.getElementById("expenseNote"),
         expenseList: document.getElementById("expenseList"),
         categoryGrid: document.getElementById("categoryGrid"),
@@ -2966,6 +3036,19 @@
 
       function isValidDateKey(value) {
         return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+      }
+
+      function updateExpenseDateSummary() {
+        if (!elements.expenseDate || !elements.expenseDateSummary) return;
+        var value = elements.expenseDate.value;
+        if (!isValidDateKey(value)) {
+          elements.expenseDateSummary.textContent = "选择日期";
+          elements.expenseDateSummary.removeAttribute("datetime");
+          return;
+        }
+        var parts = value.split("-");
+        elements.expenseDateSummary.textContent = parts[0] + "年" + Number(parts[1]) + "月" + Number(parts[2]) + "日";
+        elements.expenseDateSummary.setAttribute("datetime", value);
       }
 
       function loadExpenses() {
@@ -3733,7 +3816,7 @@
         if (group === "学习成长") return { icon: "📚", className: "record-study" };
         if (group === "娱乐消费") return { icon: "🎮", className: "record-fun" };
         if (group === "非正餐") return { icon: "🍟", className: "record-nonmeal" };
-        if (group === "应急支出") return { icon: "🛟", className: "record-unexpected" };
+        if (group === "应急支出") return { icon: "⚠️", className: "record-unexpected" };
         if (group === "固定支出") return { icon: "🏠", className: "record-fixed" };
         return { icon: "🛒", className: "record-other" };
       }
@@ -3856,6 +3939,7 @@
       function saveExpenseRecord(expense) {
         state.expenses.push(expense);
         saveExpenses();
+        elements.expenseDateDisclosure.open = false;
         elements.amountInput.value = "";
         elements.expenseNote.value = "";
         render();
@@ -4986,6 +5070,7 @@
         var expenseDate = elements.expenseDate.value;
         if (!isValidDateKey(expenseDate)) {
           showToast("请选择有效的消费日期");
+          elements.expenseDateDisclosure.open = true;
           elements.expenseDate.focus();
           return;
         }
@@ -5354,6 +5439,10 @@
         processExpenseAfterChecks(expense);
       });
 
+      elements.expenseDate.addEventListener("change", function () {
+        updateExpenseDateSummary();
+        elements.expenseDateDisclosure.open = false;
+      });
       elements.expenseForm.addEventListener("submit", handleExpenseSubmit);
       elements.expenseList.addEventListener("click", handleExpenseListClick);
 
@@ -5427,6 +5516,7 @@
       }
 
       elements.expenseDate.value = toDateKey(new Date());
+      updateExpenseDateSummary();
       state.settings = loadBudgetSettings();
       state.expenses = loadExpenses();
       renderQuickNotes();
@@ -5558,7 +5648,12 @@
           for (var i = 0; i < frameEls.length; i++) {
             var fp = clamp01((ms - i * frameGapMs) / frameMs);
             var fe = easeInOut(fp);
+            var baseAlpha = [0.14, 0.16, 0.15, 0.12][i] || 0.14;
+            var red = Math.round(167 + (66 - 167) * fe);
+            var green = Math.round(182 + (214 - 182) * fe);
+            var blue = Math.round(192 + (232 - 192) * fe);
             frameEls[i].style.transform = "translate(-50%, -50%) scale(" + (1 - 0.24 * fe).toFixed(4) + ")";
+            frameEls[i].style.borderColor = "rgba(" + red + ", " + green + ", " + blue + ", " + (baseAlpha + 0.07 * fe).toFixed(3) + ")";
             frameEls[i].style.opacity = (1 - fe).toFixed(4);
           }
           // 中央图标：前半段保持稳定清晰，后半段轻微缩小（100% -> 65%）并淡出。

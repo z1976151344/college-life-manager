@@ -92,6 +92,14 @@ await page.goto('http://app.local/index.html', { waitUntil: 'domcontentloaded' }
 await page.waitForFunction(() => document.querySelector('.page.active') !== null, null, { timeout: 6000 });
 await page.waitForTimeout(120);
 await page.screenshot({ path: path.join(OUT, '00-splash.png') });
+await page.waitForFunction(() => {
+  const frame = document.querySelector('.splash-frame');
+  const color = frame?.style.borderColor.match(/rgba\((\d+)/);
+  return color && Number(color[1]) < 155;
+}, null, { timeout: 2000 }).catch(() => {});
+if (await page.locator('#splashScreen').count()) {
+  await page.screenshot({ path: path.join(OUT, '01-splash-transition.png') });
+}
 await page.waitForSelector('#splashScreen', { state: 'detached', timeout: 8000 }).catch(() => {});
 
 async function setTheme(theme) {
@@ -121,6 +129,10 @@ await capturePage('budget');
 await page.locator('#openBudgetAssistantButton').click();
 await capturePage('budget-assistant');
 await page.locator('.nav-button[data-page="recordPage"]').click();
+await setTheme('dark');
+await page.locator('#expenseDateDisclosure > summary').click();
+await page.screenshot({ path: path.join(OUT, 'record-date-expanded-dark.png'), fullPage: true });
+await page.locator('#expenseDateDisclosure > summary').click();
 await capturePage('record');
 
 await context.close();

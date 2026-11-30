@@ -131,6 +131,19 @@ async function main() {
     check('achievement_ui_removed', !startup.achievementPage && !startup.achievementHome, JSON.stringify(startup));
     check('legacy_achievement_data_untouched', startup.legacyAchievement === achievementSentinel && startup.legacyLevel === levelSentinel, JSON.stringify(startup));
     check('protected_splash_logo_kept', startup.splashLogo === './icons/icon-splash-512.png', startup.splashLogo);
+    let splashFrameTint = '';
+    try {
+      await page.waitForFunction(() => {
+        const frame = document.querySelector('.splash-frame');
+        const color = frame?.style.borderColor.match(/rgba\((\d+)/);
+        return color && Number(color[1]) < 155;
+      }, null, { timeout: 2000 });
+      splashFrameTint = await page.locator('.splash-frame').first().evaluate((frame) => frame.style.borderColor);
+    } catch (error) {}
+    const splashTintComponents = splashFrameTint.match(/rgba\((\d+),\s*(\d+),\s*(\d+)/);
+    const splashUsesBrandTint = splashTintComponents && Number(splashTintComponents[1]) < 167 &&
+      Number(splashTintComponents[2]) > 182 && Number(splashTintComponents[3]) > 192;
+    check('splash_motion_accents_existing_frames', Boolean(splashUsesBrandTint), splashFrameTint);
     await page.waitForSelector('#splashScreen', { state: 'detached', timeout: 8000 }).catch(() => {});
 
     await clickIfPresent(page, '.nav-button[data-page="statsPage"]');
@@ -185,6 +198,29 @@ async function main() {
     await clickIfPresent(page, '#backToStatsButton');
 
     await clickIfPresent(page, '.nav-button[data-page="recordPage"]');
+    const today = dateKey(new Date());
+    const yesterday = dateKey(new Date(Date.now() - 24 * 60 * 60 * 1000));
+    const [yearPart, monthPart, dayPart] = yesterday.split('-');
+    const yesterdayLabel = yearPart + '年' + Number(monthPart) + '月' + Number(dayPart) + '日';
+    const dateStartsCollapsed = await page.evaluate(() => {
+      const disclosure = document.getElementById('expenseDateDisclosure');
+      return disclosure && !disclosure.open &&
+        document.getElementById('expenseDateSummary')?.textContent.trim().length > 0;
+    });
+    check('expense_date_starts_collapsed_with_value', dateStartsCollapsed, 'today=' + today);
+    const dateSummaryOpened = await clickIfPresent(page, '#expenseDateDisclosure > summary');
+    const dateInputOpened = dateSummaryOpened && await page.locator('#expenseDateDisclosure').evaluate((el) => el.open);
+    check('expense_date_expands_on_summary', dateInputOpened, 'open=' + dateInputOpened);
+    await page.locator('#expenseDate').fill(yesterday);
+    const dateAfterSelection = await page.evaluate(() => ({
+      open: document.getElementById('expenseDateDisclosure')?.open,
+      value: document.getElementById('expenseDate').value,
+      summary: document.getElementById('expenseDateSummary')?.textContent.trim() || ''
+    }));
+    check('expense_date_updates_summary_and_collapses', !dateAfterSelection.open &&
+      dateAfterSelection.value === yesterday && dateAfterSelection.summary === yesterdayLabel, JSON.stringify(dateAfterSelection));
+    const emergencyCategoryText = await page.locator('[data-category="应急支出"]').innerText();
+    check('emergency_category_icon_renders_without_missing_glyph', emergencyCategoryText.includes('⚠️'), emergencyCategoryText);
     const categoryExpectations = {
       '正餐': ['早餐', '午餐', '晚餐', '其他'],
       '非正餐': ['烘焙面包', '便利店'],
@@ -223,7 +259,7 @@ async function main() {
         const rows = JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]');
         return rows.find((item) => item.subcategory === '烘焙面包');
       });
-      check('new_child_saved_under_nonmeal', Boolean(savedChild && savedChild.category === '非正餐' && savedChild.amount === 8.5), JSON.stringify(savedChild));
+      check('new_child_saved_under_nonmeal', Boolean(savedChild && savedChild.category === '非正餐' && savedChild.amount === 8.5 && savedChild.date === yesterday), JSON.stringify(savedChild));
       if (await page.locator('#satisfactionModal:not([hidden])').count()) {
         await page.locator('#satisfactionModal [data-satisfaction="neutral"]').click();
       }
