@@ -1,368 +1,423 @@
-const { createRequire } = await import('module');
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import fs from 'node:fs';
+
 const require = createRequire(import.meta.url);
 const { chromium } = require('C:/Users/HW/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
-const fs = require('node:fs');
-const path = require('node:path');
-
-const ROOT = 'C:/Users/HW/Documents/Codex/2026-10-09/https-z1976151344-github-io-college-life';
-const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const MIME = { '.html':'text/html; charset=utf-8', '.json':'application/json', '.js':'text/javascript', '.png':'image/png', '.css':'text/css' };
-
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const EDGE = process.env.COLLEGE_LIFE_EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.json': 'application/json',
+  '.js': 'text/javascript',
+  '.png': 'image/png',
+  '.css': 'text/css'
+};
 const results = [];
+
 function check(name, pass, detail) {
-  results.push({ name, pass: Boolean(pass), detail: detail === undefined ? '' : String(detail) });
-}
-async function measure(label, fn) {
-  const start = Date.now();
-  const extra = await fn();
-  return { label, ms: Date.now() - start, ...(extra || {}) };
+  const text = detail === undefined || detail === null ? '' : String(detail);
+  results.push({ name, pass: Boolean(pass), detail: text.length > 280 ? text.slice(0, 280) + '…' : text });
 }
 
-async function makeContext(browser, seed, opts) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+function dateKey(date) {
+  return date.getFullYear() + '-' +
+    String(date.getMonth() + 1).padStart(2, '0') + '-' +
+    String(date.getDate()).padStart(2, '0');
+}
+
+function monthOffset(monthOffsetValue, day) {
+  const now = new Date();
+  return dateKey(new Date(now.getFullYear(), now.getMonth() - monthOffsetValue, day));
+}
+
+async function openApp(context, seed, waitForSplash = true) {
   await context.addInitScript((seedData) => {
-    Object.defineProperty(Navigator.prototype, 'serviceWorker', { get: () => ({ register: () => Promise.resolve() }) });
-    if (seedData) {
-      Object.entries(seedData).forEach(([k, v]) => {
-        if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
-      });
-    }
-  }, seed);
-  await context.route('**/*', async (route) => {
-    const u = new URL(route.request().url());
-    if (u.hostname !== 'app.local') return route.abort();
-    let p = u.pathname === '/' ? '/index.html' : decodeURIComponent(u.pathname);
-    const file = path.join(ROOT, p);
     try {
-      const body = fs.readFileSync(file);
-      await route.fulfill({ status: 200, contentType: MIME[path.extname(file)] || 'application/octet-stream', body });
-    } catch (e) {
+      Object.defineProperty(Navigator.prototype, 'serviceWorker', {
+        configurable: true,
+        get: () => ({ register: () => Promise.resolve() })
+      });
+    } catch (error) {}
+    Object.entries(seedData || {}).forEach(([key, value]) => localStorage.setItem(key, value));
+  }, seed || {});
+  await context.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.hostname !== 'app.local') {
+      await route.abort();
+      return;
+    }
+    const requestPath = url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname);
+    const file = path.join(ROOT, requestPath);
+    try {
+      await route.fulfill({
+        status: 200,
+        contentType: MIME[path.extname(file)] || 'application/octet-stream',
+        body: fs.readFileSync(file)
+      });
+    } catch (error) {
       await route.fulfill({ status: 404, body: 'not found' });
     }
   });
-  return context;
+  const page = await context.newPage();
+  page.on('pageerror', (error) => check('browser_runtime_error', false, String(error)));
+  await page.goto('http://app.local/index.html', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.querySelector('.page.active') !== null, null, { timeout: 6000 });
+  if (waitForSplash) await page.waitForSelector('#splashScreen', { state: 'detached', timeout: 8000 }).catch(() => {});
+  return page;
 }
-async function runE2e(mode) {
-  const browser = await chromium.launch({ executablePath: EDGE, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
-  const metrics = [];
+
+async function clickIfPresent(page, selector) {
   try {
-    /* ================= A. 全新用户 ================= */
-    {
-      const ctx = await makeContext(browser, null);
-      const page = await ctx.newPage();
-      const boot = await measure('fresh_boot_to_splash_hidden', async () => {
-        await page.goto('http://app.local/index.html', { waitUntil: 'domcontentloaded' });
-        const snapshot = await page.evaluate(() => {
-          const splash = document.getElementById('splashScreen');
-          const logo = document.getElementById('splashLogo');
-          return {
-            splashGone: !splash,
-            logoVisible: !!logo && !logo.hidden,
-            logoSrc: logo ? logo.getAttribute('src') : '',
-            bg: splash ? getComputedStyle(splash).backgroundColor : null
-          };
-        });
-        if (snapshot.splashGone) {
-          check('A_splash_visible_early', false, 'splash already removed when inspected');
-        } else {
-          check('A_splash_bg_deep_navy', snapshot.bg === 'rgb(16, 24, 32)', 'bg=' + snapshot.bg);
-          check('A_splash_logo_512', snapshot.logoSrc === './icons/icon-splash-512.png', snapshot.logoSrc);
-        }
-        await page.waitForSelector('#splashScreen', { state: 'detached', timeout: 8000 }).catch(() => {});
-        return { splashGoneEarly: snapshot.splashGone };
-      });
-      metrics.push(boot);
+    await page.locator(selector).click({ timeout: 1200 });
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
 
-      const home = await measure('fresh_home_render', async () => {
-        await page.waitForFunction(() => {
-          const el = document.querySelector('.hero-note');
-          return el && /计算|超支/.test(el.textContent);
-        }, null, { timeout: 5000 });
-      });
-      metrics.push(home);
+async function main() {
+  const browser = await chromium.launch({
+    executablePath: EDGE,
+    headless: true,
+    args: ['--no-sandbox', '--disable-gpu']
+  });
 
-      // 记账第 1 笔 -> accounting_newbie 解锁 + 20 XP
-      await page.click('.nav-button[data-page="recordPage"]');
-      await page.click('[data-category="正餐"]');
-      await page.click('[data-subcategory="午餐"]');
-      await page.fill('#amountInput', '12.5');
-      await page.click('#expenseForm button[type="submit"]');
-      await page.waitForFunction(() => document.querySelectorAll('.record-item').length >= 1, null, { timeout: 5000 });
-      const xpAfter1 = await page.evaluate(() => JSON.parse(localStorage.getItem('collegeLifeLevelV1') || '{}').xp || 0);
-      check('A_first_expense_xp_20', xpAfter1 === 20, 'xp=' + xpAfter1);
-      const unlocked1 = await page.evaluate(() => {
-        const saved = JSON.parse(localStorage.getItem('collegeLifeAchievementsV1') || '{}');
-        return Object.keys(saved);
-      });
-      check('A_newbie_unlocked', unlocked1.indexOf('accounting_newbie') !== -1, unlocked1.join(','));
+  try {
+    const now = new Date();
+    const recordDays = now.getDate() > 5 ? [1, 3] : [10, 12];
+    const firstDate = dateKey(new Date(now.getFullYear(), now.getMonth(), recordDays[0]));
+    const secondDate = dateKey(new Date(now.getFullYear(), now.getMonth(), recordDays[1]));
+    const achievementSentinel = '{"preserve":"legacy-achievement-data"}';
+    const levelSentinel = '{"xp":95,"best":2}';
+    const expenses = [
+      { id: 'current-meal', amount: 20, category: '正餐', subcategory: '午餐', date: firstDate, note: '', createdAt: firstDate + 'T10:00:00.000Z' },
+      { id: 'current-tea', amount: 10, category: '非正餐', subcategory: '奶茶饮料', date: secondDate, note: '', createdAt: secondDate + 'T11:00:00.000Z' },
+      { id: 'legacy-shopping', amount: 5, category: '购物消费', subcategory: '服饰鞋包', date: secondDate, note: '', createdAt: secondDate + 'T12:00:00.000Z' }
+    ];
+    const baseSettings = {
+      living: 2000,
+      savings: 600,
+      study: 100,
+      fixed: 100,
+      entertainment: 100,
+      unexpected: 100,
+      nonmeal: 100,
+      dailyDining: 30,
+      emergencyReserve: 0
+    };
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await openApp(context, {
+      collegeLifeExpensesV1: JSON.stringify(expenses),
+      collegeLifeBudgetSettingsV2: JSON.stringify(baseSettings),
+      collegeLifeAchievementsV1: achievementSentinel,
+      collegeLifeLevelV1: levelSentinel,
+      collegeLifeTimelineV1: '[{"id":"legacy","title":"preserve"}]',
+      collegeLifeChallengesV1: '{"pickedId":"legacy"}',
+      collegeLifeAchievementPrefsV1: '{"favorites":["legacy"]}'
+    }, false);
 
-      // 再记 2 笔（本周共 3 笔），选择挑战后完成 -> +15 XP，且不重复发放
-      for (let i = 0; i < 2; i++) {
-        await page.click('[data-category="正餐"]');
-        await page.click('[data-subcategory="午餐"]');
-        await page.fill('#amountInput', '8');
-        await page.click('#expenseForm button[type="submit"]');
+    const startup = await page.evaluate(() => ({
+      navCount: document.querySelectorAll('.nav-button').length,
+      achievementPage: Boolean(document.getElementById('achievementPage')),
+      achievementHome: Boolean(document.querySelector('.achievement-home-card')),
+      legacyAchievement: localStorage.getItem('collegeLifeAchievementsV1'),
+      legacyLevel: localStorage.getItem('collegeLifeLevelV1'),
+      darkPageColor: getComputedStyle(document.documentElement).getPropertyValue('--page').trim(),
+      splashLogo: document.getElementById('splashLogo')?.getAttribute('src') || ''
+    }));
+    check('startup_four_primary_nav_items', startup.navCount === 4, 'count=' + startup.navCount);
+    check('achievement_ui_removed', !startup.achievementPage && !startup.achievementHome, JSON.stringify(startup));
+    check('legacy_achievement_data_untouched', startup.legacyAchievement === achievementSentinel && startup.legacyLevel === levelSentinel, JSON.stringify(startup));
+    check('protected_splash_logo_kept', startup.splashLogo === './icons/icon-splash-512.png', startup.splashLogo);
+    await page.waitForSelector('#splashScreen', { state: 'detached', timeout: 8000 }).catch(() => {});
+
+    await clickIfPresent(page, '.nav-button[data-page="statsPage"]');
+    const stats = await page.evaluate(() => ({
+      today: document.getElementById('statsTodaySpent')?.textContent.trim() || '',
+      month: document.getElementById('statsMonthSpent')?.textContent.trim() || '',
+      recordCount: document.getElementById('statsRecordedExpenseCount')?.textContent.trim() || '',
+      recordedDays: document.getElementById('statsRecordedDayCount')?.textContent.trim() || '',
+      recordedAverage: document.getElementById('statsRecordedDayAverage')?.textContent.trim() || '',
+      dailyBars: document.querySelectorAll('#recordedDayTrend [data-date]').length,
+      forecast: Boolean(document.getElementById('forecastSpent')),
+      categoryParents: Array.from(document.querySelectorAll('[data-stats-category]')).map((el) => el.getAttribute('data-stats-category'))
+    }));
+    check('stats_unknown_today_not_zero', stats.today === '尚未记录', 'today=' + stats.today);
+    check('stats_logged_total', stats.month.indexOf('35.00') !== -1, 'month=' + stats.month);
+    check('stats_recorded_entry_and_day_counts', /3/.test(stats.recordCount) && /2/.test(stats.recordedDays), JSON.stringify(stats));
+    check('stats_average_uses_only_two_recorded_days', stats.recordedAverage.indexOf('17.50') !== -1, 'average=' + stats.recordedAverage);
+    check('stats_trend_omits_unrecorded_dates', stats.dailyBars === 2, 'bars=' + stats.dailyBars);
+    check('stats_month_forecast_removed', !stats.forecast, '');
+    check('stats_keeps_existing_parent_category', stats.categoryParents.includes('固定支出'), JSON.stringify(stats.categoryParents));
+    check('stats_keeps_milk_tea_under_nonmeal', stats.categoryParents.includes('非正餐'), JSON.stringify(stats.categoryParents));
+    const fixedCategory = page.locator('[data-stats-category="固定支出"]');
+    await fixedCategory.locator('summary').click().catch(() => {});
+    const fixedCategoryDetail = await fixedCategory.innerText().catch(() => '');
+    check('stats_category_detail_includes_count_and_legacy_child', /1\s*笔/.test(fixedCategoryDetail) && fixedCategoryDetail.includes('服饰鞋包'), fixedCategoryDetail);
+
+    await clickIfPresent(page, '#openReviewButton');
+    const monthlyReview = await page.locator('#reviewSummary').innerText().catch(() => '');
+    check('monthly_review_uses_recorded_day_average', monthlyReview.includes('17.50'), monthlyReview);
+    await clickIfPresent(page, '#reviewConfirm');
+
+    const openedInsight = await clickIfPresent(page, '#openInsightButton');
+    const insight = await page.evaluate(() => ({
+      active: document.getElementById('insightPage')?.classList.contains('active') || false,
+      parentNavActive: document.querySelector('.nav-button[data-page="statsPage"]')?.classList.contains('active') || false,
+      body: document.getElementById('insightPage')?.innerText || ''
+    }));
+    check('insight_opened_from_statistics', openedInsight && insight.active && insight.parentNavActive, JSON.stringify(insight));
+    check('insight_has_recorded_basis', /已记录|记账/.test(insight.body), insight.body.slice(0, 240));
+    const hasDuplicateInsightGrid = await page.evaluate(() => Boolean(document.querySelector('#insightPage .stats-grid')));
+    check('insight_not_duplicate_summary_grid', !hasDuplicateInsightGrid, '');
+    const summaryInputExists = await page.locator('#summaryInput').count().catch(() => 0);
+    check('manual_summary_available_in_insights', summaryInputExists === 1, 'count=' + summaryInputExists);
+    if (summaryInputExists) {
+      await page.locator('#summaryInput').fill('这月消费复盘');
+      await clickIfPresent(page, '#summarySaveButton');
+      const savedSummary = await page.evaluate(() => JSON.parse(localStorage.getItem('collegeLifeSummaryV1') || '{}').text || '');
+      check('manual_summary_still_saves', savedSummary === '这月消费复盘', savedSummary);
+    } else {
+      check('manual_summary_still_saves', false, 'summary editor unavailable');
+    }
+    await clickIfPresent(page, '#backToStatsButton');
+
+    await clickIfPresent(page, '.nav-button[data-page="recordPage"]');
+    const categoryExpectations = {
+      '正餐': ['早餐', '午餐', '晚餐', '其他'],
+      '非正餐': ['烘焙面包', '便利店'],
+      '娱乐消费': ['电影演出', '运动健身', 'KTV桌游'],
+      '学习成长': ['文具用品', '电子资料', '学习软件', '技能培训'],
+      '固定支出': ['交通出行', '日用品', '个人护理', '服饰鞋包', '数码配件', '宿舍用品'],
+      '应急支出': ['就医购药', '紧急出行']
+    };
+    for (const [parent, expectedChildren] of Object.entries(categoryExpectations)) {
+      await clickIfPresent(page, '[data-category="' + parent + '"]');
+      const availableChildren = await page.locator('[data-subcategory]').allTextContents();
+      check('category_children_' + parent, expectedChildren.every((child) => availableChildren.includes(child)),
+        'expected=' + expectedChildren.join(',') + '; actual=' + availableChildren.join(','));
+    }
+    const selectableChildren = [
+      ['非正餐', '烘焙面包'],
+      ['娱乐消费', '电影演出'],
+      ['学习成长', '文具用品'],
+      ['固定支出', '交通出行'],
+      ['应急支出', '就医购药']
+    ];
+    for (const [parent, child] of selectableChildren) {
+      await clickIfPresent(page, '[data-category="' + parent + '"]');
+      await clickIfPresent(page, '[data-subcategory="' + child + '"]');
+      const selected = await page.locator('[data-subcategory="' + child + '"]').getAttribute('aria-pressed');
+      check('category_selectable_' + child, selected === 'true', 'aria-pressed=' + selected);
+    }
+    await clickIfPresent(page, '[data-category="非正餐"]');
+    const newSubcategoryExists = await page.locator('[data-subcategory="烘焙面包"]').count().catch(() => 0);
+    check('new_nonmeal_child_available', newSubcategoryExists === 1, 'count=' + newSubcategoryExists);
+    if (newSubcategoryExists) {
+      await page.locator('[data-subcategory="烘焙面包"]').click();
+      await page.locator('#amountInput').fill('8.50');
+      await page.locator('#expenseForm button[type="submit"]').click();
+      const savedChild = await page.evaluate(() => {
+        const rows = JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]');
+        return rows.find((item) => item.subcategory === '烘焙面包');
+      });
+      check('new_child_saved_under_nonmeal', Boolean(savedChild && savedChild.category === '非正餐' && savedChild.amount === 8.5), JSON.stringify(savedChild));
+      if (await page.locator('#satisfactionModal:not([hidden])').count()) {
+        await page.locator('#satisfactionModal [data-satisfaction="neutral"]').click();
       }
-      await page.waitForFunction(() => document.querySelectorAll('.record-item').length >= 3, null, { timeout: 5000 });
-      const xpBeforeChallenge = await page.evaluate(() => JSON.parse(localStorage.getItem('collegeLifeLevelV1') || '{}').xp || 0);
-      check('A_no_dup_xp_for_2nd_expense', xpBeforeChallenge === 20, 'xp=' + xpBeforeChallenge);
-
-      await page.click('.nav-button[data-page="achievementPage"]');
-      const achRender = await measure('fresh_achievement_render', async () => {
-        await page.waitForFunction(() => document.querySelectorAll('#achievementList .achievement-item').length >= 30, null, { timeout: 6000 });
-      });
-      metrics.push(achRender);
-      const achInfo = await page.evaluate(() => ({
-        total: document.querySelectorAll('#achievementList .achievement-item').length,
-        unlockedCount: document.getElementById('achievementUnlockedCount').textContent,
-        levelName: document.querySelector('.level-name') ? document.querySelector('.level-name').textContent : '',
-        xpText: document.querySelector('.level-xp-text') ? document.querySelector('.level-xp-text').textContent : '',
-        challengeVisible: !!document.querySelector('.challenge-head'),
-        timelineVisible: !!document.querySelector('.timeline-row'),
-        hiddenItems: document.querySelectorAll('#achievementList .achievement-item .ach-hidden-hint').length
-      }));
-      check('A_achievement_total_ge_30', achInfo.total >= 30, 'total=' + achInfo.total);
-      check('A_level_card_renders', achInfo.levelName.length > 0 && achInfo.xpText.indexOf('经验') > -1, achInfo.levelName + '/' + achInfo.xpText);
-      check('A_challenge_card_renders', achInfo.challengeVisible, '');
-      check('A_timeline_card_renders', achInfo.timelineVisible, '');
-      check('A_hidden_achievements_show_hint', achInfo.hiddenItems >= 3, 'hints=' + achInfo.hiddenItems);
-
-      // 选择"记录 3 笔"挑战 -> 立即完成 +15 XP
-      await page.click('[data-challenge-pick="challenge_record_3"]');
-      await page.waitForTimeout(200);
-      const xpAfterPick = await page.evaluate(() => JSON.parse(localStorage.getItem('collegeLifeLevelV1') || '{}').xp || 0);
-      check('A_challenge_completed_xp_35', xpAfterPick === 35, 'xp=' + xpAfterPick);
-      const challengeDone = await page.evaluate(() => {
-        const data = JSON.parse(localStorage.getItem('collegeLifeChallengesV1') || '{}');
-        return data.completedIds && data.completedIds.challenge_record_3;
-      });
-      check('A_challenge_persisted_done', !!challengeDone, JSON.stringify(challengeDone));
-
-      // 成就详情展开 5 次 -> 隐藏成就 detail_finder 解锁
-      const xpBeforeDetail = await page.evaluate(() => JSON.parse(localStorage.getItem('collegeLifeLevelV1') || '{}').xp || 0);
-      for (let i = 0; i < 5; i++) {
-        await page.evaluate(() => { document.querySelectorAll('#achievementList .achievement-item').forEach((el) => el.classList.remove('detail-open')); });
-        await page.click('#achievementList .achievement-item >> nth=0 >> .achievement-item-desc');
-      }
-      await page.waitForTimeout(300);
-      const detailAfter = await page.evaluate(() => {
-        const saved = JSON.parse(localStorage.getItem('collegeLifeAchievementsV1') || '{}');
-        const level = JSON.parse(localStorage.getItem('collegeLifeLevelV1') || '{}');
-        return { unlocked: Boolean(saved.detail_finder), xp: level.xp || 0 };
-      });
-      check('A_hidden_detail_finder_unlocked', detailAfter.unlocked, '');
-      check('A_hidden_detail_finder_xp_20', detailAfter.xp === xpBeforeDetail + 20, 'xp=' + detailAfter.xp + ' before=' + xpBeforeDetail);
-      await page.evaluate(() => { document.querySelectorAll('#achievementList .achievement-item').forEach((el) => el.classList.remove('detail-open')); });
-
-      // 收藏已解锁徽章 -> collector 解锁 +10 XP
-      await page.click('[data-achievement-favorite="accounting_newbie"]');
-      await page.waitForTimeout(200);
-      const collectorInfo = await page.evaluate(() => {
-        const saved = JSON.parse(localStorage.getItem('collegeLifeAchievementsV1') || '{}');
-        const prefs = JSON.parse(localStorage.getItem('collegeLifeAchievementPrefsV1') || '{}');
-        const level = JSON.parse(localStorage.getItem('collegeLifeLevelV1') || '{}');
-        return { collector: Boolean(saved.collector), favorites: prefs.favorites || [], xp: level.xp || 0 };
-      });
-      check('A_collector_unlocked', collectorInfo.collector, '');
-      check('A_favorite_saved', collectorInfo.favorites.indexOf('accounting_newbie') !== -1, JSON.stringify(collectorInfo.favorites));
-      check('A_favorite_xp_10_gained', collectorInfo.xp === detailAfter.xp + 10, 'xp=' + collectorInfo.xp + ' detail=' + detailAfter.xp);
-
-      // 周复盘 -> week_reviewer
-      await page.click('.nav-button[data-page="statsPage"]');
-      await page.waitForSelector('#openWeekReviewButton', { timeout: 5000 });
-      const weekButtonText = await page.textContent('#openWeekReviewButton');
-      await page.click('#openWeekReviewButton');
-      await page.waitForSelector('#weekReviewModal:not([hidden])', { timeout: 5000 });
-      await page.click('#weekReviewConfirm');
-      await page.waitForTimeout(300);
-      const weekReviewer = await page.evaluate(() => {
-        const saved = JSON.parse(localStorage.getItem('collegeLifeAchievementsV1') || '{}');
-        return Boolean(saved.week_reviewer);
-      });
-      check('A_week_reviewer_unlocked', weekReviewer, '');
-      check('A_week_button_disabled', weekButtonText.indexOf('周复盘') !== -1, weekButtonText);
-
-      // 统计页浏览（本月有数据）-> data_familiar
-      const dataFamiliar = await page.evaluate(() => {
-        const saved = JSON.parse(localStorage.getItem('collegeLifeAchievementsV1') || '{}');
-        return Boolean(saved.data_familiar);
-      });
-      check('A_data_familiar_unlocked', dataFamiliar, '');
-
-      // 深色主题
-      await page.click('.nav-button[data-page="budgetPage"]');
-      const themeButtons = await page.$$('.theme-button');
-      await page.evaluate(() => {
-        document.querySelectorAll('[data-theme]').forEach((b) => { if (b.getAttribute('data-theme') === 'dark') b.click(); });
-      });
-      await page.waitForTimeout(200);
-      const darkState = await page.evaluate(() => {
-        const html = document.documentElement;
-        const bodyBg = getComputedStyle(document.body).backgroundColor;
-        const pageVar = getComputedStyle(document.documentElement).getPropertyValue('--page').trim();
-        return { attr: html.getAttribute('data-theme'), bodyBg: bodyBg, pageVar: pageVar };
-      });
-      check('A_dark_theme_applied', darkState.attr === 'dark' && darkState.pageVar === '#101820' && darkState.bodyBg === 'rgb(16, 24, 32)', JSON.stringify(darkState));
-      await page.evaluate(() => { document.querySelectorAll('[data-theme]').forEach((b) => { if (b.getAttribute('data-theme') === 'light') b.click(); }); });
-
-      // 备份导出 -> data_guardian（按钮在预算页的数据管理中）
-      await page.click('.nav-button[data-page="budgetPage"]');
-      await page.waitForSelector('#exportBackupButton', { timeout: 5000 });
-      const downloadPromise = page.waitForEvent('download', { timeout: 8000 }).catch(() => null);
-      await page.click('#exportBackupButton');
-      const download = await downloadPromise;
-      check('A_backup_download_triggered', !!download, download ? download.suggestedFilename() : 'no download');
-      await page.waitForTimeout(200);
-      const guardianInfo = await page.evaluate(() => {
-        const saved = JSON.parse(localStorage.getItem('collegeLifeAchievementsV1') || '{}');
-        return Boolean(saved.data_guardian);
-      });
-      check('A_data_guardian_unlocked', guardianInfo, '');
-
-      // 删除账目后进度反映真实数据（records_100 文本变化）
-      await page.click('.nav-button[data-page="recordPage"]');
-      page.on('dialog', (dialog) => dialog.accept());
-      await page.click('.record-item [data-delete-id] >> nth=0');
-      await page.waitForTimeout(400);
-      const deleteInfo = await page.evaluate(() => {
-        const items = Array.from(document.querySelectorAll('#achievementList .achievement-item'));
-        const rec = items.find((el) => el.getAttribute('data-achievement-id') === 'records_100');
-        return { recordCount: JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]').length, recText: rec ? rec.textContent : '' };
-      });
-      check('A_delete_reduces_record_count', deleteInfo.recordCount === 2, 'count=' + deleteInfo.recordCount);
-
-      // 持久化：刷新后等级/收藏/挑战仍在
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.waitForSelector('#splashScreen', { state: 'detached', timeout: 8000 }).catch(() => {});
-      const persist = await page.evaluate(() => {
-        const level = JSON.parse(localStorage.getItem('collegeLifeLevelV1') || '{}');
-        const prefs = JSON.parse(localStorage.getItem('collegeLifeAchievementPrefsV1') || '{}');
-        const challenges = JSON.parse(localStorage.getItem('collegeLifeChallengesV1') || '{}');
-        return { xp: level.xp, favorites: prefs.favorites, picked: challenges.pickedId };
-      });
-      check('A_persist_xp_after_reload', persist.xp >= 45, 'xp=' + persist.xp);
-      check('A_persist_favorites_after_reload', persist.favorites.indexOf('accounting_newbie') !== -1, JSON.stringify(persist.favorites));
-      check('A_persist_challenge_after_reload', persist.picked === 'challenge_record_3', JSON.stringify(persist.picked));
-      await ctx.close();
+      page.once('dialog', (dialog) => dialog.accept());
+      await page.locator('.record-item').filter({ hasText: '烘焙面包' }).locator('[data-delete-id]').click();
+      const childAfterDelete = await page.evaluate(() => JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]').some((item) => item.subcategory === '烘焙面包'));
+      check('expense_delete_still_works', !childAfterDelete, '');
+      const legacyExpenseAfterActions = await page.evaluate(() => JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]').find((item) => item.id === 'legacy-shopping'));
+      check('legacy_expense_data_preserved', Boolean(legacyExpenseAfterActions && legacyExpenseAfterActions.category === '购物消费' && legacyExpenseAfterActions.subcategory === '服饰鞋包' && legacyExpenseAfterActions.amount === 5), JSON.stringify(legacyExpenseAfterActions));
+    } else {
+      check('new_child_saved_under_nonmeal', false, 'category button unavailable');
+      check('expense_delete_still_works', false, 'new category not available');
+      check('legacy_expense_data_preserved', false, 'new category not available');
     }
 
-    /* ================= B. 减少动态效果 ================= */
-    {
-      const ctx = await makeContext(browser, null, { reducedMotion: true });
-      const page = await ctx.newPage();
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      const boot = await measure('reduced_boot', async () => {
-        await page.goto('http://app.local/index.html', { waitUntil: 'domcontentloaded' });
-        await page.waitForTimeout(300);
-        const splashGone = await page.evaluate(() => !document.getElementById('splashScreen'));
-        return { splashGone };
+    await clickIfPresent(page, '.nav-button[data-page="budgetPage"]');
+    const openedAssistant = await clickIfPresent(page, '#openBudgetAssistantButton');
+    check('assistant_opened_from_budget', openedAssistant && await page.locator('#budgetAssistantPage.active').count() === 1, '');
+    const assistantParentActive = await page.locator('.nav-button[data-page="budgetPage"].active').count();
+    check('assistant_keeps_budget_parent_active', assistantParentActive === 1, 'active=' + assistantParentActive);
+    await clickIfPresent(page, '#backToBudgetButton');
+
+    await page.evaluate(() => {
+      document.querySelectorAll('[data-theme]').forEach((button) => {
+        if (button.getAttribute('data-theme') === 'dark') button.click();
       });
-      metrics.push(boot);
-      check('B_reduced_motion_no_splash', boot.splashGone, '');
-      const usable = await page.evaluate(() => {
-        const hero = document.querySelector('.hero-note');
-        return !!hero && hero.textContent.length > 0;
-      });
-      check('B_reduced_motion_usable_home', usable, '');
-      await ctx.close();
+    });
+    const darkState = await page.evaluate(() => ({
+      theme: document.documentElement.getAttribute('data-theme'),
+      page: getComputedStyle(document.documentElement).getPropertyValue('--page').trim(),
+      colorScheme: getComputedStyle(document.documentElement).colorScheme,
+      placeholderColor: getComputedStyle(document.getElementById('summaryInput'), '::placeholder').color,
+      batteryLabel: document.getElementById('unexpectedBudgetBattery')?.textContent || '',
+      healthText: document.querySelector('#budgetHealthList .health-item')?.textContent || '',
+      healthMarkerColor: document.querySelector('#budgetHealthList .health-item')
+        ? getComputedStyle(document.querySelector('#budgetHealthList .health-item'), '::before').backgroundColor
+        : ''
+    }));
+    check('dark_mode_remains_available', darkState.theme === 'dark' && darkState.page === '#101820', JSON.stringify(darkState));
+    check('dark_mode_controls_and_statuses_are_legible', darkState.colorScheme === 'dark' &&
+      darkState.placeholderColor !== 'rgba(0, 0, 0, 0)' &&
+      !/[█░]/.test(darkState.batteryLabel) &&
+      !/[🟢🟡🔴🚨]/u.test(darkState.healthText) &&
+      darkState.healthMarkerColor !== 'rgba(0, 0, 0, 0)', JSON.stringify(darkState));
+
+    const legacyAfterActions = await page.evaluate(() => ({
+      achievement: localStorage.getItem('collegeLifeAchievementsV1'),
+      level: localStorage.getItem('collegeLifeLevelV1'),
+      timeline: localStorage.getItem('collegeLifeTimelineV1'),
+      challenges: localStorage.getItem('collegeLifeChallengesV1'),
+      prefs: localStorage.getItem('collegeLifeAchievementPrefsV1')
+    }));
+    check('legacy_data_unchanged_after_navigation_and_entry', legacyAfterActions.achievement === achievementSentinel &&
+      legacyAfterActions.level === levelSentinel &&
+      legacyAfterActions.timeline === '[{"id":"legacy","title":"preserve"}]' &&
+      legacyAfterActions.challenges === '{"pickedId":"legacy"}' &&
+      legacyAfterActions.prefs === '{"favorites":["legacy"]}', JSON.stringify(legacyAfterActions));
+    await clickIfPresent(page, '.nav-button[data-page="budgetPage"]');
+    const backupDownloadPromise = page.waitForEvent('download', { timeout: 6000 }).catch(() => null);
+    const backupExportClicked = await clickIfPresent(page, '#exportBackupButton');
+    const backupDownload = backupExportClicked ? await backupDownloadPromise : null;
+    let backupLegacyPreserved = false;
+    if (backupDownload) {
+      const backupPath = await backupDownload.path();
+      const backup = JSON.parse(fs.readFileSync(backupPath, 'utf8'));
+      backupLegacyPreserved = backup.data.collegeLifeAchievementsV1 === achievementSentinel &&
+        backup.data.collegeLifeLevelV1 === levelSentinel;
     }
+    check('backup_export_keeps_legacy_achievement_data', backupLegacyPreserved, backupDownload ? backupDownload.suggestedFilename() : 'no download');
+    await context.close();
 
-    /* ================= C. 老用户迁移与防重复 ================= */
-    {
-      const seed = {
-        collegeLifeExpensesV1: JSON.stringify([
-          { id: '1', amount: 12, category: '正餐', subcategory: '午餐', date: '2026-10-01', note: '食堂', createdAt: '2026-10-01T10:00:00.000Z' },
-          { id: '2', amount: 20, category: '非正餐', subcategory: '奶茶饮料', date: '2026-10-02', note: '奶茶', createdAt: '2026-10-02T10:00:00.000Z' },
-          { id: '3', amount: 45, category: '学习成长', subcategory: '教材资料', date: '2026-10-03', note: '高数', createdAt: '2026-10-03T10:00:00.000Z' }
-        ]),
-        collegeLifeBudgetSettingsV2: JSON.stringify({ living: 2000, savings: 600, study: 200, fixed: 120, entertainment: 80, unexpected: 200, nonmeal: 150, dailyDining: 35, emergencyReserve: 1000 }),
-        collegeLifeAchievementsV1: JSON.stringify({
-          first_record: { title: '记账新人', desc: '完成第一笔有效账目', unlockedAt: '2026-09-20T08:00:00.000Z' },
-          week_streak: { title: '记账达人', desc: '连续 7 个有效记账日', unlockedAt: '2026-09-21T08:00:00.000Z' }
-        })
-      };
-      const ctx = await makeContext(browser, seed);
-      const page = await ctx.newPage();
-      const boot = await measure('seeded_boot', async () => {
-        await page.goto('http://app.local/index.html', { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('#splashScreen', { state: 'detached', timeout: 8000 }).catch(() => {});
-      });
-      metrics.push(boot);
-      await page.waitForTimeout(400);
-      const migrated = await page.evaluate(() => {
-        const saved = JSON.parse(localStorage.getItem('collegeLifeAchievementsV1') || '{}');
-        const level = JSON.parse(localStorage.getItem('collegeLifeLevelV1') || '{}');
-        return {
-          hasNewbie: Boolean(saved.accounting_newbie),
-          hasMaster: Boolean(saved.accounting_master),
-          oldGone: !saved.first_record && !saved.week_streak,
-          newbieAt: saved.accounting_newbie ? saved.accounting_newbie.unlockedAt : '',
-          xp: level.xp || 0
-        };
-      });
-      check('C_migration_old_ids_mapped', migrated.hasNewbie && migrated.hasMaster && migrated.oldGone, JSON.stringify(migrated));
-      check('C_migration_keeps_unlock_time', migrated.newbieAt === '2026-09-20T08:00:00.000Z', migrated.newbieAt);
+    const emptyContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const emptyPage = await openApp(emptyContext, {
+      collegeLifeExpensesV1: '[]',
+      collegeLifeBudgetSettingsV2: JSON.stringify(baseSettings),
+      collegeLifeBudgetAnalysisV1: JSON.stringify({
+        monthKey: new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0'),
+        suggestions: [{ key: 'nonmeal', current: 100, suggested: 120 }]
+      })
+    });
+    await clickIfPresent(emptyPage, '.nav-button[data-page="statsPage"]');
+    const emptyMonthStats = await emptyPage.evaluate(() => ({
+      month: document.getElementById('statsMonthSpent')?.textContent.trim() || '',
+      count: document.getElementById('statsRecordedExpenseCount')?.textContent.trim() || '',
+      average: document.getElementById('statsRecordedDayAverage')?.textContent.trim() || '',
+      trendRows: document.querySelectorAll('#recordedDayTrend [data-date]').length,
+      forecast: document.getElementById('forecastBigRemaining')?.textContent.trim() || '',
+      healthScore: document.getElementById('financialHealthScore')?.textContent.trim() || ''
+    }));
+    check('stats_empty_month_has_no_invented_values', emptyMonthStats.month === '暂无记录' && emptyMonthStats.count === '0 笔' && emptyMonthStats.average === '暂无记录' && emptyMonthStats.trendRows === 0 && emptyMonthStats.forecast === '暂无数据' && emptyMonthStats.healthScore === '—', JSON.stringify(emptyMonthStats));
+    await clickIfPresent(emptyPage, '.nav-button[data-page="budgetPage"]');
+    const emptyAssistantOpened = await clickIfPresent(emptyPage, '#openBudgetAssistantButton');
+    const emptyAssistantText = await emptyPage.locator('#budgetAssistantPage').innerText().catch(() => '');
+    const emptySuggestionCount = await emptyPage.locator('#budgetSuggestions .suggestion-item').count().catch(() => 0);
+    check('assistant_requires_history', emptyAssistantOpened && emptySuggestionCount === 0 && /依据不足|暂无足够/.test(emptyAssistantText), emptyAssistantText.slice(0, 240));
+    const refreshedAnalysis = await emptyPage.evaluate(() => JSON.parse(localStorage.getItem('collegeLifeBudgetAnalysisV1') || '{}'));
+    check('assistant_replaces_legacy_analysis_format', refreshedAnalysis.version === 2 && refreshedAnalysis.status === 'insufficient' && refreshedAnalysis.suggestions.length === 0, JSON.stringify(refreshedAnalysis));
+    await emptyContext.close();
 
-      const xp1 = migrated.xp;
+    const unsafeCategory = '<img src=x onerror="window.__unsafeCategoryExecuted=true">';
+    const safeRenderContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const safeRenderPage = await openApp(safeRenderContext, {
+      collegeLifeExpensesV1: JSON.stringify([
+        { id: 'legacy-unusual-category', amount: 8, category: unsafeCategory, date: dateKey(new Date()), note: '', createdAt: '' }
+      ]),
+      collegeLifeBudgetSettingsV2: JSON.stringify(baseSettings)
+    });
+    const unsafeCategoryRenderedSafely = await safeRenderPage.evaluate((expectedText) => ({
+      categoryText: document.getElementById('homeRecentRecords')?.textContent || '',
+      insertedImages: document.querySelectorAll('#homeRecentRecords img').length,
+      executed: Boolean(window.__unsafeCategoryExecuted),
+      expectedText
+    }), unsafeCategory);
+    check('home_recent_legacy_category_is_rendered_as_text', unsafeCategoryRenderedSafely.categoryText.includes(unsafeCategory) &&
+      unsafeCategoryRenderedSafely.insertedImages === 0 && !unsafeCategoryRenderedSafely.executed, JSON.stringify(unsafeCategoryRenderedSafely));
+    await safeRenderContext.close();
 
-      // 合并解锁提示（预算+应急储备+多分类同时达成），在首次加载的展示窗口内读取
-      const toastText = await page.evaluate(() => {
-        const toast = document.getElementById('achievementToast');
-        return toast && !toast.hidden ? toast.textContent : '';
-      });
-      check('C_merged_unlock_toast', toastText.indexOf('共解锁') !== -1 || toastText.indexOf('恭喜解锁') !== -1, toastText);
+    const weekContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const weekExpense = [{ id: 'week-review-entry', amount: 23.45, category: '正餐', subcategory: '午餐', date: dateKey(new Date()), note: '', createdAt: '' }];
+    const weekPage = await openApp(weekContext, {
+      collegeLifeExpensesV1: JSON.stringify(weekExpense),
+      collegeLifeBudgetSettingsV2: JSON.stringify(baseSettings)
+    });
+    await clickIfPresent(weekPage, '.nav-button[data-page="statsPage"]');
+    const weekReviewButtonClicked = await clickIfPresent(weekPage, '#openWeekReviewButton');
+    const weekModalOpen = await weekPage.evaluate(() => !document.getElementById('weekReviewModal').hidden);
+    check('weekly_review_modal_opens', weekReviewButtonClicked && weekModalOpen, 'clicked=' + weekReviewButtonClicked + '; open=' + weekModalOpen);
+    const weeklyReview = await weekPage.locator('#weekReviewSummary').innerText().catch(() => '');
+    check('weekly_review_uses_recorded_day_average', /日均（有记账日）\s*¥23\.45/.test(weeklyReview), weeklyReview);
+    await clickIfPresent(weekPage, '#weekReviewConfirm');
+    const weekReviewSaved = await weekPage.evaluate(() => JSON.parse(localStorage.getItem('collegeLifeReviewHistoryV1') || '[]').some((item) => Boolean(item.week)));
+    check('weekly_review_persistence_kept', weekReviewSaved, '');
+    await weekContext.close();
 
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.waitForSelector('#splashScreen', { state: 'detached', timeout: 8000 }).catch(() => {});
-      await page.waitForTimeout(400);
-      const xp2 = await page.evaluate(() => JSON.parse(localStorage.getItem('collegeLifeLevelV1') || '{}').xp || 0);
-      check('C_no_dup_xp_after_reload', xp2 === xp1, 'xp1=' + xp1 + ' xp2=' + xp2);
+    const previousExpenses = [
+      { id: 'prior-1', amount: 150, category: '非正餐', subcategory: '奶茶饮料', date: monthOffset(1, 10), note: '', createdAt: '' },
+      { id: 'prior-2', amount: 160, category: '非正餐', subcategory: '奶茶饮料', date: monthOffset(2, 10), note: '', createdAt: '' }
+    ];
+    const zeroBudgetSettings = { ...baseSettings, nonmeal: 0 };
+    const zeroBudgetContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const zeroBudgetPage = await openApp(zeroBudgetContext, {
+      collegeLifeExpensesV1: JSON.stringify(previousExpenses),
+      collegeLifeBudgetSettingsV2: JSON.stringify(zeroBudgetSettings)
+    });
+    await clickIfPresent(zeroBudgetPage, '.nav-button[data-page="budgetPage"]');
+    await clickIfPresent(zeroBudgetPage, '#openBudgetAssistantButton');
+    const zeroBudgetText = await zeroBudgetPage.locator('#budgetAssistantPage').innerText().catch(() => '');
+    check('assistant_zero_budget_is_unset_not_zero_percent', /尚未设置预算/.test(zeroBudgetText) && !/0%/.test(zeroBudgetText), zeroBudgetText.slice(0, 240));
+    await zeroBudgetContext.close();
 
-      // 成就总数与等级
-      const page3Info = await page.evaluate(() => {
-        document.querySelector('.nav-button[data-page="achievementPage"]').click();
-        return true;
-      });
-      await page.waitForTimeout(500);
-      const achPage = await page.evaluate(() => ({
-        total: document.querySelectorAll('#achievementList .achievement-item').length,
-        unlockedCount: document.getElementById('achievementUnlockedCount').textContent
-      }));
-      check('C_seeded_total_ge_30', achPage.total >= 30, 'total=' + achPage.total);
-      const seededUnlocked = parseInt(achPage.unlockedCount.split('/')[0].trim(), 10);
-      check('C_seeded_unlocked_ge_8', seededUnlocked >= 8, 'unlocked=' + achPage.unlockedCount);
+    const assistantContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const assistantPage = await openApp(assistantContext, {
+      collegeLifeExpensesV1: JSON.stringify(previousExpenses),
+      collegeLifeBudgetSettingsV2: JSON.stringify(baseSettings)
+    });
+    const assistantPageErrors = [];
+    assistantPage.on('pageerror', (error) => assistantPageErrors.push(String(error)));
+    await clickIfPresent(assistantPage, '.nav-button[data-page="budgetPage"]');
+    await clickIfPresent(assistantPage, '#openBudgetAssistantButton');
+    const suggestion = assistantPage.locator('#budgetSuggestions [data-suggestion-key="nonmeal"]');
+    const suggestionCount = await suggestion.count().catch(() => 0);
+    const suggestionText = suggestionCount ? await suggestion.innerText() : '';
+    check('assistant_shows_real_monthly_basis', suggestionCount === 1 && suggestionText.includes('¥150.00') && suggestionText.includes('¥160.00'), suggestionText);
+    const beforeHistory = await assistantPage.evaluate(() => JSON.parse(localStorage.getItem('collegeLifeBudgetHistoryV1') || '[]').length);
+    const applied = await clickIfPresent(assistantPage, '#budgetSuggestions [data-apply-key="nonmeal"]');
+    const afterApply = await assistantPage.evaluate(() => ({
+      settings: JSON.parse(localStorage.getItem('collegeLifeBudgetSettingsV2') || '{}'),
+      history: JSON.parse(localStorage.getItem('collegeLifeBudgetHistoryV1') || '[]'),
+      suggestion: JSON.parse(localStorage.getItem('collegeLifeBudgetAnalysisV1') || '{}').suggestions?.find((item) => item.key === 'nonmeal') || null,
+      assistantActive: document.getElementById('budgetAssistantPage')?.classList.contains('active'),
+      buttonCount: document.querySelectorAll('#budgetSuggestions [data-apply-key="nonmeal"]').length,
+      cardText: document.querySelector('#budgetSuggestions [data-suggestion-key="nonmeal"]')?.innerText || ''
+    }));
+    check('assistant_single_apply_updates_budget_history', applied && afterApply.settings.nonmeal > 100 && afterApply.history.length === beforeHistory + 1, JSON.stringify(afterApply));
+    const reapplyButtonCount = afterApply.buttonCount;
+    const secondApply = await clickIfPresent(assistantPage, '#budgetSuggestions [data-apply-key="nonmeal"]');
+    const afterSecondApply = await assistantPage.evaluate(() => ({
+      settings: JSON.parse(localStorage.getItem('collegeLifeBudgetSettingsV2') || '{}'),
+      history: JSON.parse(localStorage.getItem('collegeLifeBudgetHistoryV1') || '[]')
+    }));
+    check('assistant_marks_adopted_suggestion', Boolean(afterApply.suggestion?.applied) && reapplyButtonCount === 0,
+      'applied=' + Boolean(afterApply.suggestion?.applied) + '; buttonCount=' + reapplyButtonCount + '; active=' + afterApply.assistantActive + '; pageErrors=' + assistantPageErrors.join(' | ') + '; card=' + afterApply.cardText);
+    check('assistant_cannot_apply_same_suggestion_twice', afterSecondApply.settings.nonmeal === afterApply.settings.nonmeal && afterSecondApply.history.length === afterApply.history.length, JSON.stringify({ secondApply, afterSecondApply }));
+    await assistantContext.close();
 
-      // 统计页浏览（多月份趋势观察员）：模拟上月查看记录
-      const trendInfo = await page.evaluate(() => {
-        const events = JSON.parse(localStorage.getItem('collegeLifeEventsV1') || '{}');
-        events.view_stats = events.view_stats || { count: 0, refs: {}, months: {} };
-        events.view_stats.months['2026-09'] = (events.view_stats.months['2026-09'] || 0) + 1;
-        localStorage.setItem('collegeLifeEventsV1', JSON.stringify(events));
-        return true;
-      });
-      await page.click('.nav-button[data-page="statsPage"]');
-      await page.waitForTimeout(400);
-      const trendUnlocked = await page.evaluate(() => {
-        const saved = JSON.parse(localStorage.getItem('collegeLifeAchievementsV1') || '{}');
-        return Boolean(saved.trend_observer);
-      });
-      check('C_trend_observer_unlocked', trendUnlocked, '');
-      await ctx.close();
-    }
+    const failed = results.filter((item) => !item.pass);
+    console.log(JSON.stringify({ root: ROOT, passed: results.length - failed.length, failed: failed.length, results }, null, 2));
+    process.exitCode = failed.length ? 1 : 0;
   } finally {
     await browser.close();
   }
-
-  const passed = results.filter((r) => r.pass).length;
-  const failed = results.filter((r) => !r.pass);
-  console.log(JSON.stringify({
-    mode,
-    metrics,
-    checks: { total: results.length, passed, failed: failed.length },
-    failures: failed,
-    results
-  }, null, 2));
-  process.exit(failed.length > 0 ? 1 : 0);
 }
 
-runE2e(process.argv[2] || 'v6').catch((e) => { console.error('E2E_FATAL', e); process.exit(1); });
+main().catch((error) => {
+  console.error('E2E_FATAL', error);
+  process.exitCode = 1;
+});
