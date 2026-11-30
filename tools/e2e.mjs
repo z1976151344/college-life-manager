@@ -91,6 +91,7 @@ async function main() {
     const secondDate = dateKey(new Date(now.getFullYear(), now.getMonth(), recordDays[1]));
     const achievementSentinel = '{"preserve":"legacy-achievement-data"}';
     const levelSentinel = '{"xp":95,"best":2}';
+    const summarySentinel = JSON.stringify({ text: '旧版手写总结', savedAt: '2026-11-01T00:00:00.000Z' });
     const expenses = [
       { id: 'current-meal', amount: 20, category: '正餐', subcategory: '午餐', date: firstDate, note: '', createdAt: firstDate + 'T10:00:00.000Z' },
       { id: 'current-tea', amount: 10, category: '非正餐', subcategory: '奶茶饮料', date: secondDate, note: '', createdAt: secondDate + 'T11:00:00.000Z' },
@@ -113,6 +114,7 @@ async function main() {
       collegeLifeBudgetSettingsV2: JSON.stringify(baseSettings),
       collegeLifeAchievementsV1: achievementSentinel,
       collegeLifeLevelV1: levelSentinel,
+      collegeLifeSummaryV1: summarySentinel,
       collegeLifeTimelineV1: '[{"id":"legacy","title":"preserve"}]',
       collegeLifeChallengesV1: '{"pickedId":"legacy"}',
       collegeLifeAchievementPrefsV1: '{"favorites":["legacy"]}'
@@ -135,15 +137,15 @@ async function main() {
     try {
       await page.waitForFunction(() => {
         const frame = document.querySelector('.splash-frame');
-        const color = frame?.style.borderColor.match(/rgba\((\d+)/);
-        return color && Number(color[1]) < 155;
+        const color = frame?.style.borderColor.match(/rgba\((\d+),\s*(\d+),\s*(\d+)/);
+        return color && Number(color[1]) >= 155 && Number(color[2]) < 145 && Number(color[3]) > 225;
       }, null, { timeout: 2000 });
       splashFrameTint = await page.locator('.splash-frame').first().evaluate((frame) => frame.style.borderColor);
     } catch (error) {}
     const splashTintComponents = splashFrameTint.match(/rgba\((\d+),\s*(\d+),\s*(\d+)/);
-    const splashUsesBrandTint = splashTintComponents && Number(splashTintComponents[1]) < 167 &&
-      Number(splashTintComponents[2]) > 182 && Number(splashTintComponents[3]) > 192;
-    check('splash_motion_accents_existing_frames', Boolean(splashUsesBrandTint), splashFrameTint);
+    const splashUsesVioletTint = splashTintComponents && Number(splashTintComponents[1]) >= 155 &&
+      Number(splashTintComponents[2]) < 145 && Number(splashTintComponents[3]) > 225;
+    check('splash_motion_accents_violet_frames', Boolean(splashUsesVioletTint), splashFrameTint);
     await page.waitForSelector('#splashScreen', { state: 'detached', timeout: 8000 }).catch(() => {});
 
     await clickIfPresent(page, '.nav-button[data-page="statsPage"]');
@@ -185,16 +187,15 @@ async function main() {
     check('insight_has_recorded_basis', /已记录|记账/.test(insight.body), insight.body.slice(0, 240));
     const hasDuplicateInsightGrid = await page.evaluate(() => Boolean(document.querySelector('#insightPage .stats-grid')));
     check('insight_not_duplicate_summary_grid', !hasDuplicateInsightGrid, '');
-    const summaryInputExists = await page.locator('#summaryInput').count().catch(() => 0);
-    check('manual_summary_available_in_insights', summaryInputExists === 1, 'count=' + summaryInputExists);
-    if (summaryInputExists) {
-      await page.locator('#summaryInput').fill('这月消费复盘');
-      await clickIfPresent(page, '#summarySaveButton');
-      const savedSummary = await page.evaluate(() => JSON.parse(localStorage.getItem('collegeLifeSummaryV1') || '{}').text || '');
-      check('manual_summary_still_saves', savedSummary === '这月消费复盘', savedSummary);
-    } else {
-      check('manual_summary_still_saves', false, 'summary editor unavailable');
-    }
+    const systemSummary = await page.locator('#stageSummaryContent').innerText().catch(() => '');
+    check('system_stage_summary_uses_recorded_facts', systemSummary.includes('支出结构') && systemSummary.includes('消费节奏'), systemSummary);
+    const legacySummaryArchive = await page.evaluate(() => ({
+      visible: !document.getElementById('legacySummaryArchive')?.hidden,
+      text: document.getElementById('legacySummaryText')?.textContent || '',
+      stored: localStorage.getItem('collegeLifeSummaryV1') || ''
+    }));
+    check('legacy_manual_summary_preserved_read_only', legacySummaryArchive.visible &&
+      legacySummaryArchive.text === '旧版手写总结' && legacySummaryArchive.stored === summarySentinel, JSON.stringify(legacySummaryArchive));
     await clickIfPresent(page, '#backToStatsButton');
 
     await clickIfPresent(page, '.nav-button[data-page="recordPage"]');
@@ -291,7 +292,7 @@ async function main() {
       theme: document.documentElement.getAttribute('data-theme'),
       page: getComputedStyle(document.documentElement).getPropertyValue('--page').trim(),
       colorScheme: getComputedStyle(document.documentElement).colorScheme,
-      placeholderColor: getComputedStyle(document.getElementById('summaryInput'), '::placeholder').color,
+      placeholderColor: getComputedStyle(document.getElementById('expenseNote'), '::placeholder').color,
       batteryLabel: document.getElementById('unexpectedBudgetBattery')?.textContent || '',
       healthText: document.querySelector('#budgetHealthList .health-item')?.textContent || '',
       healthMarkerColor: document.querySelector('#budgetHealthList .health-item')

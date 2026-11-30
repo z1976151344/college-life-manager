@@ -36,9 +36,9 @@
     }
 
     :root {
-      --blue: #2563eb;
-      --blue-dark: #1d4ed8;
-      --blue-soft: #dbeafe;
+      --blue: #6d28d9;
+      --blue-dark: #5b21b6;
+      --blue-soft: #ede9fe;
       --red: #b91c1c;
       --text: #18202f;
       --muted: #667085;
@@ -46,7 +46,7 @@
       --page: #f3f5f9;
       --card: #ffffff;
       /* V6.0 品牌设计令牌：以正式 Z+LIFE 图标为基准 */
-      --brand: #42d6e8;
+      --brand: #8b5cf6;
       --brand-green: #32d6a0;
       --deep-bg: #101820;
       --deep-bg2: #151f29;
@@ -54,7 +54,7 @@
       --deep-text: #f2f6f8;
       --deep-muted: #a7b6c0;
       --deep-line: rgba(167, 182, 192, 0.18);
-      --deep-brand-soft: rgba(66, 214, 232, 0.12);
+      --deep-brand-soft: rgba(139, 92, 246, 0.16);
       --deep-green-soft: rgba(50, 214, 160, 0.12);
     }
 
@@ -1293,6 +1293,92 @@
       gap: 10px;
     }
 
+    .system-generated-tag {
+      flex-shrink: 0;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #ede9fe;
+      color: #5b21b6;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .insight-helper {
+      margin: 8px 0 2px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .stage-summary-list {
+      display: grid;
+      margin-top: 4px;
+    }
+
+    .stage-insight-row {
+      display: grid;
+      grid-template-columns: 76px minmax(0, 1fr);
+      gap: 10px;
+      padding: 11px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .stage-insight-label {
+      color: var(--blue-dark);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.55;
+    }
+
+    .stage-insight-copy {
+      min-width: 0;
+      margin: 0;
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+
+    .insight-disclosure > summary {
+      list-style: none;
+    }
+
+    .insight-disclosure > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .insight-disclosure > summary::after {
+      content: "";
+      flex: 0 0 8px;
+      width: 8px;
+      height: 8px;
+      margin-right: 3px;
+      border-right: 2px solid var(--blue);
+      border-bottom: 2px solid var(--blue);
+      transform: rotate(45deg) translateY(-2px);
+      transition: transform 160ms ease;
+    }
+
+    .insight-disclosure[open] > summary::after {
+      transform: rotate(225deg) translate(-1px, -1px);
+    }
+
+    .insight-disclosure-meta {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 400;
+    }
+
+    .legacy-summary-text {
+      margin: 12px 0 0;
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
     .smart-reminder {
       margin: 0;
       color: #1e3a8a;
@@ -1321,8 +1407,8 @@
       margin: 0 0 14px;
       padding: 11px 13px;
       border-radius: 10px;
-      background: #f0fdf4;
-      color: #166534;
+      background: #f5f3ff;
+      color: #5b21b6;
       font-size: 14px;
       font-weight: 700;
       line-height: 1.55;
@@ -1342,9 +1428,10 @@
       color: #bfdbfe;
     }
 
-    html[data-theme="dark"] .monthly-summary {
-      background: #14532d;
-      color: #bbf7d0;
+    html[data-theme="dark"] .monthly-summary,
+    html[data-theme="dark"] .system-generated-tag {
+      background: rgba(139, 92, 246, 0.14);
+      color: #d8caff;
     }
 
     .theme-options {
@@ -1545,9 +1632,11 @@
       --text: #f2f6f8;
       --muted: #a7b6c0;
       --line: rgba(167, 182, 192, 0.18);
-      --blue: #42d6e8;
-      --blue-dark: #42d6e8;
-      --blue-soft: rgba(66, 214, 232, 0.12);
+      --blue: #a78bfa;
+      --blue-dark: #a78bfa;
+      --blue-soft: rgba(139, 92, 246, 0.16);
+      --brand: #a78bfa;
+      --deep-brand-soft: rgba(139, 92, 246, 0.18);
       --red: #fca5a5;
     }
 
@@ -1593,14 +1682,14 @@
     html[data-theme="dark"] .amount-input:focus-within,
     html[data-theme="dark"] .text-input:focus-visible {
       border-color: var(--brand);
-      box-shadow: 0 0 0 3px rgba(66, 214, 232, 0.18);
+      box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.22);
       outline: none;
     }
 
     html[data-theme="dark"] .category-button.selected {
       border-color: var(--brand);
-      background: rgba(66, 214, 232, 0.14);
-      color: #7de8f5;
+      background: rgba(139, 92, 246, 0.18);
+      color: #d8caff;
     }
 
     html[data-theme="dark"] .amount-input input {
@@ -1614,12 +1703,12 @@
     }
 
     html[data-theme="dark"] .primary-button {
-      background: #0e7f96;
+      background: #6d28d9;
       color: #f2f6f8;
     }
 
     html[data-theme="dark"] .primary-button:active {
-      background: #0b6d80;
+      background: #5b21b6;
     }
 
     html[data-theme="dark"] .bottom-nav {
@@ -1628,7 +1717,7 @@
     }
 
     html[data-theme="dark"] .nav-button.active {
-      background: rgba(66, 214, 232, 0.14);
+      background: rgba(139, 92, 246, 0.18);
       color: var(--brand);
     }
 
@@ -1650,8 +1739,8 @@
 
     html[data-theme="dark"] .theme-button.active {
       border-color: var(--brand);
-      background: rgba(66, 214, 232, 0.14);
-      color: #7de8f5;
+      background: rgba(139, 92, 246, 0.18);
+      color: #d8caff;
     }
 
     html[data-theme="dark"] .smart-reminder {
@@ -1667,9 +1756,9 @@
     }
 
     html[data-theme="dark"] .assistant-basis {
-      border-color: rgba(66, 214, 232, 0.24);
-      background: rgba(66, 214, 232, 0.08);
-      color: #b9edf2;
+      border-color: rgba(167, 139, 250, 0.3);
+      background: rgba(139, 92, 246, 0.12);
+      color: #d8caff;
     }
 
     html[data-theme="dark"] .suggestion-applied {
@@ -1678,13 +1767,8 @@
     }
 
     html[data-theme="dark"] .monthly-keyword {
-      background: rgba(66, 214, 232, 0.1);
-      color: #9be9f2;
-    }
-
-    html[data-theme="dark"] .monthly-summary {
-      background: rgba(50, 214, 160, 0.1);
-      color: #7fe8c6;
+      background: rgba(139, 92, 246, 0.12);
+      color: #d8caff;
     }
 
     /* 深色主题：状态色（警示与成功保持语义化可读性） */
@@ -1728,7 +1812,7 @@
 
     /* 深色主题：首页横幅与进度条 */
     html[data-theme="dark"] .hero {
-      background: linear-gradient(155deg, #0e4d5e 0%, #123140 55%, #182430 100%);
+      background: linear-gradient(155deg, #45306e 0%, #2a2746 55%, #182430 100%);
     }
 
     html[data-theme="dark"] .hero.negative { background: #4a1d2b; }
@@ -1874,9 +1958,11 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      /* V7.1：统一基准 #101820 —— 与主题页/主页/系统启动屏同色；图标底图已由
-       * icon-splash-512.png（透明圆角+背景拍平）承载，方框区域与展开背景无色差。 */
-      background: #101820;
+      /* 保留 #101820 深色基底；紫色焦点光晕随启动层淡出，图标底图仍与首页同色。 */
+      background:
+        radial-gradient(ellipse 270px 270px at 50% 49%, rgba(139, 92, 246, 0.24) 0%, rgba(107, 71, 205, 0.12) 38%, transparent 74%),
+        radial-gradient(ellipse 160px 200px at 50% 51%, rgba(66, 214, 232, 0.035) 0%, transparent 76%),
+        #101820;
       /* V6.9：预提合成层，动画首帧即稳定（跟随设备刷新率 60/90/120Hz） */
       will-change: opacity;
     }
@@ -1893,7 +1979,7 @@
       width: 96px;
       height: 96px;
       border-radius: 22px;
-      box-shadow: 0 12px 36px rgba(66, 214, 232, 0.16);
+      box-shadow: 0 12px 36px rgba(139, 92, 246, 0.28), 0 2px 14px rgba(66, 214, 232, 0.08);
       transform-origin: center;
       /* 初始稳定展示，缩小动画由 .splash-exit 触发 */
       opacity: 1;
@@ -1914,23 +2000,23 @@
       left: 50%;
       top: 50%;
       box-sizing: border-box;
-      border: 1px solid rgba(167, 182, 192, 0.16);
+      border: 1px solid rgba(150, 130, 188, 0.16);
       background: transparent;
       transform: translate(-50%, -50%);
       pointer-events: none;
       will-change: transform, opacity;
     }
 
-    .splash-frame[data-frame="1"] { width: 128px; height: 128px; border-radius: 26px; border-color: rgba(167, 182, 192, 0.14); }
-    .splash-frame[data-frame="2"] { width: 164px; height: 164px; border-radius: 30px; border-color: rgba(167, 182, 192, 0.16); }
-    .splash-frame[data-frame="3"] { width: 204px; height: 204px; border-radius: 34px; border-color: rgba(167, 182, 192, 0.15); }
-    .splash-frame[data-frame="4"] { width: 248px; height: 248px; border-radius: 38px; border-color: rgba(167, 182, 192, 0.12); }
+    .splash-frame[data-frame="1"] { width: 128px; height: 128px; border-radius: 26px; border-color: rgba(167, 139, 250, 0.2); }
+    .splash-frame[data-frame="2"] { width: 164px; height: 164px; border-radius: 30px; border-color: rgba(167, 139, 250, 0.18); }
+    .splash-frame[data-frame="3"] { width: 204px; height: 204px; border-radius: 34px; border-color: rgba(167, 139, 250, 0.16); }
+    .splash-frame[data-frame="4"] { width: 248px; height: 248px; border-radius: 38px; border-color: rgba(167, 139, 250, 0.14); }
 
     /* V7.0 兜底路径（无 rAF 的极旧环境）：CSS 关键帧实现方框收敛，
      * 与 .splash-exit 的图标/启动层过渡同刻开始。 */
     @keyframes splashFrameShrink {
-      from { transform: translate(-50%, -50%) scale(1); border-color: rgba(167, 182, 192, 0.14); opacity: 1; }
-      to { transform: translate(-50%, -50%) scale(0.76); border-color: rgba(66, 214, 232, 0.2); opacity: 0; }
+      from { transform: translate(-50%, -50%) scale(1); border-color: rgba(150, 130, 188, 0.14); opacity: 1; }
+      to { transform: translate(-50%, -50%) scale(0.62); border-color: rgba(167, 139, 250, 0.22); opacity: 0; }
     }
 
     .splash-screen.splash-exit .splash-frame {
@@ -2031,29 +2117,6 @@
       flex-shrink: 0;
     }
 
-    .summary-textarea {
-      box-sizing: border-box;
-      width: 100%;
-      min-height: 72px;
-      margin-top: 10px;
-      padding: 10px;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      background: var(--card);
-      color: var(--text);
-      font-size: 13px;
-      resize: vertical;
-    }
-
-    .summary-save {
-      margin-top: 8px;
-    }
-
-    html[data-theme="dark"] .summary-textarea {
-      border-color: var(--line);
-      background: #151f29;
-      color: var(--text);
-    }
   </style></head>
 <body>
   <!-- 启动品牌展示（静态，无过渡动画）：正式图标确定后只需替换此图标资源与 SPLASH_CONFIG 停留时长 -->
@@ -2064,7 +2127,7 @@
         <span class="splash-frame" data-frame="2"></span>
         <span class="splash-frame" data-frame="3"></span>
         <span class="splash-frame" data-frame="4"></span>
-        <!-- V7.1：使用透明圆角适配资源（icons/icon-splash-512.png），背景拍平为 #101820 与启动/主页统一 -->
+        <!-- 原版 Z + LIFE 图标资源：保留透明圆角适配与 #101820 底色。 -->
       <img class="splash-logo" id="splashLogo" src="./icons/icon-splash-512.png" width="96" height="96" alt="">
       </div>
     </div>
@@ -2610,16 +2673,34 @@
         </div>
         <button class="secondary-button page-return-button" type="button" id="backToStatsButton">返回统计</button>
         <p class="monthly-summary" id="monthlySummary">正在读取本月账目。</p>
-        <section class="card" aria-labelledby="nonmealInsightTitle">
-          <div class="card-title-row"><h2 id="nonmealInsightTitle">非正餐排行</h2></div>
-          <div class="insight-list" id="nonmealInsightRanking"></div>
-        </section>
         <section class="card" aria-labelledby="stageSummaryTitle">
-          <div class="card-title-row"><h2 id="stageSummaryTitle">阶段总结</h2></div>
-          <label class="form-label" for="summaryInput">记录这段时间的消费感受</label>
-          <textarea class="summary-textarea" id="summaryInput" maxlength="200" placeholder="写下你的观察或下一步打算，仅保存在本机。"></textarea>
-          <button class="secondary-button summary-save" type="button" id="summarySaveButton">保存总结</button>
+          <div class="card-title-row">
+            <h2 id="stageSummaryTitle">阶段总结</h2>
+            <span class="system-generated-tag">系统生成</span>
+          </div>
+          <p class="insight-helper">只根据已记账数据生成；空档日期不作为零消费。</p>
+          <div class="stage-summary-list" id="stageSummaryContent" role="list"></div>
         </section>
+        <details class="card collapsible-card insight-disclosure" id="legacySummaryArchive" hidden>
+          <summary>
+            <div>
+              <h2>旧版手写总结</h2>
+              <p class="insight-disclosure-meta" id="legacySummaryMeta">只读保留，不会被自动总结覆盖</p>
+            </div>
+            <span class="system-generated-tag">历史记录</span>
+          </summary>
+          <p class="legacy-summary-text" id="legacySummaryText"></p>
+        </details>
+        <details class="card collapsible-card insight-disclosure" id="nonmealInsightCard">
+          <summary aria-controls="nonmealInsightRanking">
+            <div>
+              <h2 id="nonmealInsightTitle">非正餐子分类</h2>
+              <p class="insight-disclosure-meta" id="nonmealInsightMeta">展开查看本月记录</p>
+            </div>
+            <span class="system-generated-tag">排行</span>
+          </summary>
+          <div class="insight-list" id="nonmealInsightRanking"></div>
+        </details>
       </section>
 
       <section class="page" id="budgetAssistantPage" aria-labelledby="budgetAssistantTitle">
@@ -3447,22 +3528,6 @@
         return streak;
       }
 
-      /* ---- 阶段总结 ---- */
-      function loadSummary() {
-        try {
-          var parsed = JSON.parse(window.localStorage.getItem(SUMMARY_KEY) || "null");
-          return parsed && typeof parsed === "object" ? parsed : {};
-        } catch (error) {
-          return {};
-        }
-      }
-
-      function saveSummaryData(text) {
-        try {
-          window.localStorage.setItem(SUMMARY_KEY, JSON.stringify({ text: text, savedAt: new Date().toISOString() }));
-        } catch (error) {}
-      }
-
       /* ---- 储蓄目标调整记录 ---- */
       function loadSavingsHistory() {
         try {
@@ -3821,14 +3886,109 @@
         return { icon: "🛒", className: "record-other" };
       }
 
-      function renderInsights() {
-        var statistics = calculateStatistics();
-        var savedSummary = loadSummary();
-        var summaryInput = document.getElementById("summaryInput");
-        if (summaryInput && document.activeElement !== summaryInput) {
-          summaryInput.value = savedSummary.text || "";
+      function appendStageInsight(target, label, text) {
+        var row = document.createElement("div");
+        row.className = "stage-insight-row";
+        row.setAttribute("role", "listitem");
+        var labelElement = document.createElement("span");
+        labelElement.className = "stage-insight-label";
+        labelElement.textContent = label;
+        var textElement = document.createElement("p");
+        textElement.className = "stage-insight-copy";
+        textElement.textContent = text;
+        row.appendChild(labelElement);
+        row.appendChild(textElement);
+        target.appendChild(row);
+      }
+
+      function countRecordedExpenseDays(items) {
+        var dates = {};
+        items.forEach(function (item) {
+          dates[item.date] = true;
+        });
+        return Object.keys(dates).length;
+      }
+
+      function renderLegacySummaryArchive() {
+        var archive = document.getElementById("legacySummaryArchive");
+        var textElement = document.getElementById("legacySummaryText");
+        if (!archive || !textElement) return;
+        var legacySummary = null;
+        try {
+          legacySummary = JSON.parse(window.localStorage.getItem(SUMMARY_KEY) || "null");
+        } catch (error) {}
+        if (!legacySummary || typeof legacySummary.text !== "string" || !legacySummary.text.trim()) {
+          archive.hidden = true;
+          return;
         }
-        var monthExpenses = getMonthExpenses(new Date());
+        textElement.textContent = legacySummary.text;
+        archive.hidden = false;
+      }
+
+      function renderSystemStageSummary(target, statistics, monthExpenses, now) {
+        if (!target) return;
+        target.textContent = "";
+        if (monthExpenses.length === 0) {
+          appendStageInsight(target, "账单状态", "本月还没有记账记录，暂时无法生成消费总结。记下第一笔后，这里会自动更新。");
+          return;
+        }
+
+        var topCategory = statistics.highestCategory;
+        if (topCategory) {
+          var categoryText = topCategory.category + "支出最高，共 " + topCategory.count + " 笔、¥" +
+            formatMoney(topCategory.amount) + "，占本月已记录支出的 " + formatPercent(topCategory.percent) + "。";
+          if (topCategory.subcategories.length > 0) {
+            var topSubcategory = topCategory.subcategories[0];
+            categoryText += "其中“" + topSubcategory.name + "”金额最多，¥" + formatMoney(topSubcategory.amount) + "。";
+          }
+          appendStageInsight(target, "支出结构", categoryText);
+        }
+
+        if (statistics.highestSpendDay) {
+          var peakDay = statistics.highestSpendDay;
+          var monthDay = peakDay.date.slice(5).replace("-", "月") + "日";
+          var peakAboveAverage = roundMoney(peakDay.amount - statistics.averageDailySpent);
+          var peakComparison = peakAboveAverage > 0
+            ? "比 " + statistics.recordedDayCount + " 个记账日的日均高 ¥" + formatMoney(peakAboveAverage)
+            : "与 " + statistics.recordedDayCount + " 个记账日的日均持平";
+          appendStageInsight(target, "消费节奏", "最高记录日为 " + monthDay + "，共 ¥" + formatMoney(peakDay.amount) +
+            "（" + peakDay.count + " 笔）；" + peakComparison + "。");
+        }
+
+        var previousMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        var previousMonthDayCount = new Date(previousMonth.getFullYear(), previousMonth.getMonth() + 1, 0).getDate();
+        var comparisonDay = Math.min(now.getDate(), previousMonthDayCount);
+        var currentCutoff = toDateKey(now);
+        var previousCutoff = toDateKey(new Date(previousMonth.getFullYear(), previousMonth.getMonth(), comparisonDay));
+        var currentPeriod = monthExpenses.filter(function (item) { return item.date <= currentCutoff; });
+        var previousPeriod = getMonthExpenses(previousMonth).filter(function (item) { return item.date <= previousCutoff; });
+        if (currentPeriod.length > 0 && previousPeriod.length > 0) {
+          var currentPeriodSpent = sumExpenses(currentPeriod);
+          var previousPeriodSpent = sumExpenses(previousPeriod);
+          var difference = roundMoney(currentPeriodSpent - previousPeriodSpent);
+          var currentPeriodLabel = (now.getMonth() + 1) + "月" + now.getDate() + "日";
+          var previousPeriodLabel = (previousMonth.getFullYear() !== now.getFullYear()
+            ? previousMonth.getFullYear() + "年"
+            : "") + (previousMonth.getMonth() + 1) + "月" + comparisonDay + "日";
+          var comparisonText;
+          if (difference === 0) {
+            comparisonText = "本月截至" + currentPeriodLabel + "的已记录支出与上月同期（截至" + previousPeriodLabel +
+              "）持平，均为 ¥" + formatMoney(currentPeriodSpent) + "。";
+          } else {
+            comparisonText = "本月截至" + currentPeriodLabel + "的已记录支出较上月同期（截至" + previousPeriodLabel + "）" +
+              (difference > 0 ? "增加" : "减少") + " ¥" + formatMoney(Math.abs(difference)) +
+              "（" + formatPercent(Math.abs(difference) / previousPeriodSpent * 100) + "）。";
+          }
+          comparisonText += "本月覆盖 " + countRecordedExpenseDays(currentPeriod) + " 个记账日，上月同期覆盖 " +
+            countRecordedExpenseDays(previousPeriod) + " 个记账日。";
+          appendStageInsight(target, "同期变化", comparisonText);
+        }
+      }
+
+      function renderInsights() {
+        var now = new Date();
+        var statistics = calculateStatistics();
+        var monthExpenses = getMonthExpenses(now);
         var nonmealCounts = {};
         var nonmealAmounts = {};
 
@@ -3850,7 +4010,7 @@
             };
           })
           .sort(function (first, second) {
-            return second.count - first.count || second.amount - first.amount;
+            return second.amount - first.amount || second.count - first.count;
           });
 
         var monthlySummary = document.getElementById("monthlySummary");
@@ -3865,6 +4025,13 @@
         }
 
         var rankingElement = document.getElementById("nonmealInsightRanking");
+        var nonmealMeta = document.getElementById("nonmealInsightMeta");
+        var nonmealExpenses = monthExpenses.filter(isNonmealExpense);
+        if (nonmealMeta) {
+          nonmealMeta.textContent = nonmealExpenses.length > 0
+            ? "本月 " + nonmealExpenses.length + " 笔 · ¥" + formatMoney(sumExpenses(nonmealExpenses))
+            : "本月暂无非正餐记录";
+        }
         if (rankingElement) {
           rankingElement.textContent = "";
           if (nonmealRanking.length === 0) {
@@ -3877,11 +4044,13 @@
               var row = document.createElement("div");
               row.className = "ranking-item";
               row.textContent = (index + 1) + ". " + item.name + " · " + item.count + " 笔 · ¥" +
-                formatMoney(item.amount) + " · 占本月已记录 " + formatPercent(item.percent);
+                formatMoney(item.amount) + " · 占本月已记录支出 " + formatPercent(item.percent);
               rankingElement.appendChild(row);
             });
           }
         }
+        renderSystemStageSummary(document.getElementById("stageSummaryContent"), statistics, monthExpenses, now);
+        renderLegacySummaryArchive();
       }
 
       function applyTheme(theme) {
@@ -5322,22 +5491,6 @@
         }
       });
 
-      var insightPageElement = document.getElementById("insightPage");
-      if (insightPageElement) {
-        insightPageElement.addEventListener("click", function (event) {
-          var saveButton = event.target.closest("#summarySaveButton");
-          if (!saveButton) return;
-          var input = document.getElementById("summaryInput");
-          var text = input ? input.value.trim() : "";
-          if (text.length < 2) {
-            showToast("总结内容至少 2 个字");
-            return;
-          }
-          saveSummaryData(text);
-          showToast("总结已保存");
-        });
-      }
-
       var openWeekReviewButton = document.getElementById("openWeekReviewButton");
       if (openWeekReviewButton) {
         openWeekReviewButton.addEventListener("click", openWeekReviewModal);
@@ -5649,11 +5802,11 @@
             var fp = clamp01((ms - i * frameGapMs) / frameMs);
             var fe = easeInOut(fp);
             var baseAlpha = [0.14, 0.16, 0.15, 0.12][i] || 0.14;
-            var red = Math.round(167 + (66 - 167) * fe);
-            var green = Math.round(182 + (214 - 182) * fe);
-            var blue = Math.round(192 + (232 - 192) * fe);
-            frameEls[i].style.transform = "translate(-50%, -50%) scale(" + (1 - 0.24 * fe).toFixed(4) + ")";
-            frameEls[i].style.borderColor = "rgba(" + red + ", " + green + ", " + blue + ", " + (baseAlpha + 0.07 * fe).toFixed(3) + ")";
+            var red = Math.round(150 + (167 - 150) * fe);
+            var green = Math.round(130 + (139 - 130) * fe);
+            var blue = Math.round(188 + (250 - 188) * fe);
+            frameEls[i].style.transform = "translate(-50%, -50%) scale(" + (1 - 0.38 * fe).toFixed(4) + ")";
+            frameEls[i].style.borderColor = "rgba(" + red + ", " + green + ", " + blue + ", " + (baseAlpha + 0.08 * fe).toFixed(3) + ")";
             frameEls[i].style.opacity = (1 - fe).toFixed(4);
           }
           // 中央图标：前半段保持稳定清晰，后半段轻微缩小（100% -> 65%）并淡出。

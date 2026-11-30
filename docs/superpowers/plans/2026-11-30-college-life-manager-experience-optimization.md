@@ -158,11 +158,40 @@
 - [x] Add regression checks for date disclosure behavior, saved dates, emergency icon rendering, and the in-flight splash accent.
 - [x] Capture and inspect the existing splash animation at rest and during frame contraction.
 - [x] Bump the Service Worker cache identifier to v31.
-- [ ] Run the full regression suite, review the diff, and publish the follow-up.
+- [x] Run the full regression suite, review the diff, and publish the follow-up.
+
+### Task 9: Increase violet emphasis and refine splash focus
+
+**Files:**
+- Modify: index.html
+- Modify: service-worker.js
+- Modify: tools/e2e.mjs
+
+- [x] Shift primary interface accents toward violet while retaining cyan as a secondary brand color and green for positive states.
+- [x] Add a violet-led splash glow and stronger inward frame contraction without changing the logo or configured timing.
+- [x] Retarget the existing splash color assertion to the violet motion accent.
+- [x] Bump the Service Worker cache identifier to v32.
+- [ ] Review the visual result, diff, and live Pages deployment.
+
+### Task 10: Deepen evidence-based insights and automate stage summary
+
+**Files:**
+- Modify: index.html
+- Modify: tools/e2e.mjs
+- Modify: tools/screenshot.mjs
+- Modify: spec and plan documents
+
+- [x] Replace the manual editor with concise, automatically generated observations from recorded category and date data; retain milk tea detail in the nonmeal ranking.
+- [x] Add same-period previous-month comparison only when both periods have recorded expenses.
+- [x] Keep the nonmeal ranking available as a collapsed detail section and sort it by recorded amount.
+- [x] Keep the legacy hand-written summary as a collapsed, read-only archive and leave its stored value untouched.
+- [x] Update existing regression expectations and dark-mode placeholder target for the removed editor.
+- [ ] Review the visual result and diff, then publish the combined update.
 
 ## Self-review
 
 - Spec coverage: achievement removal and data retention are covered in Task 2; navigation in Task 2; categories in Task 3; statistics in Task 4; insight and assistant in Task 5; visual and cache requirements in Task 6; regression checks and deployment in Tasks 1 and 7.
 - Historical data: no task rewrites prior expense records or deletes achievement storage keys.
 - Protected visuals: every task inherits the constraint to preserve splash, Z + LIFE, dark mode, and established animation.
+- Stage summaries derive from ledger entries; legacy hand-written text remains visible in a collapsed read-only archive and stays in local backups.
 - No schema or dependency additions are planned.

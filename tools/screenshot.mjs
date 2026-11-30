@@ -53,7 +53,8 @@ const seed = {
     nonmeal: 130,
     dailyDining: 35,
     emergencyReserve: 1000
-  })
+  }),
+  collegeLifeSummaryV1: JSON.stringify({ text: '这是一条只读保留的旧版手写总结。', savedAt: '2026-11-01T00:00:00.000Z' })
 };
 
 fs.mkdirSync(OUT, { recursive: true });
@@ -94,8 +95,8 @@ await page.waitForTimeout(120);
 await page.screenshot({ path: path.join(OUT, '00-splash.png') });
 await page.waitForFunction(() => {
   const frame = document.querySelector('.splash-frame');
-  const color = frame?.style.borderColor.match(/rgba\((\d+)/);
-  return color && Number(color[1]) < 155;
+  const color = frame?.style.borderColor.match(/rgba\((\d+),\s*(\d+),\s*(\d+)/);
+  return color && Number(color[1]) >= 155 && Number(color[2]) < 145 && Number(color[3]) > 225;
 }, null, { timeout: 2000 }).catch(() => {});
 if (await page.locator('#splashScreen').count()) {
   await page.screenshot({ path: path.join(OUT, '01-splash-transition.png') });
