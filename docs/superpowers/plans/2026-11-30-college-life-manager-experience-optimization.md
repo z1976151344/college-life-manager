@@ -172,7 +172,7 @@
 - [x] Retarget the existing splash color assertion to the violet motion accent.
 - [x] Bump the Service Worker cache identifier to v32.
 - [x] Review the visual result and diff.
-- [ ] Confirm the live Pages deployment.
+- [x] Confirm the live Pages deployment.
 
 ### Task 10: Deepen evidence-based insights and automate stage summary
 
@@ -188,7 +188,7 @@
 - [x] Remove the old hand-written summary from the UI and local storage; skip it during backup restore.
 - [x] Update existing regression expectations and dark-mode placeholder target for the removed editor.
 - [x] Review the visual result and diff.
-- [ ] Publish the correction and confirm the live Pages deployment.
+- [x] Publish the correction and confirm the live Pages deployment.
 
 ## Self-review
 
