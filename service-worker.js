@@ -2,7 +2,7 @@
 /* 大学生生活费管家 Service Worker
  * 作用：缓存应用文件，支持离线打开和自动更新缓存。
  */
-var CACHE_NAME = "college-life-manager-v39";
+var CACHE_NAME = "college-life-manager-v40";
 var APP_SHELL = [
   "./index.html",
   "./manifest.json",
@@ -43,6 +43,19 @@ self.addEventListener("activate", function (event) {
       })
       .then(function () {
         return self.clients.claim();
+      })
+      .then(function () {
+        return self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      })
+      .then(function (windowClients) {
+        return Promise.all(windowClients.map(function (client) {
+          if (typeof client.navigate !== "function") {
+            return null;
+          }
+          return client.navigate(client.url).catch(function () {
+            return null;
+          });
+        }));
       })
   );
 });
@@ -90,6 +103,11 @@ self.addEventListener("fetch", function (event) {
   var requestUrl = new URL(request.url);
 
   if (request.method !== "GET" || requestUrl.origin !== self.location.origin) {
+    return;
+  }
+
+  if (requestUrl.pathname.endsWith("/service-worker.js")) {
+    event.respondWith(fetch(request));
     return;
   }
 

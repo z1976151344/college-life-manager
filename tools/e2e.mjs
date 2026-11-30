@@ -85,6 +85,9 @@ async function main() {
   });
 
   try {
+    const workerSource = fs.readFileSync(path.join(ROOT, 'service-worker.js'), 'utf8');
+    const appSource = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    check('service_worker_updates_open_phone_pages', /service-worker\.js/.test(workerSource) && /updateViaCache:\s*"none"/.test(appSource) && /controllerchange/.test(appSource) && /client\.navigate\(client\.url\)/.test(workerSource), '');
     const now = new Date();
     const recentDates = [];
     for (let offset = 1; offset <= 9 && recentDates.length < 2; offset += 1) {

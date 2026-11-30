@@ -5607,8 +5607,19 @@
           return;
         }
 
+        if (typeof navigator.serviceWorker.addEventListener === "function") {
+          var refreshing = false;
+          navigator.serviceWorker.addEventListener("controllerchange", function () {
+            if (refreshing) {
+              return;
+            }
+            refreshing = true;
+            window.location.reload();
+          });
+        }
+
         var register = function () {
-          navigator.serviceWorker.register("./service-worker.js").catch(function () {
+          navigator.serviceWorker.register("./service-worker.js", { updateViaCache: "none" }).catch(function () {
             // file:// 或非 HTTPS 环境无法注册，部署到 HTTPS 后即可自动缓存。
           });
         };
