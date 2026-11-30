@@ -139,9 +139,9 @@
 
 - [x] Run node tools/e2e.mjs and resolve all regressions.
 - [x] Run git diff --check and review the complete diff for unrelated changes, removed protected features, and unsafe DOM insertion.
-- [ ] Confirm git status, current branch, and origin/main ancestry before publishing.
-- [ ] Commit the verified change and push to the authorized GitHub repository default branch.
-- [ ] Recheck the Pages URL and report the deployed result, test environment, tested viewports, and any limitations.
+- [x] Confirm git status, current branch, and origin/main ancestry before publishing.
+- [x] Commit the verified change and push to the authorized GitHub repository default branch.
+- [x] Recheck the Pages URL and confirm the live page and Service Worker return the deployed version.
 
 ## Self-review
 
