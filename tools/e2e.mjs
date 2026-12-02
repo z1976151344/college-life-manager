@@ -255,6 +255,28 @@ async function main() {
       categoryParents: Array.from(document.querySelectorAll('[data-stats-category]')).map((el) => el.getAttribute('data-stats-category'))
     }));
     check('stats_unknown_today_not_zero', stats.today === '尚未记录', 'today=' + stats.today);
+    const periodLabels = await page.evaluate(() => ({
+      homeToday: document.getElementById('homeTodaySpent')?.textContent.trim() || '',
+      homeWeek: document.getElementById('homeWeekSpent')?.textContent.trim() || '',
+      homeMonth: document.getElementById('homeMonthSpent')?.textContent.trim() || '',
+      statsToday: document.getElementById('statsTodaySpent')?.textContent.trim() || '',
+      statsWeek: document.getElementById('statsWeekSpent')?.textContent.trim() || '',
+      statsMonth: document.getElementById('statsMonthSpent')?.textContent.trim() || '',
+      basis: document.getElementById('forecastBasis')?.textContent || '',
+      health: document.getElementById('financialHealthDetails')?.textContent || '',
+      categorySum: Array.from(document.querySelectorAll('[data-stats-category] .ranking-value')).reduce((total, element) => total + Number(element.textContent.replace(/[^\d.-]/g, '')), 0),
+      subcategoryMatches: Array.from(document.querySelectorAll('[data-stats-category]')).every((group) => {
+        const parent = Number(group.querySelector('.ranking-value')?.textContent.replace(/[^\d.-]/g, '') || 0);
+        const children = Array.from(group.querySelectorAll('.stats-subcategory-row span:last-child')).reduce((total, element) => {
+          const amount = element.textContent.match(/¥([\d.]+)/);
+          return total + (amount ? Number(amount[1]) : 0);
+        }, 0);
+        return Math.abs(parent - children) < 0.001;
+      })
+    }));
+    check('home_and_stats_use_the_same_period_totals', periodLabels.homeToday === periodLabels.statsToday && periodLabels.homeWeek === periodLabels.statsWeek && periodLabels.homeMonth === periodLabels.statsMonth && periodLabels.statsMonth.includes(monthTotalText), JSON.stringify(periodLabels));
+    check('category_amounts_sum_to_month_total', Math.abs(periodLabels.categorySum - Number(monthTotalText)) < 0.001 && periodLabels.subcategoryMatches, JSON.stringify(periodLabels));
+    check('recorded_spend_card_does_not_extrapolate', !/外推|预计月末|月末结余估算/.test(periodLabels.basis + periodLabels.health), periodLabels.basis + ' ' + periodLabels.health);
     check('stats_logged_total', stats.month.indexOf(monthTotalText) !== -1, 'month=' + stats.month);
     check('stats_recorded_entry_and_day_counts', stats.recordCount.includes(String(monthFixtureCount)) && stats.recordedDays.includes(String(monthFixtureDays)), JSON.stringify(stats));
     check('stats_average_uses_only_two_recorded_days', stats.recordedAverage.indexOf(monthAverageText) !== -1, 'average=' + stats.recordedAverage);
@@ -659,9 +681,14 @@ async function main() {
       average: document.getElementById('statsRecordedDayAverage')?.textContent.trim() || '',
       trendRows: document.querySelectorAll('#recordedDayTrend [data-date]').length,
       forecast: document.getElementById('forecastBigRemaining')?.textContent.trim() || '',
-      healthScore: document.getElementById('financialHealthScore')?.textContent.trim() || ''
+      healthScore: document.getElementById('financialHealthScore')?.textContent.trim() || '',
+      homeToday: document.getElementById('homeTodaySpent')?.textContent.trim() || '',
+      homeWeek: document.getElementById('homeWeekSpent')?.textContent.trim() || '',
+      homeMonth: document.getElementById('homeMonthSpent')?.textContent.trim() || '',
+      statsWeek: document.getElementById('statsWeekSpent')?.textContent.trim() || ''
     }));
     check('stats_empty_month_has_no_invented_values', emptyMonthStats.month === '暂无记录' && emptyMonthStats.count === '0 笔' && emptyMonthStats.average === '暂无记录' && emptyMonthStats.trendRows === 0 && emptyMonthStats.forecast === '暂无数据' && emptyMonthStats.healthScore === '—', JSON.stringify(emptyMonthStats));
+    check('empty_home_periods_match_stats', emptyMonthStats.homeToday === '尚未记录' && emptyMonthStats.homeWeek === '尚未记录' && emptyMonthStats.statsWeek === '尚未记录' && emptyMonthStats.homeMonth === '暂无记录', JSON.stringify(emptyMonthStats));
     await clickIfPresent(emptyPage, '.nav-button[data-page="budgetPage"]');
     const emptyAssistantOpened = await clickIfPresent(emptyPage, '#openBudgetAssistantButton');
     const emptyAssistantText = await emptyPage.locator('#budgetAssistantPage').innerText().catch(() => '');
@@ -845,6 +872,104 @@ async function main() {
     });
     check('living_emergency_spend_keeps_reserve_balance', ordinaryEmergency.livingEmergency === 1 && ordinaryEmergency.livingAmount === 30 && ordinaryEmergency.reserve.includes('260.00') && ordinaryEmergency.available.includes('1870.00'), JSON.stringify(ordinaryEmergency));
     await fundContext.close();
+
+    const analysisContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await analysisContext.addInitScript(() => {
+      const fixed = new Date(2024, 2, 10, 12, 0, 0).getTime();
+      const OriginalDate = Date;
+      function FrozenDate(...args) {
+        if (args.length === 0) return new OriginalDate(fixed);
+        return new OriginalDate(...args);
+      }
+      FrozenDate.now = () => fixed;
+      FrozenDate.parse = OriginalDate.parse;
+      FrozenDate.UTC = OriginalDate.UTC;
+      FrozenDate.prototype = OriginalDate.prototype;
+      window.Date = FrozenDate;
+    });
+    const analysisPage = await openApp(analysisContext, {
+      collegeLifeExpensesV1: JSON.stringify([
+        { id: 'leap', amount: 12, category: '非正餐', subcategory: '奶茶饮料', date: '2024-02-29', note: '', createdAt: '' },
+        { id: 'feb', amount: 12, category: '非正餐', subcategory: '奶茶饮料', date: '2024-02-10', note: '', createdAt: '' },
+        { id: 'feb-fixed-a', amount: 200, category: '固定支出', subcategory: '交通出行', date: '2024-02-02', note: '', createdAt: '' },
+        { id: 'feb-fixed-b', amount: 90, category: '固定支出', subcategory: '交通出行', date: '2024-02-03', note: '', createdAt: '' },
+        { id: 'feb-em-a', amount: 70, category: '应急支出', subcategory: '就医购药', date: '2024-02-02', note: '', createdAt: '' },
+        { id: 'feb-em-b', amount: 80, category: '应急支出', subcategory: '就医购药', date: '2024-02-03', note: '', createdAt: '' },
+        { id: 'feb-em-c', amount: 70, category: '应急支出', subcategory: '就医购药', date: '2024-02-10', note: '', createdAt: '' },
+        { id: 'jan-fixed-a', amount: 40, category: '固定支出', subcategory: '交通出行', date: '2024-01-02', note: '', createdAt: '' },
+        { id: 'jan-fixed-b', amount: 40, category: '固定支出', subcategory: '交通出行', date: '2024-01-03', note: '', createdAt: '' },
+        { id: 'meal', amount: 20, category: '正餐', subcategory: '午餐', date: '2024-03-01', note: '', createdAt: '' },
+        { id: 'tea1', amount: 8, category: '非正餐', subcategory: '奶茶饮料', date: '2024-03-02', note: '', createdAt: '' },
+        { id: 'tea2', amount: 8, category: '非正餐', subcategory: '奶茶饮料', date: '2024-03-02', note: '', createdAt: '' },
+        { id: 'tea3', amount: 8, category: '非正餐', subcategory: '奶茶饮料', date: '2024-03-03', note: '', createdAt: '' },
+        { id: 'tea4', amount: 8, category: '非正餐', subcategory: '奶茶饮料', date: '2024-03-09', note: '', createdAt: '' },
+        { id: 'year-a', amount: 40, category: '娱乐消费', subcategory: '社交活动', date: '2023-12-31', note: '', createdAt: '' },
+        { id: 'year-b', amount: 10, category: '娱乐消费', subcategory: '社交活动', date: '2024-01-15', note: '', createdAt: '' }
+      ]),
+      collegeLifeBudgetSettingsV2: JSON.stringify(baseSettings)
+    }, false);
+    await analysisPage.evaluate(() => document.getElementById('splashScreen')?.remove());
+    await clickIfPresent(analysisPage, '.nav-button[data-page="statsPage"]');
+    await analysisPage.locator('#statsPeriodSelect').selectOption('lastMonth');
+    const february = await analysisPage.evaluate(() => ({
+      range: document.getElementById('statsPeriodRange').textContent,
+      spent: document.getElementById('statsPeriodSummary').textContent,
+      leapListed: document.getElementById('statsTrend30').textContent.includes('2024-02-29'),
+      missingMonth: document.getElementById('statsMonthTrend').textContent.includes('2023-10') && document.getElementById('statsMonthTrend').textContent.includes('暂无记录') && !document.getElementById('statsMonthTrend').textContent.includes('2023-10 ¥0.00')
+    }));
+    check('last_month_includes_leap_day_and_not_march', february.range.includes('2024-02-01') && february.range.includes('2024-02-29') && february.spent.includes('534.00') && !february.spent.includes('2024-03-01'), JSON.stringify(february));
+    check('recent_30_days_cross_month_and_empty_month_is_not_zero', february.leapListed && february.missingMonth, JSON.stringify(february));
+    await analysisPage.locator('#statsPeriodSelect').selectOption('month');
+    const march = await analysisPage.evaluate(() => ({
+      spent: document.getElementById('statsPeriodSummary').textContent,
+      frequent: document.getElementById('statsFrequent').textContent,
+      anomaly: document.getElementById('statsAnomaly').textContent,
+      nonmeal: document.getElementById('statsNonmeal').textContent
+    }));
+    check('month_to_date_matches_recorded_entries', march.spent.includes('52.00') && march.spent.includes('5 笔') && march.spent.includes('4 天'), JSON.stringify(march));
+    check('frequent_small_spend_uses_real_counts', march.frequent.includes('奶茶饮料') && march.frequent.includes('4 笔') && march.frequent.includes('32.00'), JSON.stringify(march));
+    check('thin_history_does_not_call_spend_abnormal', march.anomaly.includes('请核对是否重复记账') && march.nonmeal.includes('较上期'), JSON.stringify(march));
+    check('milk_tea_stays_under_nonmeal_in_period', march.nonmeal.includes('奶茶饮料') && march.nonmeal.includes('占非正餐'), JSON.stringify(march));
+    await analysisPage.locator('#statsPeriodSelect').selectOption('custom');
+    await analysisPage.locator('#statsRangeStart').fill('2023-12-31');
+    await analysisPage.locator('#statsRangeEnd').fill('2024-01-15');
+    await analysisPage.locator('#statsRangeApply').click();
+    const yearSpan = await analysisPage.locator('#statsPeriodSummary').innerText();
+    check('custom_range_crosses_year', yearSpan.includes('130.00'), yearSpan.slice(0, 180));
+    await analysisPage.locator('#statsRangeStart').fill('2024-03-09');
+    await analysisPage.locator('#statsRangeEnd').fill('2024-03-01');
+    await analysisPage.locator('#statsRangeApply').click();
+    const invalidRange = await analysisPage.locator('#statsPeriodRange').innerText();
+    check('custom_range_rejects_reversed_dates', invalidRange.includes('开始日期不能晚于结束日期'), invalidRange);
+    await analysisPage.locator('#statsPeriodSelect').selectOption('lastMonth');
+    await analysisPage.locator('[data-day-detail="2024-03-02"]').click();
+    const dayDetail = await analysisPage.locator('[data-day-detail="2024-03-02"] + .day-detail-panel').innerText();
+    check('day_click_shows_category_breakdown', dayDetail.includes('奶茶饮料') && dayDetail.includes('16.00'), dayDetail);
+    const twoMonths = await analysisPage.locator('#statsMonthCompare').innerText();
+    check('two_complete_months_are_listed', twoMonths.includes('2024-02') && twoMonths.includes('2024-01') && twoMonths.includes('534.00'), twoMonths.slice(0, 180));
+    await analysisPage.locator('[data-month-span="6"]').click();
+    const sixMonths = await analysisPage.locator('#statsMonthCompare').innerText();
+    check('six_complete_months_keep_empty_months', sixMonths.includes('2023-09') && sixMonths.includes('暂无记录') && !sixMonths.includes('2023-09 ¥0.00'), sixMonths.slice(0, 220));
+    const februaryNotes = await analysisPage.locator('#statsAnomaly').innerText();
+    check('distribution_notes_cover_outlier_fixed_and_emergency', februaryNotes.includes('单笔偏离中位数') && februaryNotes.includes('固定支出变动') && februaryNotes.includes('应急支出集中'), februaryNotes.slice(0, 240));
+    const shotDir = path.join(ROOT, 'work', 'period-shots');
+    fs.mkdirSync(shotDir, { recursive: true });
+    for (const width of [320, 360, 390, 1280]) {
+      await analysisPage.setViewportSize({ width, height: width >= 1280 ? 900 : 844 });
+      for (const theme of ['light', 'dark']) {
+        await analysisPage.evaluate((nextTheme) => document.documentElement.setAttribute('data-theme', nextTheme), theme);
+        const card = analysisPage.locator('section[aria-labelledby="periodAnalysisTitle"]');
+        await card.scrollIntoViewIfNeeded();
+        const fit = await analysisPage.evaluate(() => ({
+          scrollWidth: document.documentElement.scrollWidth,
+          clientWidth: document.documentElement.clientWidth,
+          tip: getComputedStyle(document.querySelector('.period-tip')).position
+        }));
+        check('period_layout_' + theme + '_' + width, fit.scrollWidth <= fit.clientWidth + 1 && fit.tip === 'absolute', JSON.stringify(fit));
+        await card.screenshot({ path: path.join(shotDir, theme + '-' + width + '.png') });
+      }
+    }
+    await analysisContext.close();
 
     const failed = results.filter((item) => !item.pass);
     console.log(JSON.stringify({ root: ROOT, passed: results.length - failed.length, failed: failed.length, results }, null, 2));
