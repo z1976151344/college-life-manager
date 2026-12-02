@@ -109,10 +109,10 @@ async function main() {
     const monthFixtureCount = monthFixtureExpenses.length;
     const monthFixtureDays = new Set(monthFixtureExpenses.map((item) => item.date)).size;
     const monthTotalText = monthFixtureExpenses.reduce((sum, item) => sum + item.amount, 0).toFixed(2);
-    const monthAverageText = (monthFixtureDays ? monthFixtureExpenses.reduce((sum, item) => sum + item.amount, 0) / monthFixtureDays : 0).toFixed(2);
+    // 统一口径：日均按本月已过的完整自然日计算，未记账日期按 ¥0（不再除以记账天数）。
+    const monthAverageText = (monthFixtureExpenses.reduce((sum, item) => sum + item.amount, 0) / new Date().getDate()).toFixed(2);
     const baseSettings = {
       living: 2000,
-      savings: 600,
       study: 100,
       fixed: 100,
       entertainment: 100,
@@ -279,7 +279,7 @@ async function main() {
     check('recorded_spend_card_does_not_extrapolate', !/外推|预计月末|月末结余估算/.test(periodLabels.basis + periodLabels.health), periodLabels.basis + ' ' + periodLabels.health);
     check('stats_logged_total', stats.month.indexOf(monthTotalText) !== -1, 'month=' + stats.month);
     check('stats_recorded_entry_and_day_counts', stats.recordCount.includes(String(monthFixtureCount)) && stats.recordedDays.includes(String(monthFixtureDays)), JSON.stringify(stats));
-    check('stats_average_uses_only_two_recorded_days', stats.recordedAverage.indexOf(monthAverageText) !== -1, 'average=' + stats.recordedAverage);
+    check('stats_average_uses_full_calendar_days', stats.recordedAverage.indexOf(monthAverageText) !== -1, 'average=' + stats.recordedAverage);
     check('stats_trend_omits_unrecorded_dates', stats.dailyBars === recentDates.length, 'bars=' + stats.dailyBars);
     check('stats_month_forecast_removed', !stats.forecast, '');
     check('stats_keeps_existing_parent_category', stats.categoryParents.includes('固定支出'), JSON.stringify(stats.categoryParents));
@@ -482,7 +482,7 @@ async function main() {
 
     await clickIfPresent(page, '#openReviewButton');
     const monthlyReview = await page.locator('#reviewSummary').innerText().catch(() => '');
-    check('monthly_review_uses_recorded_day_average', monthlyReview.includes(monthAverageText), monthlyReview);
+    check('monthly_review_uses_calendar_day_average', monthlyReview.includes(monthAverageText), monthlyReview);
     await clickIfPresent(page, '#reviewConfirm');
 
     const openedInsight = await clickIfPresent(page, '#openInsightButton');
@@ -786,18 +786,17 @@ async function main() {
 
     const fundContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const fundPage = await openApp(fundContext, {
-      collegeLifeBudgetSettingsV2: JSON.stringify(Object.assign({}, baseSettings, { living: 2000, emergencyReserve: 500, savings: 600 })),
+      collegeLifeBudgetSettingsV2: JSON.stringify(Object.assign({}, baseSettings, { living: 2000, emergencyReserve: 500 })),
       collegeLifeExpensesV1: JSON.stringify([])
     }, false);
     await fundPage.evaluate(() => document.getElementById('splashScreen')?.remove());
     const initialFunds = await fundPage.evaluate(() => ({
       reserve: document.getElementById('fundReserveBalance')?.textContent || '',
-      savingsActual: document.getElementById('fundSavingsActual')?.textContent || '',
-      savingsTarget: document.getElementById('fundSavings')?.textContent || '',
+      savingsGone: !document.getElementById('fundSavingsActual') && !document.getElementById('fundSavings'),
       available: document.getElementById('disposableRemaining')?.textContent || '',
       ledger: JSON.parse(localStorage.getItem('collegeLifeFundLedgerV1') || 'null')
     }));
-    check('reserve_target_is_not_opening_balance', initialFunds.reserve.includes('0.00') && initialFunds.savingsActual.includes('0.00') && initialFunds.savingsTarget.includes('600.00') && initialFunds.available.includes('2000.00') && initialFunds.ledger && initialFunds.ledger.version === 1 && initialFunds.ledger.entries.length === 0, JSON.stringify(initialFunds));
+    check('reserve_target_is_not_opening_balance', initialFunds.reserve.includes('0.00') && initialFunds.savingsGone && initialFunds.available.includes('2000.00') && initialFunds.ledger && initialFunds.ledger.version === 1 && initialFunds.ledger.entries.length === 0, JSON.stringify(initialFunds));
     await fundPage.reload({ waitUntil: 'domcontentloaded' });
     await fundPage.waitForFunction(() => document.querySelector('.page.active') !== null);
     await fundPage.evaluate(() => document.getElementById('splashScreen')?.remove());

@@ -488,6 +488,122 @@
       }
     }
 
+    .stat-table-wrap {
+      overflow-x: auto;
+      margin-bottom: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+    }
+
+    .stat-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+
+    .stat-table th,
+    .stat-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--line);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-table th:nth-child(2),
+    .stat-table th:nth-child(3),
+    .stat-table td:nth-child(2),
+    .stat-table td:nth-child(3) {
+      text-align: right;
+    }
+
+    .stat-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .chart-box {
+      margin: 12px 0;
+      padding: 8px;
+      border-radius: 12px;
+      background: rgba(127, 140, 160, 0.05);
+      border: 1px solid var(--line);
+    }
+
+    .chart-box svg {
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .chart-point {
+      cursor: pointer;
+      transition: r 0.2s ease;
+    }
+
+    .chart-point:hover {
+      r: 6;
+    }
+
+    .auto-summary {
+      margin: 12px 0;
+      padding: 10px 12px;
+      border-left: 4px solid #8b7cf6;
+      background: rgba(139, 92, 246, 0.06);
+      border-radius: 0 8px 8px 0;
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .collapse-summary {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 4px;
+      margin-bottom: 8px;
+      line-height: 1.4;
+    }
+
+    .forecast-alert.ok {
+      border-color: #86efac;
+      background: #f0fdf4;
+      color: #166534;
+    }
+
+    html[data-theme="dark"] .forecast-alert.ok {
+      border-color: rgba(134, 239, 172, 0.4);
+      background: rgba(22, 101, 52, 0.22);
+      color: #bbf7d0;
+    }
+
+    .forecast-alert.warn {
+      border-color: #fde047;
+      background: #fefce8;
+      color: #854d0e;
+    }
+
+    html[data-theme="dark"] .forecast-alert.warn {
+      border-color: rgba(253, 224, 71, 0.4);
+      background: rgba(133, 77, 14, 0.22);
+      color: #fef08a;
+    }
+
+    .forecast-alert.risk {
+      border-color: #fca5a5;
+      background: #fef2f2;
+      color: #b91c1c;
+    }
+
+    html[data-theme="dark"] .forecast-alert.risk {
+      border-color: rgba(252, 165, 165, 0.4);
+      background: rgba(185, 28, 28, 0.22);
+      color: #fecaca;
+    }
+
+    .forecast-note {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
     .page-entry-button,
     .page-return-button {
       width: 100%;
@@ -2574,13 +2690,11 @@
           <div class="fund-breakdown">
             <div><span>月生活费</span><strong id="fundLiving">¥0.00</strong></div>
             <div><span>已记录消费</span><strong id="fundSpent">¥0.00</strong></div>
-            <div><span>储蓄目标</span><strong id="fundSavings">¥0.00</strong></div>
-            <div><span>实际储蓄</span><strong id="fundSavingsActual">¥0.00</strong></div>
             <div><span>应急储备余额</span><strong id="fundReserveBalance">¥0.00</strong></div>
             <div><span>应急储备目标</span><strong id="fundReserveTarget">¥0.00</strong></div>
             <div><span>应急支出预算</span><strong id="fundEmergency">¥0.00</strong></div>
           </div>
-          <p class="section-caption" id="fundBasis">可支配资金只扣真实消费和实际划转。预算、储蓄目标和储备目标都还不是已经发生的金额。</p>
+          <p class="section-caption" id="fundBasis">可支配资金只扣真实消费和实际划转。预算和储备目标都还不是已经发生的金额。</p>
         </details>
         <button class="secondary-button page-entry-button" type="button" id="openReserveButton">应急储备与划转</button>
 
@@ -2761,7 +2875,8 @@
 
         <section class="card" aria-labelledby="recentRecordsTitle">
           <div class="card-title-row">
-            <h2 id="recentRecordsTitle">最近20条消费记录</h2>
+            <h2 id="recentRecordsTitle">最近20天消费记录</h2>
+            <p class="section-caption" id="recentRecordsRange"></p>
           </div>
           <div class="record-list" id="expenseList"></div>
         </section>
@@ -2798,25 +2913,6 @@
                   autocomplete="off"
                 >
               </div>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="savingsGoalInput">储蓄目标</label>
-              <div class="amount-input">
-                <span class="currency" aria-hidden="true">¥</span>
-                <input
-                  id="savingsGoalInput"
-                  name="savings"
-                  data-setting="savings"
-                  type="number"
-                  inputmode="decimal"
-                  min="0"
-                  step="0.01"
-                  placeholder="600.00"
-                  autocomplete="off"
-                >
-              </div>
-              <p class="section-caption">这是计划留下的金额。只有划入实际储蓄后，余额才会增加。</p>
             </div>
 
             <div class="form-group">
@@ -2978,7 +3074,7 @@
       <section class="page" id="statsPage" aria-labelledby="statsTitle">
         <div class="page-title">
           <h2 id="statsTitle">消费统计</h2>
-          <p>只统计已记录账目。日均按有记账的日期计算，空档日期不当作零消费。</p>
+          <p>周期分析、最近20天与月底预测按完整自然日统计，未记账日期按 ¥0 计算；各金额只统计已记录账目。</p>
         </div>
         <button class="secondary-button page-entry-button" type="button" id="openInsightButton">查看消费洞察</button>
 
@@ -3003,9 +3099,9 @@
             </article>
             <article class="stat-card"><span class="stat-label">记账笔数</span><strong class="stat-value" id="statsRecordedExpenseCount">0 笔</strong></article>
             <article class="stat-card"><span class="stat-label">有记账日期</span><strong class="stat-value" id="statsRecordedDayCount">0 天</strong></article>
-            <article class="stat-card stat-card-wide"><span class="stat-label">有记账日均</span><strong class="stat-value" id="statsRecordedDayAverage">—</strong></article>
+            <article class="stat-card stat-card-wide"><span class="stat-label">本月日均（按已过自然日）</span><strong class="stat-value" id="statsRecordedDayAverage">—</strong></article>
           </div>
-          <p class="section-caption">日均只按有消费记录的日期计算。</p>
+          <p class="section-caption">日均按本月已过的自然日计算，未记账日期按 ¥0。</p>
 
           <div class="stats-sheet-block">
             <h3 class="stats-sheet-label" id="rankingTitle">消费分类</h3>
@@ -3047,6 +3143,14 @@
 
         <section class="card" aria-labelledby="periodAnalysisTitle">
           <div class="card-title-row"><h2 id="periodAnalysisTitle">周期分析</h2></div>
+          <button class="recorded-day-section-toggle" type="button" id="periodSectionToggle" aria-expanded="false" aria-controls="periodSectionBody">
+            <span class="card-title-row">
+              <span class="recorded-day-section-title" id="periodToggleTitle" role="heading" aria-level="3">展开查看详细分析</span>
+              <span class="recorded-day-section-chevron" aria-hidden="true"></span>
+            </span>
+            <span class="section-caption" id="periodCollapsedSummary"></span>
+          </button>
+          <div id="periodSectionBody" hidden>
           <div class="period-controls">
             <label class="form-label" for="statsPeriodSelect">统计周期</label>
             <select class="text-input period-select" id="statsPeriodSelect">
@@ -3069,6 +3173,10 @@
           <div id="statsPeriodSummary"></div>
           <p class="section-caption" id="statsCoverage"></p>
           <div id="statsPeriodChart"></div>
+          <div id="statsPeriodTable"></div>
+          <div id="statsPeriodLineChart"></div>
+          <div id="statsPeriodDonut"></div>
+          <p class="auto-summary" id="statsPeriodAutoSummary"></p>
           <h3 class="stats-sheet-label">和非正餐对照</h3>
           <p class="section-caption" id="statsCompare"></p>
           <div id="statsNonmeal"></div>
@@ -3076,7 +3184,7 @@
           <h3 class="stats-sheet-label">近 7 天有账目的日期</h3>
           <div id="statsTrend7"></div>
           <h3 class="stats-sheet-label">近 30 天有账目的日期</h3>
-          <p class="section-caption">空白日期不列出，也不按零消费计算。范围跨月时保留真实日期。</p>
+          <p class="section-caption">下面只列出有账目的日期；上方折线图、日均和汇总按完整自然日计算，空白日期按 ¥0。</p>
           <div id="statsTrend30"></div>
           <h3 class="stats-sheet-label">完整月份对照</h3>
           <div class="period-controls" id="statsMonthCompareControls">
@@ -3094,6 +3202,35 @@
           <div id="statsFrequent"></div>
           <h3 class="stats-sheet-label">值得核对</h3>
           <div id="statsAnomaly"></div>
+          </div>
+        </section>
+
+<section class="card" aria-labelledby="last20Title">
+          <div class="card-title-row"><h2 id="last20Title">最近20天</h2></div>
+          <button class="recorded-day-section-toggle" type="button" id="last20SectionToggle" aria-expanded="false" aria-controls="last20SectionBody">
+            <span class="card-title-row">
+              <span class="recorded-day-section-title" id="last20ToggleTitle" role="heading" aria-level="3">展开查看20天明细</span>
+              <span class="recorded-day-section-chevron" aria-hidden="true"></span>
+            </span>
+            <span class="section-caption" id="last20CollapsedSummary"></span>
+          </button>
+          <div id="last20SectionBody" hidden>
+            <h3 class="stats-sheet-label">20天消费统计表</h3>
+            <div id="last20Table"></div>
+            <h3 class="stats-sheet-label">每日消费趋势</h3>
+            <div id="last20LineChart"></div>
+            <h3 class="stats-sheet-label">每日明细</h3>
+            <div id="last20Details"></div>
+            <h3 class="stats-sheet-label">分类汇总</h3>
+            <div id="last20Categories"></div>
+            <p class="section-caption auto-summary" id="last20AutoSummary"></p>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="forecastTitle">
+          <div class="card-title-row"><h2 id="forecastTitle">月底预测</h2></div>
+          <p class="section-caption">双模型预测：本月整体速度 60% + 最近7天速度 40%。预测只作参考，不会写入真实账单。</p>
+          <div id="forecastBody"></div>
         </section>
 
         <section class="card" aria-labelledby="regretTitle">
@@ -3177,7 +3314,7 @@
       <section class="page" id="reservePage" aria-labelledby="reserveTitle">
         <div class="page-title">
           <h2 id="reserveTitle">资金账户</h2>
-          <p>储备和储蓄的余额只由流水累加。改目标不会改变余额。</p>
+          <p>储备余额只由流水累加。改目标不会改变余额。</p>
         </div>
         <button class="secondary-button page-return-button" type="button" id="backFromReserveButton">返回首页</button>
 
@@ -3218,22 +3355,6 @@
             <select class="text-input" id="reserveSpendSubcategory"></select>
             <input class="text-input" id="reserveSpendNote" type="text" maxlength="50" placeholder="备注">
             <button class="primary-button" id="reserveSpendSubmit" type="submit">确认支付</button>
-          </form>
-        </section>
-
-        <section class="card" aria-labelledby="savingsActualTitle">
-          <div class="card-title-row"><h2 id="savingsActualTitle">实际储蓄</h2></div>
-          <p class="reserve-balance" id="savingsActualBalance">¥0.00</p>
-          <p class="section-caption" id="savingsActualBasis">储蓄目标不会自动计入这里。</p>
-          <form id="savingsTransferForm" class="reserve-actions">
-            <label class="form-label" for="savingsTransferAmount">生活费划入储蓄</label>
-            <input class="text-input" id="savingsTransferAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="金额">
-            <button class="primary-button" type="submit">划入实际储蓄</button>
-          </form>
-          <form id="savingsWithdrawForm" class="reserve-actions">
-            <label class="form-label" for="savingsWithdrawAmount">储蓄转回生活费</label>
-            <input class="text-input" id="savingsWithdrawAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="金额">
-            <button class="primary-button" type="submit">转回生活费</button>
           </form>
         </section>
 
@@ -3336,7 +3457,6 @@
       /* ---------- 固定配置和本地存储键名 ---------- */
       var DEFAULT_BUDGET_SETTINGS = {
         living: 2000,
-        savings: 600,
         study: 200,
         fixed: 120,
         entertainment: 80,
@@ -3351,8 +3471,12 @@
       var THEME_KEY = "collegeLifeThemeV1";
       var REVIEW_KEY = "collegeLifeReviewHistoryV1";
       var LEGACY_SUMMARY_KEY = "collegeLifeSummaryV1";
-      var SAVINGS_HISTORY_KEY = "collegeLifeSavingsHistoryV1";
       var FUND_LEDGER_KEY = "collegeLifeFundLedgerV1";
+      /* 储蓄业务已删除（见 migrateSavingsRemoval）：旧储蓄流水在首次加载时
+       * 从 fundLedger 剥离，原账本整体备份到 FUND_LEDGER_SAVINGS_BACKUP_KEY，
+       * 迁移记录写到 SAVINGS_REMOVAL_KEY；应急储备流水全部保留。 */
+      var FUND_LEDGER_SAVINGS_BACKUP_KEY = "collegeLifeFundLedgerV1BackupBeforeSavingsRemoval";
+      var SAVINGS_REMOVAL_KEY = "collegeLifeSavingsRemovalV1";
       try {
         window.localStorage.removeItem(LEGACY_SUMMARY_KEY);
       } catch (error) {}
@@ -3590,7 +3714,6 @@
 
         return {
           living: parseBudgetValue(parsed.living, DEFAULT_BUDGET_SETTINGS.living, false),
-          savings: parseBudgetValue(parsed.savings, DEFAULT_BUDGET_SETTINGS.savings, true),
           study: parseBudgetValue(parsed.study, DEFAULT_BUDGET_SETTINGS.study, true),
           fixed: parseBudgetValue(parsed.fixed, DEFAULT_BUDGET_SETTINGS.fixed, true),
           entertainment: parseBudgetValue(
@@ -3743,6 +3866,50 @@
         return { version: 1, entries: [] };
       }
 
+      /* ---------- 储蓄业务删除后的一次性数据迁移 ----------
+       * 旧版 fundLedger 同时存应急储备与储蓄流水。迁移只剥离储蓄流水
+       * （destination/source 为 "savings" 的条目），应急储备流水原样保留。
+       * 迁移前把原始账本全文备份到 FUND_LEDGER_SAVINGS_BACKUP_KEY，并把
+       * 迁移摘要（删除条数、涉及金额、净储蓄额）写到 SAVINGS_REMOVAL_KEY，
+       * 失败时（写备份/写迁移记录抛错）返回未剥离的原始账本，不丢失数据。
+       * 储蓄金额不转入应急储备、不转入生活费之外的任何去处：储蓄划转条目
+       * 删除后，该笔生活费划转视为不存在，对应金额回到当月生活费可用余额
+       * （settleFunds 只按剩余流水计算）；储蓄目标字段一并丢弃。
+       * 旧储蓄目标调整历史（collegeLifeSavingsHistoryV1）随迁移清理。 */
+      function migrateSavingsRemoval(raw, parsed) {
+        try {
+          var savingsEntries = parsed.entries.filter(function (entry) {
+            return entry && (entry.destination === "savings" || entry.source === "savings");
+          });
+          if (savingsEntries.length === 0) {
+            try { window.localStorage.removeItem("collegeLifeSavingsHistoryV1"); } catch (error) {}
+            return { removed: 0, removedTotal: 0, netSavings: 0, backupWritten: false };
+          }
+          var removedTotal = 0;
+          var netSavings = 0;
+          savingsEntries.forEach(function (entry) {
+            var amount = roundMoney(Number(entry.amount) || 0);
+            removedTotal = roundMoney(removedTotal + amount);
+            if (entry.destination === "savings") netSavings = roundMoney(netSavings + amount);
+            if (entry.source === "savings") netSavings = roundMoney(netSavings - amount);
+          });
+          window.localStorage.setItem(FUND_LEDGER_SAVINGS_BACKUP_KEY, raw);
+          var record = {
+            version: 1,
+            time: new Date().toISOString(),
+            removedCount: savingsEntries.length,
+            removedTotal: removedTotal,
+            netSavingsRemoved: netSavings,
+            note: "储蓄业务删除：剥离 destination/source 为 savings 的流水；应急储备流水全部保留；储蓄金额不转入应急储备。"
+          };
+          window.localStorage.setItem(SAVINGS_REMOVAL_KEY, JSON.stringify(record));
+          try { window.localStorage.removeItem("collegeLifeSavingsHistoryV1"); } catch (error) {}
+          return { removed: savingsEntries.length, removedTotal: removedTotal, netSavings: netSavings, backupWritten: true };
+        } catch (error) {
+          return null;
+        }
+      }
+
       function loadFundLedger() {
         try {
           var raw = window.localStorage.getItem(FUND_LEDGER_KEY);
@@ -3755,9 +3922,15 @@
           if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.entries)) {
             return emptyFundLedger();
           }
+          var migration = migrateSavingsRemoval(raw, parsed);
+          var keptEntries = migration === null
+            ? parsed.entries
+            : parsed.entries.filter(function (entry) {
+              return entry && entry.destination !== "savings" && entry.source !== "savings";
+            });
           return {
             version: 1,
-            entries: parsed.entries.filter(function (entry) {
+            entries: keptEntries.filter(function (entry) {
               return entry && Number.isFinite(Number(entry.amount)) && Number(entry.amount) > 0 && typeof entry.type === "string";
             }).map(function (entry) {
               return {
@@ -3772,8 +3945,7 @@
                 date: isValidDateKey(entry.date) ? entry.date : toDateKey(new Date()),
                 note: typeof entry.note === "string" ? entry.note : "",
                 createdAt: entry.createdAt || "",
-                reserveAfter: roundMoney(Number(entry.reserveAfter) || 0),
-                savingsAfter: roundMoney(Number(entry.savingsAfter) || 0)
+                reserveAfter: roundMoney(Number(entry.reserveAfter) || 0)
               };
             })
           };
@@ -3792,10 +3964,30 @@
         }
       }
 
+      /* 储蓄删除迁移的落盘步骤：先备份+写迁移记录（migrateSavingsRemoval 内
+       * 完成），成功后再把剥离后的账本写回；任一步失败都不动原始账本，
+       * 下次启动重试。loadFundLedger 本身也会在内存层面过滤储蓄流水兜底。 */
+      function runSavingsRemovalMigration() {
+        try {
+          var raw = window.localStorage.getItem(FUND_LEDGER_KEY);
+          if (raw === null) return;
+          var parsed = JSON.parse(raw);
+          if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.entries)) return;
+          var result = migrateSavingsRemoval(raw, parsed);
+          if (!result || result.removed === 0) return;
+          var cleaned = {
+            version: 1,
+            entries: parsed.entries.filter(function (entry) {
+              return entry && entry.destination !== "savings" && entry.source !== "savings";
+            })
+          };
+          window.localStorage.setItem(FUND_LEDGER_KEY, JSON.stringify(cleaned));
+        } catch (error) {}
+      }
+
       function fundDelta(entry) {
         var amount = roundMoney(entry.amount);
         var reserve = 0;
-        var savings = 0;
         var ordinary = 0;
         if (entry.type === "存入" && entry.destination === "reserve" && entry.source === "external") {
           reserve += amount;
@@ -3805,31 +3997,23 @@
         } else if (entry.type === "取出" && entry.source === "reserve" && entry.destination === "living") {
           reserve -= amount;
           ordinary += amount;
-        } else if (entry.type === "资金划转" && entry.source === "living" && entry.destination === "savings") {
-          savings += amount;
-          ordinary -= amount;
-        } else if (entry.type === "取出" && entry.source === "savings" && entry.destination === "living") {
-          savings -= amount;
-          ordinary += amount;
         } else if (entry.type === "用于应急消费" && entry.source === "reserve") {
           reserve -= amount;
         } else if (entry.type === "历史数据调整" && entry.destination === "reserve") {
           reserve += amount;
         }
-        return { reserve: reserve, savings: savings, ordinary: ordinary };
+        return { reserve: reserve, ordinary: ordinary };
       }
 
       function settleFunds(now) {
         var monthKey = toMonthKey(now || new Date());
         var reserve = 0;
-        var savings = 0;
         var monthOrdinary = 0;
         var deposited = 0;
         var withdrawn = 0;
         state.fundLedger.entries.forEach(function (entry) {
           var delta = fundDelta(entry);
           reserve = roundMoney(reserve + delta.reserve);
-          savings = roundMoney(savings + delta.savings);
           if (String(entry.date).indexOf(monthKey) === 0) {
             monthOrdinary = roundMoney(monthOrdinary + delta.ordinary);
           }
@@ -3852,7 +4036,6 @@
         var ordinaryAvailable = roundMoney(state.settings.living + monthOrdinary - ordinarySpent);
         return {
           reserveBalance: reserve,
-          savingsActual: savings,
           deposited: deposited,
           withdrawn: withdrawn,
           monthSpent: sumExpenses(monthExpenses),
@@ -3900,9 +4083,8 @@
         var before = settleFunds(new Date());
         var delta = fundDelta(probe);
         var nextReserve = roundMoney(before.reserveBalance + delta.reserve);
-        var nextSavings = roundMoney(before.savingsActual + delta.savings);
         var nextOrdinary = roundMoney(before.ordinaryAvailable + delta.ordinary);
-        if (nextReserve < 0 || nextSavings < 0 || nextOrdinary < 0) {
+        if (nextReserve < 0 || nextOrdinary < 0) {
           showToast("余额不足，没有记入流水");
           return false;
         }
@@ -3918,8 +4100,7 @@
           date: probe.date,
           note: typeof draft.note === "string" ? draft.note.trim().slice(0, 50) : "",
           createdAt: new Date().toISOString(),
-          reserveAfter: nextReserve,
-          savingsAfter: nextSavings
+          reserveAfter: nextReserve
         };
         state.fundLedger.entries.push(entry);
         if (!saveFundLedger(state.fundLedger)) {
@@ -3964,7 +4145,7 @@
         var unexpectedUsageRate = unexpectedBudget > 0 ? (unexpectedSpent / unexpectedBudget) * 100 : null;
 
         // 可支配资金 = 本月生活费 + 本月实际划转净额 - 由生活费支付的消费。
-        // 储蓄目标、分类预算、储备目标都不预先扣除。储备支付的消费不重复扣生活费。
+        // 分类预算、储备目标都不预先扣除。储备支付的消费不重复扣生活费。
         var consumableBudget = books.ordinaryAvailable;
         var remaining = books.ordinaryAvailable;
         var remainingDays = getRemainingDays(now);
@@ -3983,7 +4164,6 @@
           remaining: roundMoney(remaining),
           todayAvailable: roundMoney(todayAvailable),
           reserveBalance: books.reserveBalance,
-          savingsActual: books.savingsActual,
           ordinarySpent: books.ordinarySpent,
           reserveSpent: books.reserveSpent
         };
@@ -4113,8 +4293,6 @@
         setValue("disposableRemaining", (data.remaining < 0 ? "-¥" : "¥") + formatMoney(data.remaining));
         setValue("fundLiving", "¥" + formatMoney(state.settings.living));
         setValue("fundSpent", "¥" + formatMoney(data.spent));
-        setValue("fundSavings", "¥" + formatMoney(state.settings.savings));
-        setValue("fundSavingsActual", "¥" + formatMoney(data.savingsActual || 0));
         setValue("fundReserveBalance", "¥" + formatMoney(data.reserveBalance || 0));
         setValue("fundReserveTarget", "¥" + formatMoney(state.settings.emergencyReserve));
         setValue("fundEmergency", "¥" + formatMoney(state.settings.unexpected));
@@ -4190,9 +4368,6 @@
         }
         if (state.settings.emergencyReserve > 0) {
           parts.push({ label: "应急储备相对目标", score: Math.max(0, Math.min(1, data.reserveBalance / state.settings.emergencyReserve)) });
-        }
-        if (state.settings.savings > 0) {
-          parts.push({ label: "实际储蓄相对目标", score: Math.max(0, Math.min(1, (data.savingsActual || 0) / state.settings.savings)) });
         }
         parts.push({ label: "本月已过日期中的记账覆盖", score: Math.max(0, Math.min(1, statistics.recordedDayCount / statistics.date.getDate())) });
         if (parts.length < 2) {
@@ -4317,30 +4492,6 @@
         return streak;
       }
 
-      /* ---- 储蓄目标调整记录 ---- */
-      function loadSavingsHistory() {
-        try {
-          var parsed = JSON.parse(window.localStorage.getItem(SAVINGS_HISTORY_KEY) || "[]");
-          return Array.isArray(parsed) ? parsed : [];
-        } catch (error) {
-          return [];
-        }
-      }
-
-      function saveSavingsHistory(history) {
-        try {
-          window.localStorage.setItem(SAVINGS_HISTORY_KEY, JSON.stringify(history));
-        } catch (error) {}
-      }
-
-      function recordSavingsChange(before, after) {
-        if (!Number.isFinite(Number(before)) || !Number.isFinite(Number(after))) return;
-        if (Number(before) === Number(after)) return;
-        var history = loadSavingsHistory();
-        history.push({ time: new Date().toISOString(), before: Number(before), after: Number(after) });
-        saveSavingsHistory(history);
-      }
-
       function getCurrentWeekKey() {
         return getWeekStartKey(new Date());
       }
@@ -4439,7 +4590,7 @@
           "<div><span>本月支出</span><strong>" + formatLoggedAmount(statistics.monthExpenseCount > 0, statistics.monthSpent, "暂无记录") + "</strong></div>" +
           "<div><span>记账笔数</span><strong>" + monthExpenses.length + " 笔</strong></div>" +
           "<div><span>有记账日期</span><strong>" + statistics.recordedDayCount + " 天</strong></div>" +
-          "<div><span>日均（有记账日）</span><strong>" + (statistics.recordedDayCount > 0 ? "¥" + formatMoney(statistics.averageDailySpent) : "暂无记录") + "</strong></div>" +
+          "<div><span>日均（按已过自然日）</span><strong>" + (statistics.monthExpenseCount > 0 ? "¥" + formatMoney(statistics.monthSpent / now.getDate()) : "暂无记录") + "</strong></div>" +
           "<div><span>最高分类</span><strong>" + (statistics.highestCategory ? statistics.highestCategory.category : "暂无") + "</strong></div>";
         var keywordElement = document.getElementById("reviewKeyword");
         if (keyword) {
@@ -4512,7 +4663,7 @@
           "<div><span>记账笔数</span><strong>" + data.weekExpenses.length + " 笔</strong></div>" +
           "<div><span>有记账日期</span><strong>" + data.recordedDayCount + " 天</strong></div>" +
           "<div><span>餐饮基准</span><strong>¥" + formatMoney(expected) + "</strong></div>" +
-          "<div><span>日均（有记账日）</span><strong>" + (data.recordedDayCount > 0 ? "¥" + formatMoney(roundMoney(data.weekSpent / data.recordedDayCount)) : "暂无记录") + "</strong></div>";
+          "<div><span>日均（按7个自然日）</span><strong>" + (data.weekExpenses.length > 0 ? "¥" + formatMoney(roundMoney(data.weekSpent / 7)) : "暂无记录") + "</strong></div>";
         document.getElementById("weekReviewModal").hidden = false;
         var weekNote = document.getElementById("weekReviewAnalysisNote");
         if (weekNote) {
@@ -4552,7 +4703,6 @@
         if (nonmeal.budgetSet && nonmeal.usageRate >= 80) return "非正餐控制月";
         if (entertainment.budgetSet && entertainment.usageRate >= 80) return "娱乐达人月";
         if (study.budgetSet && study.usageRate > 50) return "学习投入月";
-        if (state.settings.savings > 0 && statistics.savingsActual >= state.settings.savings) return "储蓄达标月";
         if (statistics.monthSpent > 0 && statistics.monthSpent < statistics.remaining) return "预算大师月";
         if (statistics.monthSpent > 0 && statistics.monthSpent < statistics.consumableBudget * 0.5) return "节俭达人月";
         return "稳健消费月";
@@ -5456,12 +5606,17 @@
 
       function renderExpenseList() {
         elements.expenseList.textContent = "";
-        var recentExpenses = getRecentExpenses(20);
+        var recentExpenses = getExpensesInLastDays(20);
+        var recentRangeElement = document.getElementById("recentRecordsRange");
+        if (recentRangeElement) {
+          var rangeStartKey = toDateKey(shiftLocalDate(new Date(), -19));
+          recentRangeElement.textContent = "最近20天（" + rangeStartKey + " 至 " + toDateKey(new Date()) + "），共 " + recentExpenses.length + " 笔。";
+        }
 
         if (recentExpenses.length === 0) {
           var empty = document.createElement("p");
           empty.className = "empty-records";
-          empty.textContent = "暂无消费记录";
+          empty.textContent = "最近20天暂无消费记录";
           elements.expenseList.appendChild(empty);
           return;
         }
@@ -5729,7 +5884,6 @@
           remaining: remaining,
           ordinaryAvailable: books.ordinaryAvailable,
           reserveBalance: books.reserveBalance,
-          savingsActual: books.savingsActual,
           ordinarySpent: books.ordinarySpent,
           reserveSpent: books.reserveSpent,
           usageRate: usageRate,
@@ -6161,7 +6315,7 @@
           grid.className = "month-compare-grid";
           var cells = summary.count === 0
             ? [["已记录", "暂无记录"], ["笔数", "暂无记录"], ["记账日", "暂无记录"], ["日均", "暂无记录"]]
-            : [["已记录", "¥" + formatMoney(summary.spent)], ["笔数", summary.count + " 笔"], ["记账日", summary.dayCount + " 天"], ["日均", "¥" + formatMoney(summary.average)]];
+            : [["已记录", "¥" + formatMoney(summary.spent)], ["笔数", summary.count + " 笔"], ["记账日", summary.dayCount + " 天"], ["日均", "¥" + formatMoney(summary.spent / new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0).getDate())]];
           STATS_CATEGORY_NAMES.forEach(function (category) {
             var matched = items.filter(function (item) { return getExpenseGroup(item) === category; });
             cells.push([category, matched.length ? "¥" + formatMoney(sumExpenses(matched)) : "暂无记录"]);
@@ -6213,73 +6367,997 @@
         }
       }
 
+      function buildPeriodStats(startKey, endKey, compareStartKey, compareEndKey, now) {
+        var todayKey = toDateKey(now);
+        var actualEndKey = endKey > todayKey ? todayKey : endKey;
+        var start = dateFromKey(startKey);
+        var end = dateFromKey(actualEndKey);
+        var calendarDays = 0;
+        if (start && end && start <= end) {
+          calendarDays = Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1;
+        }
+        calendarDays = Math.max(0, calendarDays);
+
+        var currentItems = expensesBetween(startKey, actualEndKey);
+        var total = sumExpenses(currentItems);
+        var dailyAvg = calendarDays > 0 ? roundMoney(total / calendarDays) : 0;
+        var count = currentItems.length;
+
+        var dailyMap = {};
+        var recordedDaysSet = {};
+        var maxExpense = null;
+        var dayTotals = {};
+
+        currentItems.forEach(function (item) {
+          recordedDaysSet[item.date] = true;
+          if (!dayTotals[item.date]) {
+            dayTotals[item.date] = { amount: 0, count: 0, topCategoryMap: {} };
+          }
+          var amt = Number(item.amount) || 0;
+          dayTotals[item.date].amount = roundMoney(dayTotals[item.date].amount + amt);
+          dayTotals[item.date].count += 1;
+          var cat = getExpenseGroup(item);
+          dayTotals[item.date].topCategoryMap[cat] = (dayTotals[item.date].topCategoryMap[cat] || 0) + amt;
+
+          if (!maxExpense || Number(item.amount) > Number(maxExpense.amount)) {
+            maxExpense = item;
+          }
+        });
+
+        var recordedDays = Object.keys(recordedDaysSet).length;
+
+        var dailySeries = [];
+        var curr = new Date(start.getTime());
+        var endLoop = new Date(end.getTime());
+        while (curr <= endLoop) {
+          var dk = toDateKey(curr);
+          var dayInfo = dayTotals[dk];
+          var amt = dayInfo ? dayInfo.amount : 0;
+          var cnt = dayInfo ? dayInfo.count : 0;
+          var topCat = "无";
+          if (dayInfo) {
+            var bestCat = "无";
+            var bestAmt = -1;
+            Object.keys(dayInfo.topCategoryMap).forEach(function (c) {
+              if (dayInfo.topCategoryMap[c] > bestAmt) {
+                bestAmt = dayInfo.topCategoryMap[c];
+                bestCat = c;
+              }
+            });
+            topCat = bestCat;
+          }
+          dailySeries.push({ date: dk, amount: amt, count: cnt, topCategory: topCat });
+          curr.setDate(curr.getDate() + 1);
+        }
+
+        var highestDay = null;
+        dailySeries.forEach(function (d) {
+          if (!highestDay || d.amount > highestDay.amount) {
+            highestDay = { date: d.date, amount: d.amount, count: d.count };
+          }
+        });
+        if (total === 0) {
+          highestDay = null;
+        }
+
+        var catSums = {};
+        STATS_CATEGORY_NAMES.forEach(function (c) {
+          catSums[c] = { amount: 0, count: 0 };
+        });
+        currentItems.forEach(function (item) {
+          var c = getExpenseGroup(item);
+          if (!catSums[c]) catSums[c] = { amount: 0, count: 0 };
+          catSums[c].amount = roundMoney(catSums[c].amount + Number(item.amount));
+          catSums[c].count += 1;
+        });
+
+        var perCategory = STATS_CATEGORY_NAMES.map(function (c) {
+          var amt = catSums[c].amount;
+          var cnt = catSums[c].count;
+          var pct = total > 0 ? (amt / total) * 100 : 0;
+          return { category: c, amount: amt, count: cnt, percent: pct };
+        }).sort(function (a, b) { return b.amount - a.amount; });
+
+        var topCategory = "无";
+        if (total > 0 && perCategory.length > 0 && perCategory[0].amount > 0) {
+          topCategory = perCategory[0].category;
+        }
+
+        var compare = null;
+        if (compareStartKey && compareEndKey) {
+          var prevItems = expensesBetween(compareStartKey, compareEndKey);
+          var prevTotal = sumExpenses(prevItems);
+          var pStart = dateFromKey(compareStartKey);
+          var pEnd = dateFromKey(compareEndKey);
+          var pCalendarDays = 0;
+          if (pStart && pEnd && pStart <= pEnd) {
+            pCalendarDays = Math.round((pEnd - pStart) / (1000 * 60 * 60 * 24)) + 1;
+          }
+          var prevDailyAvg = pCalendarDays > 0 ? roundMoney(prevTotal / pCalendarDays) : 0;
+          var prevCatSums = {};
+          STATS_CATEGORY_NAMES.forEach(function (c) { prevCatSums[c] = { amount: 0, count: 0 }; });
+          prevItems.forEach(function (item) {
+            var c = getExpenseGroup(item);
+            if (!prevCatSums[c]) prevCatSums[c] = { amount: 0, count: 0 };
+            prevCatSums[c].amount = roundMoney(prevCatSums[c].amount + Number(item.amount));
+            prevCatSums[c].count += 1;
+          });
+          var prevPerCategory = STATS_CATEGORY_NAMES.map(function (c) {
+            return { category: c, amount: prevCatSums[c].amount, count: prevCatSums[c].count, percent: prevTotal > 0 ? (prevCatSums[c].amount / prevTotal) * 100 : 0 };
+          });
+          var delta = roundMoney(total - prevTotal);
+          var pct = prevTotal > 0 ? roundMoney((delta / prevTotal) * 100) : null;
+          compare = {
+            delta: delta,
+            pct: pct,
+            prevTotal: prevTotal,
+            prevDailyAvg: prevDailyAvg,
+            prevCount: prevItems.length,
+            prevPerCategory: prevPerCategory
+          };
+        }
+
+        return {
+          total: total,
+          calendarDays: calendarDays,
+          dailyAvg: dailyAvg,
+          count: count,
+          recordedDays: recordedDays,
+          highestDay: highestDay,
+          maxExpense: maxExpense,
+          perCategory: perCategory,
+          topCategory: topCategory,
+          dailySeries: dailySeries,
+          compare: compare
+        };
+      }
+
+      function buildDailyLineChartSVG(series, opts) {
+        if (!series || series.length === 0) {
+          return '<p class="empty-records">暂无数据可显示折线图</p>';
+        }
+        var isDark = document.documentElement.getAttribute("data-theme") === "dark";
+        var strokeColor = isDark ? "#42d6e8" : "#2563eb";
+        var gridColor = "rgba(127,140,160,0.25)";
+        var textColor = "#64748b";
+
+        var w = 360;
+        var h = 180;
+        var padLeft = 40;
+        var padRight = 15;
+        var padTop = 15;
+        var padBottom = 25;
+        var plotW = w - padLeft - padRight;
+        var plotH = h - padTop - padBottom;
+
+        var maxVal = 0;
+        series.forEach(function (s) {
+          if (s.amount > maxVal) maxVal = s.amount;
+        });
+        if (maxVal <= 0) maxVal = 10;
+
+        var niceMax = Math.ceil(maxVal / 4) * 4;
+        if (niceMax < 4) niceMax = 4;
+
+        var ticks = [0, niceMax * 0.25, niceMax * 0.5, niceMax * 0.75, niceMax];
+
+        var points = [];
+        var n = series.length;
+        series.forEach(function (s, i) {
+          var cx = padLeft + (n > 1 ? (i / (n - 1)) * plotW : plotW / 2);
+          var cy = padTop + plotH - (s.amount / niceMax) * plotH;
+          points.push({ x: cx, y: cy, data: s });
+        });
+
+        var polylinePoints = points.map(function (p) { return p.x + "," + p.y; }).join(" ");
+
+        var svg = '<div class="chart-box"><svg viewBox="0 0 ' + w + ' ' + h + '" width="100%" height="auto">';
+        
+        ticks.forEach(function (t) {
+          var ty = padTop + plotH - (t / niceMax) * plotH;
+          svg += '<line x1="' + padLeft + '" y1="' + ty + '" x2="' + (w - padRight) + '" y2="' + ty + '" stroke="' + gridColor + '" stroke-width="1" stroke-dasharray="3,3"/>';
+          svg += '<text x="' + (padLeft - 5) + '" y="' + (ty + 3) + '" font-size="9" fill="' + textColor + '" text-anchor="end">¥' + Math.round(t) + '</text>';
+        });
+
+        svg += '<polyline fill="none" stroke="' + strokeColor + '" stroke-width="2" points="' + polylinePoints + '"/>';
+
+        points.forEach(function (p) {
+          var labelDate = p.data.date.slice(5);
+          svg += '<circle class="chart-point" cx="' + p.x + '" cy="' + p.y + '" r="3.5" fill="' + strokeColor + '" data-date="' + p.data.date + '" data-amount="' + p.data.amount + '" data-count="' + p.data.count + '">';
+          svg += '<title>' + p.data.date + ' ¥' + formatMoney(p.data.amount) + ' · ' + p.data.count + '笔</title>';
+          svg += '</circle>';
+        });
+
+        var stepX = n > 6 ? Math.floor(n / 5) : 1;
+        points.forEach(function (p, i) {
+          if (i % stepX === 0 || i === n - 1) {
+            var labelDate = p.data.date.slice(5);
+            svg += '<text x="' + p.x + '" y="' + (h - 5) + '" font-size="9" fill="' + textColor + '" text-anchor="middle">' + labelDate + '</text>';
+          }
+        });
+
+        svg += '</svg></div>';
+        return svg;
+      }
+
+      function buildDonutSVG(perCategory) {
+        var donutDark = document.documentElement.getAttribute("data-theme") === "dark";
+        var donutLabelColor = donutDark ? "#94a3b8" : "#64748b";
+        var donutTotalColor = donutDark ? "#f1f5f9" : "#0f172a";
+        var active = perCategory.filter(function (c) { return c.amount > 0; });
+        if (active.length === 0) {
+          return { svg: '<p class="empty-records">暂无分类消费数据</p>', legendHtml: '' };
+        }
+        var totalAmount = active.reduce(function (sum, c) { return sum + c.amount; }, 0);
+        var catColors = {
+          "正餐": "#8b7cf6",
+          "非正餐": "#3db8b0",
+          "娱乐消费": "#d4a054",
+          "学习成长": "#6f93d8",
+          "固定支出": "#8d97a6",
+          "应急支出": "#c47d8a"
+        };
+
+        var size = 200;
+        var cx = 100;
+        var cy = 100;
+        var r = 70;
+        var strokeW = 30;
+        var circumference = 2 * Math.PI * r;
+
+        var svg = '<div class="chart-box"><svg viewBox="0 0 ' + size + ' ' + size + '" width="100%" height="auto">';
+        svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="rgba(127,140,160,0.15)" stroke-width="' + strokeW + '"/>';
+
+        var accum = 0;
+        active.forEach(function (c) {
+          var ratio = c.amount / totalAmount;
+          var dashArray = (ratio * circumference) + " " + circumference;
+          var dashOffset = -accum * circumference;
+          var col = catColors[c.category] || "#8b7cf6";
+          svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + col + '" stroke-width="' + strokeW + '" stroke-dasharray="' + dashArray + '" stroke-dashoffset="' + dashOffset + '" transform="rotate(-90 ' + cx + ' ' + cy + ')"/>';
+          accum += ratio;
+        });
+
+        svg += '<text x="' + cx + '" y="' + (cy - 4) + '" font-size="12" fill="' + donutLabelColor + '" text-anchor="middle">合计</text>';
+        svg += '<text x="' + cx + '" y="' + (cy + 14) + '" font-size="14" font-weight="bold" fill="' + donutTotalColor + '" text-anchor="middle">¥' + formatMoney(totalAmount) + '</text>';
+        svg += '</svg></div>';
+
+        var legendHtml = '<div class="period-metrics">';
+        active.forEach(function (c) {
+          var col = catColors[c.category] || "#8b7cf6";
+          legendHtml += '<div style="border-left: 4px solid ' + col + ';"><span>' + c.category + ' (' + formatPercent(c.percent) + ')</span><strong>¥' + formatMoney(c.amount) + ' (' + c.count + '笔)</strong></div>';
+        });
+        legendHtml += '</div>';
+
+        return { svg: svg, legendHtml: legendHtml };
+      }
+
+      function renderPeriodTable(container, stats) {
+        if (!container) return;
+        var series = stats.dailySeries.slice().reverse();
+        var html = '<div class="stat-table-wrap"><table class="stat-table"><thead><tr><th>日期</th><th>笔数</th><th>金额</th><th>主要分类</th></tr></thead><tbody>';
+        series.forEach(function (row) {
+          html += '<tr><td>' + row.date + '</td><td>' + row.count + '</td><td>¥' + formatMoney(row.amount) + '</td><td>' + row.topCategory + '</td></tr>';
+        });
+        html += '</tbody></table></div>';
+        container.innerHTML = html;
+      }
+
+      function buildPeriodAutoSummary(stats, period) {
+        var total = stats.total;
+        var dailyAvg = stats.dailyAvg;
+        var calendarDays = stats.calendarDays;
+        var highestDay = stats.highestDay;
+        var compare = stats.compare;
+        var s1 = "在" + period.label + "（共 " + calendarDays + " 个完整自然日）内，累计消费 ¥" + formatMoney(total) + "，日均消费约 ¥" + formatMoney(dailyAvg) + "。";
+        if (total === 0) {
+          return s1 + " 这个周期还没有已记录消费，暂不生成更多结论。";
+        }
+        var top = stats.perCategory && stats.perCategory.length > 0 ? stats.perCategory[0] : null;
+        var s2 = "消费占比最高的是" + stats.topCategory;
+        if (top) s2 += "（占 " + formatPercent(top.percent) + "）";
+        s2 += "。";
+        if (highestDay) {
+          s2 += "单日消费最高出现在 " + highestDay.date + "（¥" + formatMoney(highestDay.amount) + "，" + highestDay.count + " 笔）。";
+        }
+        var s3 = "";
+        if (!compare || compare.prevTotal === 0) {
+          s3 = "数据不足，暂不进行前后周期比较。";
+        } else {
+          var deltaText = compare.delta > 0 ? "增加 ¥" + formatMoney(compare.delta) : (compare.delta < 0 ? "减少 ¥" + formatMoney(Math.abs(compare.delta)) : "与上期持平");
+          var pctText = compare.pct !== null ? "（变动 " + (compare.delta > 0 ? "+" : "") + compare.pct + "%）" : "";
+          s3 = "相比" + period.compareLabel + "，总消费" + deltaText + pctText + "。";
+        }
+        var s4 = "";
+        if (compare && compare.prevPerCategory) {
+          var watchCat = null;
+          var watchRise = 0;
+          stats.perCategory.forEach(function (cat) {
+            var prev = null;
+            compare.prevPerCategory.forEach(function (p) { if (p.category === cat.category) prev = p; });
+            if (!prev) return;
+            var rise = roundMoney(cat.percent - prev.percent);
+            if (rise > watchRise) { watchRise = rise; watchCat = cat; }
+          });
+          if (watchCat && watchRise >= 5) {
+            var prevWatch = null;
+            compare.prevPerCategory.forEach(function (p) { if (p.category === watchCat.category) prevWatch = p; });
+            s4 = "其中" + watchCat.category + "占比上升最明显（" + formatPercent(prevWatch.percent) + " → " + formatPercent(watchCat.percent) + "），建议适当关注。";
+          }
+        }
+        return s1 + " " + s2 + " " + s3 + (s4 ? " " + s4 : "");
+      }
+
+// LAST20 JS
+function summarizeDayRange(startKey, endKey, dayCount) {
+  var days = [];
+  var total = 0;
+  var recordedDays = 0;
+  var categoryTotals = {};
+  STATS_CATEGORY_NAMES.forEach(function (cat) {
+    categoryTotals[cat] = 0;
+  });
+
+  var curr = dateFromKey(startKey);
+  var end = dateFromKey(endKey);
+  
+  while (curr <= end) {
+    var dateKey = toDateKey(curr);
+    days.push({ date: dateKey, amount: 0, count: 0, topCategory: "无" });
+    curr = shiftLocalDate(curr, 1);
+  }
+
+  days.sort(function (a, b) {
+    return b.date.localeCompare(a.date);
+  });
+
+  var items = expensesBetween(startKey, endKey);
+  var dayMap = {};
+  
+  days.forEach(function (d) {
+    dayMap[d.date] = { amount: 0, count: 0, catMap: {}, items: [] };
+  });
+
+  items.forEach(function (item) {
+    if (!dayMap[item.date]) {
+      dayMap[item.date] = { amount: 0, count: 0, catMap: {}, items: [] };
+    }
+    var entry = dayMap[item.date];
+    var amt = Number(item.amount) || 0;
+    entry.amount = roundMoney(entry.amount + amt);
+    entry.count += 1;
+    entry.items.push(item);
+    var cat = getStatisticsCategory(item);
+    entry.catMap[cat] = (entry.catMap[cat] || 0) + amt;
+  });
+
+  var highestDay = null;
+  var totalSpent = 0;
+  var recordedCount = 0;
+
+  days.forEach(function (d) {
+    var data = dayMap[d.date];
+    d.amount = roundMoney(data.amount);
+    d.count = data.count;
+    d.items = data.items;
+    
+    if (d.count > 0) {
+      recordedDays += 1;
+      recordedCount += 1;
+      totalSpent = roundMoney(totalSpent + d.amount);
+      
+      var bestCat = "无";
+      var maxCatAmt = -1;
+      Object.keys(data.catMap).forEach(function (c) {
+        categoryTotals[c] = roundMoney((categoryTotals[c] || 0) + data.catMap[c]);
+        if (data.catMap[c] > maxCatAmt) {
+          maxCatAmt = data.catMap[c];
+          bestCat = c;
+        }
+      });
+      d.topCategory = bestCat;
+
+      if (!highestDay || d.amount >= highestDay.amount) {
+        highestDay = { date: d.date, amount: d.amount, count: d.count };
+      }
+    }
+  });
+
+  var dailyAvg = dayCount > 0 ? roundMoney(totalSpent / dayCount) : 0;
+  
+  var sortedDaysOldToNew = days.slice().sort(function (a, b) {
+    return a.date.localeCompare(b.date);
+  });
+  
+  var last7Spent = 0;
+  var prev7Spent = 0;
+  if (sortedDaysOldToNew.length >= 7) {
+    var last7Slice = sortedDaysOldToNew.slice(sortedDaysOldToNew.length - 7);
+    last7Spent = sumExpenses(last7Slice.reduce(function (acc, d) { return acc.concat(d.items || []); }, []));
+  }
+  if (sortedDaysOldToNew.length >= 14) {
+    var prev7Slice = sortedDaysOldToNew.slice(sortedDaysOldToNew.length - 14, sortedDaysOldToNew.length - 7);
+    prev7Spent = sumExpenses(prev7Slice.reduce(function (acc, d) { return acc.concat(d.items || []); }, []));
+  }
+
+  var anomaly = false;
+  days.forEach(function (d) {
+    if (dailyAvg > 0 && d.amount >= 2 * dailyAvg && d.amount >= 100) {
+      anomaly = true;
+    }
+  });
+
+  var topCategory = "无";
+  var maxGlobalCatAmt = -1;
+  Object.keys(categoryTotals).forEach(function (c) {
+    if (categoryTotals[c] > maxGlobalCatAmt) {
+      maxGlobalCatAmt = categoryTotals[c];
+      topCategory = c;
+    }
+  });
+
+  return {
+    startKey: startKey,
+    endKey: endKey,
+    days: days,
+    total: totalSpent,
+    dailyAvg: dailyAvg,
+    recordedDays: recordedDays,
+    highestDay: highestDay,
+    topCategory: topCategory,
+    last7Spent: last7Spent,
+    prev7Spent: prev7Spent,
+    anomaly: anomaly,
+    categoryTotals: categoryTotals
+  };
+}
+
+function buildLast20Days(now) {
+  var today = toDateKey(now);
+  var startDate = shiftLocalDate(now, -19);
+  var startKey = toDateKey(startDate);
+  return summarizeDayRange(startKey, today, 20);
+}
+
+function buildLast20DaysDetail(now) {
+  var currentSummary = buildLast20Days(now);
+  var prevEnd = toDateKey(shiftLocalDate(dateFromKey(currentSummary.startKey), -1));
+  var prevStart = toDateKey(shiftLocalDate(dateFromKey(currentSummary.startKey), -20));
+  var previousSummary = summarizeDayRange(prevStart, prevEnd, 20);
+  return {
+    current: currentSummary,
+    previous: previousSummary
+  };
+}
+
+function getExpensesInLastDays(n) {
+  var now = new Date();
+  var startKey = toDateKey(shiftLocalDate(now, -(n - 1)));
+  var endKey = toDateKey(now);
+  return state.expenses.filter(function (item) {
+    return isCountableExpense(item) && item.date >= startKey && item.date <= endKey;
+  }).sort(function (first, second) {
+    var cmp = second.date.localeCompare(first.date);
+    if (cmp !== 0) return cmp;
+    return String(second.createdAt || "").localeCompare(String(first.createdAt || ""));
+  });
+}
+
+function renderLast20Days() {
+  var now = new Date();
+  var details = buildLast20DaysDetail(now);
+  var curr = details.current;
+  var prev = details.previous;
+
+  var collapsedSummaryEl = document.getElementById("last20CollapsedSummary");
+  if (collapsedSummaryEl) {
+    var oneSentence = "合计 ¥" + formatMoney(curr.total) + "，日均 ¥" + formatMoney(curr.dailyAvg) + "，主要分类为 " + curr.topCategory + "。";
+    collapsedSummaryEl.textContent = "最近20天（" + curr.startKey + " 至 " + curr.endKey + "）· 合计 ¥" + formatMoney(curr.total) + " · 日均 ¥" + formatMoney(curr.dailyAvg) + " · " + curr.recordedDays + " 天有记录 · " + oneSentence;
+  }
+
+  var tableContainer = document.getElementById("last20Table");
+  if (tableContainer) {
+    var tableHtml = '<div class="stat-table-wrap"><table class="stat-table"><thead><tr><th>日期</th><th>笔数</th><th>金额</th><th>主要分类</th></tr></thead><tbody>';
+    curr.days.forEach(function (d) {
+      tableHtml += '<tr><td>' + d.date + '</td><td>' + d.count + '</td><td>¥' + formatMoney(d.amount) + '</td><td>' + d.topCategory + '</td></tr>';
+    });
+    tableHtml += '</tbody></table></div>';
+    tableContainer.innerHTML = tableHtml;
+  }
+
+  var lineChartContainer = document.getElementById("last20LineChart");
+  if (lineChartContainer) {
+    var oldToNewDays = curr.days.slice().reverse();
+    var chartSeries = oldToNewDays.map(function (d) {
+      return { date: d.date, amount: d.amount, count: d.count, topCategory: d.topCategory };
+    });
+    lineChartContainer.innerHTML = buildDailyLineChartSVG(chartSeries, {});
+  }
+
+  var detailsContainer = document.getElementById("last20Details");
+  if (detailsContainer) {
+    detailsContainer.textContent = "";
+    var frag = document.createDocumentFragment();
+    curr.days.forEach(function (d, idx) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "day-detail-button";
+      btn.setAttribute("aria-expanded", "false");
+      btn.textContent = d.date + " · ¥" + formatMoney(d.amount) + " · " + d.count + " 笔";
+
+      var panel = document.createElement("div");
+      panel.className = "day-detail-panel";
+      panel.hidden = true;
+      appendDayBreakdown(panel, d.items || []);
+
+      btn.addEventListener("click", function () {
+        var expanded = btn.getAttribute("aria-expanded") === "true";
+        btn.setAttribute("aria-expanded", !expanded);
+        panel.hidden = expanded;
+      });
+
+      frag.appendChild(btn);
+      frag.appendChild(panel);
+    });
+    detailsContainer.appendChild(frag);
+  }
+
+  var categoriesContainer = document.getElementById("last20Categories");
+  if (categoriesContainer) {
+    var rows = STATS_CATEGORY_NAMES.map(function (cat) {
+      var amt = curr.categoryTotals[cat] || 0;
+      var count = 0;
+      curr.days.forEach(function (d) {
+        (d.items || []).forEach(function (item) {
+          if (getStatisticsCategory(item) === cat) {
+            count += 1;
+          }
+        });
+      });
+      var pct = curr.total > 0 ? formatPercent((amt / curr.total) * 100) : "0%";
+      return {
+        name: cat,
+        category: cat,
+        amount: roundMoney(amt),
+        extra: count + " 笔 · " + pct
+      };
+    });
+    var maxCategoryAmount = rows.reduce(function (max, row) { return Math.max(max, row.amount); }, 0);
+    renderAmountRows(categoriesContainer, rows, maxCategoryAmount);
+  }
+
+  var autoSummaryEl = document.getElementById("last20AutoSummary");
+  if (autoSummaryEl) {
+    var parts = [];
+    parts.push("最近20天（" + curr.startKey + " 至 " + curr.endKey + "）累计消费 ¥" + formatMoney(curr.total) + "，日均 ¥" + formatMoney(curr.dailyAvg) + "，共有 " + curr.recordedDays + " 天产生记录。");
+    if (curr.highestDay) {
+      parts.push("单日最高消费出现在 " + curr.highestDay.date + "，金额为 ¥" + formatMoney(curr.highestDay.amount) + "。");
+    }
+    parts.push("主要消费分类为 " + curr.topCategory + "。");
+    if (prev.total > 0) {
+      var delta = roundMoney(curr.total - prev.total);
+      var pctVal = Math.abs(Math.round((delta / prev.total) * 100));
+      var compStr = delta >= 0 ? "增加 " + pctVal + "%" : "减少 " + pctVal + "%";
+      parts.push("相比前20天（合计 ¥" + formatMoney(prev.total) + "），消费" + compStr + "。");
+    } else {
+      parts.push("前20天没有已记录消费，暂不比较。");
+    }
+    if (curr.prev7Spent > 0 && curr.last7Spent > 0) {
+      var last7Daily = roundMoney(curr.last7Spent / 7);
+      var prev7Daily = roundMoney(curr.prev7Spent / 7);
+      if (prev7Daily > 0) {
+        var diffPct = Math.round(Math.abs((last7Daily - prev7Daily) / prev7Daily) * 100);
+        var dirStr = last7Daily >= prev7Daily ? "上升" : "下降";
+        parts.push("最近7天日均 ¥" + formatMoney(last7Daily) + "，比之前7天" + dirStr + " " + diffPct + "%。");
+      } else {
+        parts.push("最近7天日均 ¥" + formatMoney(last7Daily) + "。");
+      }
+    }
+    if (curr.anomaly && curr.highestDay) {
+      parts.push(curr.highestDay.date + " 单日消费 ¥" + formatMoney(curr.highestDay.amount) + "，明显高于这20天的日均水平，建议核对。");
+    }
+    autoSummaryEl.textContent = parts.join(" ");
+  }
+}
+
+function setupLast20DaysSection() {
+  var toggleBtn = document.getElementById("last20SectionToggle");
+  var sectionBody = document.getElementById("last20SectionBody");
+  if (!toggleBtn || toggleBtn.dataset.bound === "true" || !sectionBody) return;
+  toggleBtn.dataset.bound = "true";
+  if (toggleBtn && sectionBody) {
+    toggleBtn.addEventListener("click", function () {
+      var isHidden = sectionBody.hidden;
+      sectionBody.hidden = !isHidden;
+      toggleBtn.setAttribute("aria-expanded", isHidden ? "true" : "false");
+      var last20Title = document.getElementById("last20ToggleTitle");
+      if (last20Title) last20Title.textContent = isHidden ? "收起20天明细" : "展开查看20天明细";
+      if (isHidden && !toggleBtn.getAttribute("data-rendered")) {
+        toggleBtn.setAttribute("data-rendered", "true");
+        renderLast20Days();
+      }
+    });
+  }
+}
+
+      /* ---------- 月底预测核心逻辑与渲染 ---------- */
+      function buildMonthForecast(now) {
+        var books = settleFunds(now);
+        var year = now.getFullYear();
+        var month = now.getMonth();
+        var daysInMonth = new Date(year, month + 1, 0).getDate();
+        var elapsedDays = now.getDate();
+        var remainingDaysAfterToday = Math.max(0, daysInMonth - elapsedDays);
+        var livingBudget = state.settings.living;
+
+        var monthItems = getMonthExpenses(now);
+        var monthSpent = books.monthSpent;
+        var ordinarySpent = books.ordinarySpent;
+        var reserveSpent = books.reserveSpent;
+
+        var modelA_daily = elapsedDays > 0 ? roundMoney(ordinarySpent / elapsedDays) : 0;
+        var last7StartKey = toDateKey(shiftLocalDate(now, -6));
+        var todayKey = toDateKey(now);
+        var last7Items = expensesBetween(last7StartKey, todayKey).filter(function (item) {
+          return item.funding !== "reserve";
+        });
+        var last7OrdinarySpent = sumExpenses(last7Items);
+        var modelB_daily = roundMoney(last7OrdinarySpent / 7);
+
+        var blendedDaily = roundMoney(modelA_daily * 0.6 + modelB_daily * 0.4);
+        var forecastFuture = roundMoney(blendedDaily * remainingDaysAfterToday);
+        var forecastOrdinaryTotal = roundMoney(ordinarySpent + forecastFuture);
+
+        var modelA_total = roundMoney(ordinarySpent + modelA_daily * remainingDaysAfterToday);
+        var modelB_total = roundMoney(ordinarySpent + modelB_daily * remainingDaysAfterToday);
+
+        var rangeLow = roundMoney(ordinarySpent + Math.min(modelA_daily, modelB_daily) * remainingDaysAfterToday);
+        var rangeHigh = roundMoney(ordinarySpent + Math.max(modelA_daily, modelB_daily) * remainingDaysAfterToday);
+
+        var ordinaryAvailable = books.ordinaryAvailable;
+        var forecastRemaining = roundMoney(ordinaryAvailable - forecastFuture);
+        var usageRate = livingBudget > 0 ? (forecastOrdinaryTotal / livingBudget) * 100 : null;
+
+        var risk = "正常";
+        if (ordinaryAvailable < 0) {
+          risk = "已超支";
+        } else if (forecastRemaining < 0) {
+          risk = "风险";
+        } else if (livingBudget > 0 && forecastRemaining < livingBudget * 0.1) {
+          risk = "关注";
+        }
+
+        var confidence = "高";
+        var diffRatio = Math.abs(modelA_total - modelB_total) / Math.max(modelA_total, 1);
+        if (elapsedDays < 4) {
+          confidence = "低";
+        } else if (elapsedDays < 10 || diffRatio > 0.3) {
+          confidence = "中";
+        }
+
+        return {
+          monthSpent: roundMoney(monthSpent),
+          ordinarySpent: roundMoney(ordinarySpent),
+          reserveSpent: roundMoney(reserveSpent),
+          livingBudget: roundMoney(livingBudget),
+          ordinaryAvailable: roundMoney(ordinaryAvailable),
+          elapsedDays: elapsedDays,
+          remainingDaysAfterToday: remainingDaysAfterToday,
+          daysInMonth: daysInMonth,
+          last7OrdinarySpent: roundMoney(last7OrdinarySpent),
+          modelA_daily: roundMoney(modelA_daily),
+          modelB_daily: roundMoney(modelB_daily),
+          blendedDaily: roundMoney(blendedDaily),
+          forecastFuture: forecastFuture,
+          forecastOrdinaryTotal: forecastOrdinaryTotal,
+          modelA_total: modelA_total,
+          modelB_total: modelB_total,
+          rangeLow: rangeLow,
+          rangeHigh: rangeHigh,
+          forecastRemaining: forecastRemaining,
+          usageRate: usageRate,
+          risk: risk,
+          confidence: confidence
+        };
+      }
+
+      function recordForecastSnapshot(forecast, now) {
+        try {
+          var historyKey = "collegeLifeForecastHistoryV1";
+          var raw = window.localStorage.getItem(historyKey);
+          var list = [];
+          try {
+            list = JSON.parse(raw);
+          } catch (e) {
+            list = [];
+          }
+          if (!Array.isArray(list)) {
+            list = [];
+          }
+          var todayKey = toDateKey(now);
+          var monthKey = toMonthKey(now);
+          var snapshot = {
+            date: todayKey,
+            monthKey: monthKey,
+            forecastOrdinaryTotal: forecast.forecastOrdinaryTotal,
+            blendedDaily: forecast.blendedDaily,
+            ordinarySpent: forecast.ordinarySpent,
+            ordinaryAvailable: forecast.ordinaryAvailable
+          };
+          var foundIndex = -1;
+          for (var i = 0; i < list.length; i++) {
+            if (list[i] && list[i].date === todayKey) {
+              foundIndex = i;
+              break;
+            }
+          }
+          if (foundIndex >= 0) {
+            list[foundIndex] = snapshot;
+          } else {
+            list.push(snapshot);
+          }
+          window.localStorage.setItem(historyKey, JSON.stringify(list));
+        } catch (err) {
+          // ignore storage failure
+        }
+      }
+
+      function evaluateLastMonthForecast(now) {
+        try {
+          var historyKey = "collegeLifeForecastHistoryV1";
+          var raw = window.localStorage.getItem(historyKey);
+          var list = [];
+          try {
+            list = JSON.parse(raw);
+          } catch (e) {
+            list = [];
+          }
+          if (!Array.isArray(list)) {
+            return null;
+          }
+
+          var currentMonthKey = toMonthKey(now);
+          var completedSnapshots = {};
+          list.forEach(function (item) {
+            if (!item || !item.monthKey || item.monthKey >= currentMonthKey || !item.date) {
+              return;
+            }
+            var parts = item.monthKey.split("-");
+            var y = Number(parts[0]);
+            var m = Number(parts[1]);
+            if (!y || !m) return;
+            var lastDay = new Date(y, m, 0).getDate();
+            var last3Start = y + "-" + String(m).padStart(2, "0") + "-" + String(lastDay - 2).padStart(2, "0");
+            var lastDayKey = y + "-" + String(m).padStart(2, "0") + "-" + String(lastDay).padStart(2, "0");
+            if (item.date >= last3Start && item.date <= lastDayKey) {
+              completedSnapshots[item.monthKey] = item;
+            }
+          });
+
+          var keys = Object.keys(completedSnapshots).sort();
+          if (keys.length === 0) {
+            return null;
+          }
+          var targetMonthKey = keys[keys.length - 1];
+          var snap = completedSnapshots[targetMonthKey];
+
+          var targetParts = targetMonthKey.split("-");
+          var targetDate = new Date(Number(targetParts[0]), Number(targetParts[1]) - 1, 1);
+          var monthItems = getMonthExpenses(targetDate);
+          var actualOrdinary = sumExpenses(monthItems.filter(function (item) {
+            return item.funding !== "reserve";
+          }));
+
+          var predicted = Number(snap.forecastOrdinaryTotal) || 0;
+          var error = roundMoney(Math.abs(predicted - actualOrdinary));
+          var errorRate = actualOrdinary > 0 ? error / actualOrdinary : null;
+
+          return {
+            monthKey: targetMonthKey,
+            predicted: predicted,
+            actual: actualOrdinary,
+            error: error,
+            errorRate: errorRate
+          };
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function renderMonthForecast() {
+        var container = document.getElementById("forecastBody");
+        if (!container) return;
+
+        var now = new Date();
+        var forecast = buildMonthForecast(now);
+
+        var hasCountable = getMonthExpenses(now).length > 0;
+        if (hasCountable || forecast.elapsedDays >= 1) {
+          recordForecastSnapshot(forecast, now);
+        }
+
+        var usageText = forecast.usageRate !== null ? formatPercent(forecast.usageRate) : "未设置预算";
+        var alertClass = "forecast-alert";
+        if (forecast.risk === "已超支") {
+          alertClass += " risk";
+        } else if (forecast.risk === "风险") {
+          alertClass += " risk";
+        } else if (forecast.risk === "关注") {
+          alertClass += " warn";
+        } else {
+          alertClass += " ok";
+        }
+
+        var alertMsg = "预计月底不会超出可用生活费。";
+        if (forecast.risk === "关注") {
+          alertMsg = "预计月底剩余不足月生活费的10%，建议留意。";
+        } else if (forecast.risk === "风险") {
+          alertMsg = "按当前速度，预计月底将超出可用生活费。";
+        } else if (forecast.risk === "已超支") {
+          alertMsg = "本月普通生活费已超支。";
+        }
+
+        var confidenceNote = "样本充足，两模型接近";
+        if (forecast.elapsedDays < 4) {
+          confidenceNote = "本月仅 " + forecast.elapsedDays + " 天样本";
+        } else {
+          var diffRatio = Math.abs(forecast.modelA_total - forecast.modelB_total) / Math.max(forecast.modelA_total, 1);
+          if (forecast.elapsedDays < 10 || diffRatio > 0.3) {
+            confidenceNote = "两模型差异较大";
+          }
+        }
+
+        var html = "";
+        html += '<div class="forecast-grid">';
+
+        html += '<div class="forecast-item"><span class="forecast-label">本月已消费（全部口径）</span><strong class="forecast-value">¥' + formatMoney(forecast.monthSpent) + '</strong></div>';
+        html += '<div class="forecast-item"><span class="forecast-label">其中应急储备支付</span><strong class="forecast-value">¥' + formatMoney(forecast.reserveSpent) + '</strong></div>';
+        html += '<div class="forecast-item"><span class="forecast-label">普通生活费已消费</span><strong class="forecast-value">¥' + formatMoney(forecast.ordinarySpent) + '</strong></div>';
+        html += '<div class="forecast-item"><span class="forecast-label">本月已过天数</span><strong class="forecast-value">' + forecast.elapsedDays + ' 天</strong></div>';
+        
+        html += '<div class="forecast-item"><span class="forecast-label">本月剩余天数</span><strong class="forecast-value">' + forecast.remainingDaysAfterToday + ' 天</strong></div>';
+        html += '<div class="forecast-item"><span class="forecast-label">本月日均（普通口径）</span><strong class="forecast-value">¥' + formatMoney(forecast.modelA_daily) + '</strong></div>';
+        html += '<div class="forecast-item"><span class="forecast-label">最近7天日均（普通口径）</span><strong class="forecast-value">¥' + formatMoney(forecast.modelB_daily) + '</strong></div>';
+        html += '<div class="forecast-item"><span class="forecast-label">模型A预计月底</span><strong class="forecast-value">¥' + formatMoney(forecast.modelA_total) + '</strong></div>';
+
+        html += '<div class="forecast-item"><span class="forecast-label">模型B预计月底</span><strong class="forecast-value">¥' + formatMoney(forecast.modelB_total) + '</strong></div>';
+        html += '<div class="forecast-item"><span class="forecast-label">综合预计月底总消费（普通口径）</span><strong class="forecast-value">¥' + formatMoney(forecast.forecastOrdinaryTotal) + '</strong></div>';
+        html += '<div class="forecast-item"><span class="forecast-label">预计月底剩余生活费</span><strong class="forecast-value">' + formatSignedMoney(forecast.forecastRemaining) + '</strong></div>';
+        html += '<div class="forecast-item"><span class="forecast-label">生活费预计使用率</span><strong class="forecast-value">' + usageText + '</strong></div>';
+
+        html += '<div class="forecast-item"><span class="forecast-label">预测区间</span><strong class="forecast-value">¥' + formatMoney(forecast.rangeLow) + ' - ¥' + formatMoney(forecast.rangeHigh) + '</strong></div>';
+        html += '<div class="forecast-item"><span class="forecast-label">超支风险</span><strong class="forecast-value">' + forecast.risk + '</strong></div>';
+        html += '<div class="forecast-item" style="grid-column: 1 / -1;"><span class="forecast-label">预测可信度</span><strong class="forecast-value">' + forecast.confidence + '（' + confidenceNote + '）</strong></div>';
+
+        html += '</div>';
+
+        html += '<div class="' + alertClass + '">' + alertMsg + '</div>';
+        if (forecast.remainingDaysAfterToday === 0) {
+          html += '<p class="forecast-note">本月最后一天，预测即实际。</p>';
+        }
+        html += '<p class="forecast-note" style="margin-top: 8px; color: var(--muted); font-size: 13px;">预测为普通生活费口径：应急储备支付的消费另计，不重复扣生活费；资金划转与预算调整不算消费。</p>';
+
+        html += '<h3 class="stats-sheet-label" style="margin-top: 20px;">历史预测准确度</h3>';
+        html += '<div id="forecastAccuracy"></div>';
+
+        container.innerHTML = html;
+
+        var accContainer = document.getElementById("forecastAccuracy");
+        if (accContainer) {
+          var evalResult = evaluateLastMonthForecast(now);
+          if (!evalResult) {
+            accContainer.innerHTML = '<p class="section-caption">暂无可评估的历史月份</p>';
+          } else {
+            var errRateText = evalResult.errorRate !== null ? formatPercent(evalResult.errorRate * 100) : "N/A";
+            var tableHtml = '';
+            tableHtml += '<div class="stat-table-wrap"><table class="stat-table">';
+            tableHtml += '<thead><tr><th>月份</th><th>月底预测</th><th>实际消费</th><th>误差</th><th>误差率</th></tr></thead>';
+            tableHtml += '<tbody>';
+            tableHtml += '<tr>';
+            tableHtml += '<td>' + evalResult.monthKey + '</td>';
+            tableHtml += '<td>¥' + formatMoney(evalResult.predicted) + '</td>';
+            tableHtml += '<td>¥' + formatMoney(evalResult.actual) + '</td>';
+            tableHtml += '<td>¥' + formatMoney(evalResult.error) + '</td>';
+            tableHtml += '<td>' + errRateText + '</td>';
+            tableHtml += '</tr>';
+            tableHtml += '</tbody>';
+            tableHtml += '</table></div>';
+            accContainer.innerHTML = tableHtml;
+          }
+        }
+      }
+
       function renderPeriodAnalysis() {
-        var summary = document.getElementById("statsPeriodSummary");
-        var chart = document.getElementById("statsPeriodChart");
-        var nonmeal = document.getElementById("statsNonmeal");
-        var frequent = document.getElementById("statsFrequent");
-        var anomaly = document.getElementById("statsAnomaly");
-        if (!summary || !chart) return;
         var now = new Date();
         var period = resolveStatsPeriod(now);
-        summary.textContent = "";
-        chart.textContent = "";
-        if (nonmeal) nonmeal.textContent = "";
-        if (frequent) frequent.textContent = "";
-        if (anomaly) anomaly.textContent = "";
         if (!isRealDateKey(period.start) || !isRealDateKey(period.end) || period.start > period.end) {
           setAnalysisText("statsPeriodRange", "开始日期不能晚于结束日期。");
           setAnalysisText("statsCoverage", "");
           setAnalysisText("statsCompare", "");
           return;
         }
-        var currentItems = expensesBetween(period.start, period.end);
-        var current = summarizeExpenses(currentItems);
-        var calendarDays = inclusiveDayCount(period.start, period.end);
         setAnalysisText("statsPeriodRange", period.label + "：" + period.start + " 至 " + period.end);
-        if (current.count === 0) {
-          var empty = document.createElement("p");
-          empty.className = "empty-records";
-          empty.textContent = "这个周期尚未记录";
-          summary.appendChild(empty);
-        } else {
-          var metrics = document.createElement("div");
-          metrics.className = "period-metrics";
-          [
-            ["已记录", "¥" + formatMoney(current.spent)],
-            ["笔数", current.count + " 笔"],
-            ["有记账日期", current.dayCount + " 天"],
-            ["有记账日均", current.average === null ? "暂无记录" : "¥" + formatMoney(current.average)]
-          ].forEach(function (pair) {
-            var cell = document.createElement("div");
-            var label = document.createElement("span");
-            label.textContent = pair[0];
-            var value = document.createElement("strong");
-            value.textContent = pair[1];
-            cell.appendChild(label);
-            cell.appendChild(value);
-            metrics.appendChild(cell);
-          });
-          summary.appendChild(metrics);
-          if (current.maxExpense) {
-            var maxLine = document.createElement("p");
-            maxLine.className = "section-caption";
-            maxLine.textContent = "最大单笔：" + current.maxExpense.date + " · " + getExpenseGroup(current.maxExpense) + " · ¥" + formatMoney(current.maxExpense.amount);
-            summary.appendChild(maxLine);
-          }
-          if (current.highestDay) {
-            var dayLine = document.createElement("p");
-            dayLine.className = "section-caption";
-            dayLine.textContent = "单日最高：" + current.highestDay.date + " · ¥" + formatMoney(current.highestDay.amount) + " · " + current.highestDay.count + " 笔";
-            summary.appendChild(dayLine);
+
+        var stats = buildPeriodStats(period.start, period.end, period.compareStart, period.compareEnd, now);
+
+        var collapsedSummary = document.getElementById("periodCollapsedSummary");
+        if (collapsedSummary) {
+          var shortSummary = stats.total > 0
+            ? "本周期累计消费 ¥" + formatMoney(stats.total) + "，日均 ¥" + formatMoney(stats.dailyAvg) + "；" + stats.topCategory + "占比最高。"
+            : "本周期还没有已记录消费。";
+          collapsedSummary.textContent = "周期：" + period.label + " " + period.start + " 至 " + period.end + " · 合计 ¥" + formatMoney(stats.total) + " · 日均 ¥" + formatMoney(stats.dailyAvg) + " · " + shortSummary;
+        }
+
+        var summary = document.getElementById("statsPeriodSummary");
+        if (summary) {
+          summary.innerHTML = "";
+          if (stats.count === 0) {
+            var empty = document.createElement("p");
+            empty.className = "empty-records";
+            empty.textContent = "这个周期尚未记录";
+            summary.appendChild(empty);
+          } else {
+            var metrics = document.createElement("div");
+            metrics.className = "period-metrics";
+            [
+              ["已记录", "¥" + formatMoney(stats.total)],
+              ["笔数", stats.count + " 笔"],
+              ["完整自然日", stats.calendarDays + " 天"],
+              ["日均（按完整自然日）", "¥" + formatMoney(stats.dailyAvg)]
+            ].forEach(function (pair) {
+              var cell = document.createElement("div");
+              var label = document.createElement("span");
+              label.textContent = pair[0];
+              var value = document.createElement("strong");
+              value.textContent = pair[1];
+              cell.appendChild(label);
+              cell.appendChild(value);
+              metrics.appendChild(cell);
+            });
+            summary.appendChild(metrics);
+            if (stats.maxExpense) {
+              var maxLine = document.createElement("p");
+              maxLine.className = "section-caption";
+              maxLine.textContent = "最大单笔：" + stats.maxExpense.date + " · " + getExpenseGroup(stats.maxExpense) + " · ¥" + formatMoney(stats.maxExpense.amount);
+              summary.appendChild(maxLine);
+            }
+            if (stats.highestDay) {
+              var dayLine = document.createElement("p");
+              dayLine.className = "section-caption";
+              dayLine.textContent = "单日最高：" + stats.highestDay.date + " · ¥" + formatMoney(stats.highestDay.amount) + " · " + stats.highestDay.count + " 笔";
+              summary.appendChild(dayLine);
+            }
           }
         }
-        var coverage = calendarDays > 0 ? Math.round(current.dayCount / calendarDays * 1000) / 10 : 0;
-        setAnalysisText("statsCoverage", "这个范围共 " + calendarDays + " 个日历日期，其中 " + current.dayCount + " 天有记录，覆盖率 " + formatPercent(coverage) + "。覆盖率只说明记账情况，没记账不等于没有消费。");
-        var maxCategory = current.categories.reduce(function (max, item) { return Math.max(max, item.amount); }, 0);
-        renderAmountRows(chart, current.categories.map(function (item) {
-          return { name: item.category, category: item.category, amount: item.amount, extra: item.count + " 笔 · " + formatPercent(item.percent) };
-        }), maxCategory);
+
+        var coverage = stats.calendarDays > 0 ? Math.round(stats.recordedDays / stats.calendarDays * 1000) / 10 : 0;
+        setAnalysisText("statsCoverage", "这个范围共 " + stats.calendarDays + " 个日历日期，其中 " + stats.recordedDays + " 天有记录；日均按 " + stats.calendarDays + " 个完整自然日计算，未记账日期按 ¥0。");
+
+        var chart = document.getElementById("statsPeriodChart");
+        if (chart) {
+          var maxCategory = stats.perCategory.reduce(function (max, item) { return Math.max(max, item.amount); }, 0);
+          renderAmountRows(chart, stats.perCategory.map(function (item) {
+            return { name: item.category, category: item.category, amount: item.amount, extra: item.count + " 笔 · " + formatPercent(item.percent) };
+          }), maxCategory);
+        }
+
+        renderPeriodTable(document.getElementById("statsPeriodTable"), stats);
+
+        var lineChartEl = document.getElementById("statsPeriodLineChart");
+        if (lineChartEl) {
+          lineChartEl.innerHTML = buildDailyLineChartSVG(stats.dailySeries);
+        }
+
+        var donutEl = document.getElementById("statsPeriodDonut");
+        if (donutEl) {
+          var donutResult = buildDonutSVG(stats.perCategory);
+          donutEl.innerHTML = donutResult.svg + donutResult.legendHtml;
+        }
+
+        var autoSummaryEl = document.getElementById("statsPeriodAutoSummary");
+        if (autoSummaryEl) {
+          autoSummaryEl.textContent = buildPeriodAutoSummary(stats, period);
+        }
 
         var compareText = "数据不足，暂不比较。";
         var previous = null;
@@ -6288,10 +7366,10 @@
           if (previous.count === 0) {
             compareText = "数据不足，暂不比较。对照范围 " + period.compareStart + " 至 " + period.compareEnd + " 没有已记录消费。";
           } else {
-            var amountDelta = roundMoney(current.spent - previous.spent);
+            var amountDelta = roundMoney(stats.total - previous.spent);
             var percentText = previous.spent > 0 ? "，变化 " + formatPercent(amountDelta / previous.spent * 100) : "。对照金额为 0 时不计算变化比例";
             compareText = period.compareLabel + " " + period.compareStart + " 至 " + period.compareEnd + " 已记录 ¥" + formatMoney(previous.spent) + "，" + previous.count + " 笔，" + previous.dayCount + " 个记账日。当前范围差额 " + (amountDelta > 0 ? "+" : "") + "¥" + formatMoney(amountDelta) + percentText + "。";
-            if (previous.dayCount > 0 && (current.dayCount >= previous.dayCount * 2 || previous.dayCount >= current.dayCount * 2)) {
+            if (previous.dayCount > 0 && (stats.recordedDays >= previous.dayCount * 2 || previous.dayCount >= stats.recordedDays * 2)) {
               compareText += " 两边记账天数相差较大，总金额不宜直接当成消费增长。";
             }
           }
@@ -6300,6 +7378,9 @@
         }
         setAnalysisText("statsCompare", compareText);
 
+        var currentItems = expensesBetween(period.start, period.end > toDateKey(now) ? toDateKey(now) : period.end);
+        var nonmeal = document.getElementById("statsNonmeal");
+        if (nonmeal) nonmeal.textContent = "";
         var nonmealItems = currentItems.filter(function (item) { return getExpenseGroup(item) === "非正餐"; });
         var nonmealSummary = summarizeExpenses(nonmealItems);
         var previousItems = period.compareStart && period.compareEnd ? expensesBetween(period.compareStart, period.compareEnd) : [];
@@ -6311,6 +7392,7 @@
           noNonmeal.textContent = "这个周期尚未记录非正餐";
           nonmeal.appendChild(noNonmeal);
         } else if (nonmeal) {
+          nonmeal.innerHTML = "";
           nonmealSummary.categories.forEach(function (category) {
             category.subcategories.forEach(function (subcategory) {
               var row = document.createElement("p");
@@ -6349,6 +7431,7 @@
         renderAmountRows(document.getElementById("statsCategoryTrend"), categoryRows, categoryRows.reduce(function (max, row) { return Math.max(max, row.amount); }, 0));
 
         var median = medianAmount(currentItems);
+        var frequent = document.getElementById("statsFrequent");
         var frequentGroups = {};
         currentItems.forEach(function (item) {
           var key = item.subcategory || getExpenseGroup(item);
@@ -6362,10 +7445,11 @@
           return group.count >= 4 && average <= median && group.spent >= 20;
         });
         if (frequent) {
-          if (current.dayCount < 2 || frequentRows.length === 0) {
+          frequent.innerHTML = "";
+          if (stats.recordedDays < 2 || frequentRows.length === 0) {
             var quiet = document.createElement("p");
             quiet.className = "section-caption";
-            quiet.textContent = current.dayCount < 2 ? "历史数据不足，暂不汇总重复消费。" : "这个周期没有达到重复出现条件的小额项目。";
+            quiet.textContent = stats.recordedDays < 2 ? "历史数据不足，暂不汇总重复消费。" : "这个周期没有达到重复出现条件的小额项目。";
             frequent.appendChild(quiet);
           } else {
             frequentRows.forEach(function (group) {
@@ -6383,20 +7467,22 @@
           duplicates[key] = (duplicates[key] || 0) + 1;
         });
         var duplicateKeys = Object.keys(duplicates).filter(function (key) { return duplicates[key] >= 2; });
+        var anomaly = document.getElementById("statsAnomaly");
         if (anomaly) {
-          if (current.dayCount < 3 || !previous || previous.dayCount < 3) {
+          anomaly.innerHTML = "";
+          if (stats.recordedDays < 3 || !previous || previous.dayCount < 3) {
             var limited = document.createElement("p");
             limited.className = "section-caption";
             limited.textContent = "历史数据不足，暂不进行异常判断。";
             anomaly.appendChild(limited);
-          } else if (current.dayCount >= previous.dayCount * 2 || previous.dayCount >= current.dayCount * 2) {
+          } else if (stats.recordedDays >= previous.dayCount * 2 || previous.dayCount >= stats.recordedDays * 2) {
             var uneven = document.createElement("p");
             uneven.className = "section-caption";
             uneven.textContent = "两边记账覆盖相差较大，暂不判断消费异常。";
             anomaly.appendChild(uneven);
           } else {
             var found = false;
-            current.categories.forEach(function (category) {
+            stats.perCategory.forEach(function (category) {
               var previousCategory = previous.categories.filter(function (item) { return item.category === category.category; })[0];
               var previousAmount = previousCategory ? previousCategory.amount : 0;
               var delta = roundMoney(category.amount - previousAmount);
@@ -6414,7 +7500,7 @@
               stable.textContent = "按当前对照范围，没有达到需要提醒的分类增幅。";
               anomaly.appendChild(stable);
             }
-            appendDistributionNotes(anomaly, current, previous);
+            appendDistributionNotes(anomaly, { items: currentItems, count: currentItems.length, spent: stats.total, categories: stats.perCategory }, previous);
           }
           duplicateKeys.forEach(function (key) {
             var row = document.createElement("p");
@@ -6425,7 +7511,30 @@
         }
       }
 
+      function setupPeriodSection() {
+        var toggle = document.getElementById("periodSectionToggle");
+        var body = document.getElementById("periodSectionBody");
+        if (!toggle || toggle.dataset.bound === "true" || !body) return;
+        toggle.dataset.bound = "true";
+        toggle.addEventListener("click", function () {
+          var isHidden = body.hasAttribute("hidden");
+          if (isHidden) {
+            body.removeAttribute("hidden");
+            toggle.setAttribute("aria-expanded", "true");
+            var periodTitle = document.getElementById("periodToggleTitle");
+            if (periodTitle) periodTitle.textContent = "收起详细分析";
+          } else {
+            body.setAttribute("hidden", "");
+            toggle.setAttribute("aria-expanded", "false");
+            var periodTitle2 = document.getElementById("periodToggleTitle");
+            if (periodTitle2) periodTitle2.textContent = "展开查看详细分析";
+          }
+        });
+      }
+
       function setupStatsAnalysis() {
+        setupPeriodSection();
+        setupLast20DaysSection();
         var select = document.getElementById("statsPeriodSelect");
         var apply = document.getElementById("statsRangeApply");
         var categorySelect = document.getElementById("statsCategoryTrendSelect");
@@ -6462,8 +7571,8 @@
         elements.statsRemainingBudget.textContent = formatSignedMoney(statistics.remaining);
         elements.statsRecordedExpenseCount.textContent = statistics.monthExpenseCount + " 笔";
         elements.statsRecordedDayCount.textContent = statistics.recordedDayCount + " 天";
-        elements.statsRecordedDayAverage.textContent = statistics.recordedDayCount > 0
-          ? "¥" + formatMoney(statistics.averageDailySpent)
+        elements.statsRecordedDayAverage.textContent = statistics.monthExpenseCount > 0
+          ? "¥" + formatMoney(statistics.monthSpent / new Date().getDate())
           : "暂无记录";
 
         renderCategoryRanking(statistics.categoryData);
@@ -6484,6 +7593,8 @@
         elements.regretPercent.textContent = evaluatedExpenses.length > 0 ? formatPercent(regretPercent) : "暂无评价";
         elements.regretCount.textContent = regretExpenses.length + " 笔";
         renderPeriodAnalysis();
+        renderLast20Days();
+        renderMonthForecast();
       }
 
       function render() {
@@ -6524,8 +7635,6 @@
         setText("reserveDeposited", "¥" + formatMoney(books.deposited));
         setText("reserveWithdrawn", "¥" + formatMoney(books.withdrawn));
         setText("reserveProgress", target > 0 ? formatPercent(books.reserveBalance / target * 100) : "尚未设置目标");
-        setText("savingsActualBalance", "¥" + formatMoney(books.savingsActual));
-        setText("savingsActualBasis", "储蓄目标 ¥" + formatMoney(state.settings.savings) + "。只有划转才会改变实际储蓄。");
         var notice = document.getElementById("reserveNotice");
         if (notice) {
           if (target > 0 && books.reserveBalance < target) {
@@ -6694,40 +7803,6 @@
             clearStatsCache();
             render();
             showToast("已用储备支付应急消费");
-          });
-        }
-        var savingsIn = document.getElementById("savingsTransferForm");
-        if (savingsIn) {
-          savingsIn.addEventListener("submit", function (event) {
-            event.preventDefault();
-            if (postFundEntry({
-              amount: readMoneyInput("savingsTransferAmount"),
-              type: "资金划转",
-              source: "living",
-              destination: "savings",
-              note: "生活费划入实际储蓄"
-            })) {
-              savingsIn.reset();
-              render();
-              showToast("已划入实际储蓄");
-            }
-          });
-        }
-        var savingsOut = document.getElementById("savingsWithdrawForm");
-        if (savingsOut) {
-          savingsOut.addEventListener("submit", function (event) {
-            event.preventDefault();
-            if (postFundEntry({
-              amount: readMoneyInput("savingsWithdrawAmount"),
-              type: "取出",
-              source: "savings",
-              destination: "living",
-              note: "实际储蓄转回生活费"
-            })) {
-              savingsOut.reset();
-              render();
-              showToast("已从储蓄转回生活费");
-            }
           });
         }
         var filter = document.getElementById("reserveFilter");
@@ -6962,9 +8037,6 @@
             reason: "手动调整"
           });
           saveBudgetHistory(history);
-          if (settingKey === "savings") {
-            recordSavingsChange(Number(startValue), Number(value));
-          }
         }
         render();
         showToast("预算已自动保存");
@@ -6973,7 +8045,6 @@
       function getBudgetSettingLabel(key) {
         var labels = {
           living: "月生活费",
-          savings: "储蓄目标",
           study: "学习成长预算",
           fixed: "固定支出预算",
           entertainment: "娱乐消费预算",
@@ -7293,6 +8364,7 @@
       updateExpenseDateSummary();
       state.settings = loadBudgetSettings();
       state.expenses = loadExpenses();
+      runSavingsRemovalMigration();
       state.fundLedger = loadFundLedger();
       setupReservePage();
       renderQuickNotes();
