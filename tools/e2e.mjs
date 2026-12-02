@@ -91,8 +91,7 @@ async function main() {
     const now = new Date();
     const recentDates = [];
     for (let offset = 1; offset <= 9 && recentDates.length < 2; offset += 1) {
-      const candidate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
-      if (candidate.getMonth() === now.getMonth()) recentDates.push(dateKey(candidate));
+      recentDates.push(dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset)));
     }
     const secondDate = recentDates[0];
     const firstDate = recentDates[1] || recentDates[0];
@@ -105,6 +104,12 @@ async function main() {
       { id: 'current-tea', amount: 10, category: '非正餐', subcategory: '奶茶饮料', date: secondDate, note: '', createdAt: secondDate + 'T11:00:00.000Z' },
       { id: 'legacy-shopping', amount: 5, category: '购物消费', subcategory: '服饰鞋包', date: secondDate, note: '', createdAt: secondDate + 'T12:00:00.000Z' }
     ];
+    const monthKey = dateKey(now).slice(0, 7);
+    const monthFixtureExpenses = expenses.filter((item) => item.date.slice(0, 7) === monthKey);
+    const monthFixtureCount = monthFixtureExpenses.length;
+    const monthFixtureDays = new Set(monthFixtureExpenses.map((item) => item.date)).size;
+    const monthTotalText = monthFixtureExpenses.reduce((sum, item) => sum + item.amount, 0).toFixed(2);
+    const monthAverageText = (monthFixtureDays ? monthFixtureExpenses.reduce((sum, item) => sum + item.amount, 0) / monthFixtureDays : 0).toFixed(2);
     const baseSettings = {
       living: 2000,
       savings: 600,
@@ -147,9 +152,9 @@ async function main() {
       if (!screen || !logo) return { present: false, background: '', shadow: '' };
       const screenStyle = getComputedStyle(screen);
       const logoStyle = getComputedStyle(logo);
-      return { present: true, background: screenStyle.backgroundImage, shadow: logoStyle.boxShadow };
+      return { present: true, background: screenStyle.backgroundImage, shadow: logoStyle.boxShadow, radius: logoStyle.borderRadius, mask: logoStyle.maskImage || logoStyle.webkitMaskImage || '' };
     });
-    check('splash_hold_frame_feathers_logo_edge', splashHold.present && splashHold.background.includes('rgba(139, 92, 246') && /64px/.test(splashHold.shadow), JSON.stringify(splashHold));
+    check('splash_hold_frame_feathers_logo_edge', splashHold.present && splashHold.background.includes('rgba(139, 92, 246') && /64px/.test(splashHold.shadow) && splashHold.radius === '0px' && /linear-gradient/.test(splashHold.mask), JSON.stringify(splashHold));
     const splashPalette = await page.evaluate(async () => {
       try {
         const response = await fetch(document.getElementById('splashLogo').getAttribute('src'));
@@ -250,10 +255,10 @@ async function main() {
       categoryParents: Array.from(document.querySelectorAll('[data-stats-category]')).map((el) => el.getAttribute('data-stats-category'))
     }));
     check('stats_unknown_today_not_zero', stats.today === '尚未记录', 'today=' + stats.today);
-    check('stats_logged_total', stats.month.indexOf('35.00') !== -1, 'month=' + stats.month);
-    check('stats_recorded_entry_and_day_counts', /3/.test(stats.recordCount) && /2/.test(stats.recordedDays), JSON.stringify(stats));
-    check('stats_average_uses_only_two_recorded_days', stats.recordedAverage.indexOf('17.50') !== -1, 'average=' + stats.recordedAverage);
-    check('stats_trend_omits_unrecorded_dates', stats.dailyBars === 2, 'bars=' + stats.dailyBars);
+    check('stats_logged_total', stats.month.indexOf(monthTotalText) !== -1, 'month=' + stats.month);
+    check('stats_recorded_entry_and_day_counts', stats.recordCount.includes(String(monthFixtureCount)) && stats.recordedDays.includes(String(monthFixtureDays)), JSON.stringify(stats));
+    check('stats_average_uses_only_two_recorded_days', stats.recordedAverage.indexOf(monthAverageText) !== -1, 'average=' + stats.recordedAverage);
+    check('stats_trend_omits_unrecorded_dates', stats.dailyBars === recentDates.length, 'bars=' + stats.dailyBars);
     check('stats_month_forecast_removed', !stats.forecast, '');
     check('stats_keeps_existing_parent_category', stats.categoryParents.includes('固定支出'), JSON.stringify(stats.categoryParents));
     check('stats_keeps_milk_tea_under_nonmeal', stats.categoryParents.includes('非正餐'), JSON.stringify(stats.categoryParents));
@@ -455,7 +460,7 @@ async function main() {
 
     await clickIfPresent(page, '#openReviewButton');
     const monthlyReview = await page.locator('#reviewSummary').innerText().catch(() => '');
-    check('monthly_review_uses_recorded_day_average', monthlyReview.includes('17.50'), monthlyReview);
+    check('monthly_review_uses_recorded_day_average', monthlyReview.includes(monthAverageText), monthlyReview);
     await clickIfPresent(page, '#reviewConfirm');
 
     const openedInsight = await clickIfPresent(page, '#openInsightButton');
@@ -548,8 +553,10 @@ async function main() {
     if (newSubcategoryExists) {
       await page.locator('[data-subcategory="烘焙面包"]').click();
       await page.locator('#amountInput').fill('8.50');
-      page.once('dialog', (dialog) => dialog.accept());
+      const acceptLateNight = (dialog) => dialog.accept();
+      page.on('dialog', acceptLateNight);
       await page.locator('#expenseForm button[type="submit"]').click();
+      page.off('dialog', acceptLateNight);
       const savedChild = await page.evaluate(() => {
         const rows = JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]');
         return rows.find((item) => item.subcategory === '烘焙面包');
@@ -749,6 +756,95 @@ async function main() {
       'applied=' + Boolean(afterApply.suggestion?.applied) + '; buttonCount=' + reapplyButtonCount + '; active=' + afterApply.assistantActive + '; pageErrors=' + assistantPageErrors.join(' | ') + '; card=' + afterApply.cardText);
     check('assistant_cannot_apply_same_suggestion_twice', afterSecondApply.settings.nonmeal === afterApply.settings.nonmeal && afterSecondApply.history.length === afterApply.history.length, JSON.stringify({ secondApply, afterSecondApply }));
     await assistantContext.close();
+
+    const fundContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const fundPage = await openApp(fundContext, {
+      collegeLifeBudgetSettingsV2: JSON.stringify(Object.assign({}, baseSettings, { living: 2000, emergencyReserve: 500, savings: 600 })),
+      collegeLifeExpensesV1: JSON.stringify([])
+    }, false);
+    await fundPage.evaluate(() => document.getElementById('splashScreen')?.remove());
+    const initialFunds = await fundPage.evaluate(() => ({
+      reserve: document.getElementById('fundReserveBalance')?.textContent || '',
+      savingsActual: document.getElementById('fundSavingsActual')?.textContent || '',
+      savingsTarget: document.getElementById('fundSavings')?.textContent || '',
+      available: document.getElementById('disposableRemaining')?.textContent || '',
+      ledger: JSON.parse(localStorage.getItem('collegeLifeFundLedgerV1') || 'null')
+    }));
+    check('reserve_target_is_not_opening_balance', initialFunds.reserve.includes('0.00') && initialFunds.savingsActual.includes('0.00') && initialFunds.savingsTarget.includes('600.00') && initialFunds.available.includes('2000.00') && initialFunds.ledger && initialFunds.ledger.version === 1 && initialFunds.ledger.entries.length === 0, JSON.stringify(initialFunds));
+    await fundPage.reload({ waitUntil: 'domcontentloaded' });
+    await fundPage.waitForFunction(() => document.querySelector('.page.active') !== null);
+    await fundPage.evaluate(() => document.getElementById('splashScreen')?.remove());
+    const reloadedLedger = await fundPage.evaluate(() => ({
+      ledger: JSON.parse(localStorage.getItem('collegeLifeFundLedgerV1') || 'null'),
+      reserve: document.getElementById('fundReserveBalance')?.textContent || ''
+    }));
+    check('fund_migration_is_not_repeated', reloadedLedger.ledger && reloadedLedger.ledger.entries.length === 0 && reloadedLedger.reserve.includes('0.00'), JSON.stringify(reloadedLedger));
+    await fundPage.locator('#openReserveButton').click();
+    await fundPage.locator('#reserveTransferAmount').fill('200');
+    await fundPage.locator('#reserveTransferForm button[type="submit"]').click();
+    await fundPage.locator('#reserveWithdrawAmount').fill('100');
+    await fundPage.locator('#reserveWithdrawForm button[type="submit"]').click();
+    const afterTransfer = await fundPage.evaluate(() => ({
+      reserve: document.getElementById('reserveBalance').textContent,
+      available: document.getElementById('disposableRemaining').textContent,
+      expenses: JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]').length
+    }));
+    check('living_transfer_moves_cash_without_spending', afterTransfer.reserve.includes('100.00') && afterTransfer.available.includes('1900.00') && afterTransfer.expenses === 0, JSON.stringify(afterTransfer));
+    const duplicateSpend = await fundPage.evaluate(() => {
+      const form = document.getElementById('reserveSpendForm');
+      const originalReset = form.reset.bind(form);
+      form.reset = () => {};
+      document.getElementById('reserveSpendAmount').value = '40';
+      document.getElementById('reserveSpendSubcategory').value = '就医购药';
+      form.requestSubmit();
+      const afterFirst = JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]');
+      form.requestSubmit();
+      const afterSecond = JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]');
+      form.reset = originalReset;
+      return {
+        first: afterFirst.length,
+        second: afterSecond.length,
+        funding: afterFirst.map((item) => item.funding),
+        reserveEntries: JSON.parse(localStorage.getItem('collegeLifeFundLedgerV1') || '{"entries":[]}').entries.filter((entry) => entry.type === '用于应急消费').length
+      };
+    });
+    check('reserve_payment_is_one_expense_and_not_duplicated', duplicateSpend.first === 1 && duplicateSpend.second === 1 && duplicateSpend.funding[0] === 'reserve' && duplicateSpend.reserveEntries === 1, JSON.stringify(duplicateSpend));
+    const afterReservePay = await fundPage.evaluate(() => ({
+      reserve: document.getElementById('reserveBalance').textContent,
+      available: document.getElementById('disposableRemaining').textContent,
+      emergency: document.getElementById('unexpectedBudgetUsed')?.textContent || ''
+    }));
+    check('reserve_payment_does_not_reduce_ordinary_cash_twice', afterReservePay.reserve.includes('60.00') && afterReservePay.available.includes('1900.00') && afterReservePay.emergency.includes('40.00'), JSON.stringify(afterReservePay));
+    await fundPage.locator('#reserveDepositAmount').fill('200');
+    await fundPage.locator('#reserveDepositNote').fill('家长转入');
+    await fundPage.locator('#reserveDepositForm button[type="submit"]').click();
+    const afterExternal = await fundPage.evaluate(() => ({
+      reserve: document.getElementById('reserveBalance').textContent,
+      available: document.getElementById('disposableRemaining').textContent,
+      note: document.getElementById('reserveLedger').innerText
+    }));
+    check('external_deposit_increases_reserve_not_income_pool', afterExternal.reserve.includes('260.00') && afterExternal.available.includes('1900.00') && afterExternal.note.includes('家长转入'), JSON.stringify(afterExternal));
+    await fundPage.locator('#reserveWithdrawAmount').fill('9999');
+    await fundPage.locator('#reserveWithdrawForm button[type="submit"]').click();
+    const rejected = await fundPage.evaluate(() => document.getElementById('reserveBalance').textContent);
+    check('insufficient_reserve_withdrawal_is_rejected', rejected.includes('260.00'), rejected);
+    await clickIfPresent(fundPage, '.nav-button[data-page="recordPage"]');
+    await clickIfPresent(fundPage, '[data-category="应急支出"]');
+    await clickIfPresent(fundPage, '[data-subcategory="就医购药"]');
+    await fundPage.locator('#amountInput').fill('30');
+    await fundPage.locator('#expenseForm button[type="submit"]').click();
+    const ordinaryEmergency = await fundPage.evaluate(() => {
+      const expenses = JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]');
+      const livingEmergency = expenses.filter((item) => item.funding !== 'reserve' && item.category === '应急支出');
+      return {
+        reserve: document.getElementById('fundReserveBalance').textContent,
+        available: document.getElementById('disposableRemaining').textContent,
+        livingEmergency: livingEmergency.length,
+        livingAmount: livingEmergency[0] ? livingEmergency[0].amount : 0
+      };
+    });
+    check('living_emergency_spend_keeps_reserve_balance', ordinaryEmergency.livingEmergency === 1 && ordinaryEmergency.livingAmount === 30 && ordinaryEmergency.reserve.includes('260.00') && ordinaryEmergency.available.includes('1870.00'), JSON.stringify(ordinaryEmergency));
+    await fundContext.close();
 
     const failed = results.filter((item) => !item.pass);
     console.log(JSON.stringify({ root: ROOT, passed: results.length - failed.length, failed: failed.length, results }, null, 2));
