@@ -124,6 +124,7 @@ def main():
     ap.add_argument("--scenario", default="normal")
     ap.add_argument("--theme", default="light")
     ap.add_argument("--shots", default="/tmp/clm-upgrade/shots")
+    ap.add_argument("--viewport", default="390x844")
     args = ap.parse_args()
     os.makedirs(args.shots, exist_ok=True)
     seed, expct = build_seed(args.scenario)
@@ -140,7 +141,8 @@ def main():
         browser = p.chromium.launch(executable_path=os.path.expanduser(
             "~/.cache/ms-playwright/chromium-1255/chrome-linux/chrome"),
             args=["--no-sandbox", "--disable-gpu"])
-        ctx = browser.new_context(viewport={"width": 390, "height": 844})
+        vw, vh = [int(x) for x in args.viewport.split("x")]
+        ctx = browser.new_context(viewport={"width": vw, "height": vh})
         ctx.add_init_script(
             "(function(){try{Object.defineProperty(Navigator.prototype,'serviceWorker',{configurable:true,get:function(){return{register:function(){return Promise.resolve();}};}});}catch(e){} "
             "var seed=%s; Object.keys(seed).forEach(function(k){localStorage.setItem(k,seed[k]);});})();" % json.dumps(seed))
@@ -182,6 +184,10 @@ def main():
               and exists("#openReserveButton") and exists("#homeQuickRecordButton"))
         if args.scenario == "normal":
             check("H2_disposable", txt("#disposableRemaining") == "¥1843.00", txt("#disposableRemaining"))
+        # ---- v43: home reserve display removed, caliber unified
+        check("H3_home_no_reserve_display", not exists("#fundReserveBalance") and not exists("#fundReserveTarget"))
+        check("H4_fund_basis_formula", "本月实际划转净额" in txt("#fundBasis"), txt("#fundBasis"))
+        check("H5_forecast_basis_unified", "未记账 ≠ 当天没消费" in txt("#forecastBasis"), txt("#forecastBasis"))
         # ---- D reserve (opened from home via #openReserveButton)
         page.click("#openReserveButton")
         page.wait_for_timeout(300)
@@ -197,6 +203,23 @@ def main():
         if args.scenario == "normal":
             check("I2_record_rows_17", rec_rows == 17, "rows=%s" % rec_rows)
             check("I3_record_range_caption", "共 17 笔" in txt("#recentRecordsRange"), txt("#recentRecordsRange"))
+        # ---- v43: record-page last20 fold (default collapsed)
+        check("I4_record_collapsed_default",
+              page.evaluate("()=>document.querySelector('#recentRecordsSectionBody').hidden")
+              and page.evaluate("()=>document.querySelector('#recentRecordsSectionToggle').getAttribute('aria-expanded')") == "false")
+        if args.scenario == "normal":
+            check("I5_record_collapsed_summary",
+                  "共 17 笔 · 合计 ¥877.00 · 有记录 11 天" in txt("#recentRecordsCollapsedSummary"),
+                  txt("#recentRecordsCollapsedSummary"))
+        page.click("#recentRecordsSectionToggle")
+        page.wait_for_timeout(300)
+        check("I6_record_expanded",
+              not page.evaluate("()=>document.querySelector('#recentRecordsSectionBody').hidden")
+              and page.evaluate("()=>document.querySelector('#recentRecordsSectionToggle').getAttribute('aria-expanded')") == "true")
+        page.click("#recentRecordsSectionToggle")
+        page.wait_for_timeout(300)
+        check("I7_record_collapsed_again",
+              page.evaluate("()=>document.querySelector('#recentRecordsSectionBody').hidden"))
         # ---- stats page
         page.click('.nav-button[data-page="statsPage"]')
         page.wait_for_timeout(400)
@@ -214,6 +237,7 @@ def main():
         check("E5_line_chart_svg", exists("#statsPeriodLineChart svg"))
         check("E6_donut_svg", exists("#statsPeriodDonut svg"))
         check("E7_auto_summary", len(txt("#statsPeriodAutoSummary")) > 20, txt("#statsPeriodAutoSummary")[:80])
+        check("J1_stats_coverage_unified", "未记账 ≠ 当天没消费" in txt("#statsCoverage"), txt("#statsCoverage"))
         # switch to last7
         page.select_option("#statsPeriodSelect", "last7")
         page.wait_for_timeout(400)
@@ -256,16 +280,21 @@ def main():
         if args.scenario == "normal":
             page.click('.nav-button[data-page="recordPage"]')
             page.wait_for_timeout(300)
+            page.click("#recentRecordsSectionToggle")
+            page.wait_for_timeout(300)
             before = page.evaluate("()=>document.querySelectorAll('#expenseList .record-item').length")
             page.click('[data-delete-id="e0b"]')
             page.wait_for_timeout(400)
             after = page.evaluate("()=>document.querySelectorAll('#expenseList .record-item').length")
             check("E11_delete_record", before == 17 and after == 16, "before=%s after=%s" % (before, after))
+            check("E13_record_summary_after_delete",
+                  "共 16 笔 · 合计 ¥855.00 · 有记录 11 天" in txt("#recentRecordsCollapsedSummary"),
+                  txt("#recentRecordsCollapsedSummary"))
             page.click('.nav-button[data-page="statsPage"]')
             page.wait_for_timeout(400)
             check("E12_last20_recalc_after_delete", "合计 ¥855.00" in txt("#last20CollapsedSummary"),
                   txt("#last20CollapsedSummary"))
-        page.screenshot(path=os.path.join(args.shots, "stats-%s-%s.png" % (args.scenario, args.theme)), full_page=True)
+        page.screenshot(path=os.path.join(args.shots, "stats-%s-%s-%s.png" % (args.scenario, args.theme, args.viewport)), full_page=True)
         browser.close()
     httpd.shutdown()
     failed = [r for r in RESULTS if not r[1]]

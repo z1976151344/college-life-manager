@@ -88,6 +88,7 @@ async function main() {
     const workerSource = fs.readFileSync(path.join(ROOT, 'service-worker.js'), 'utf8');
     const appSource = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     check('service_worker_updates_open_phone_pages', /service-worker\.js/.test(workerSource) && /updateViaCache:\s*"none"/.test(appSource) && /controllerchange/.test(appSource) && /client\.navigate\(client\.url\)/.test(workerSource), '');
+    check('service_worker_v43_prefix_only_cleanup', /college-life-manager-v43/.test(workerSource) && /CACHE_PREFIX/.test(workerSource) && /indexOf\(CACHE_PREFIX\) === 0/.test(workerSource), '');
     const now = new Date();
     const recentDates = [];
     for (let offset = 1; offset <= 9 && recentDates.length < 2; offset += 1) {
@@ -505,6 +506,13 @@ async function main() {
     await clickIfPresent(page, '#backToStatsButton');
 
     await clickIfPresent(page, '.nav-button[data-page="recordPage"]');
+    const recent20StartsCollapsed = await page.evaluate(() => {
+      const body = document.getElementById('recentRecordsSectionBody');
+      const toggle = document.getElementById('recentRecordsSectionToggle');
+      return Boolean(body && body.hidden && toggle && toggle.getAttribute('aria-expanded') === 'false');
+    });
+    check('record_recent20_starts_collapsed', recent20StartsCollapsed, '');
+    await clickIfPresent(page, '#recentRecordsSectionToggle');
     const today = dateKey(new Date());
     const yesterday = dateKey(new Date(Date.now() - 24 * 60 * 60 * 1000));
     const [yearPart, monthPart, dayPart] = yesterday.split('-');
@@ -791,7 +799,7 @@ async function main() {
     }, false);
     await fundPage.evaluate(() => document.getElementById('splashScreen')?.remove());
     const initialFunds = await fundPage.evaluate(() => ({
-      reserve: document.getElementById('fundReserveBalance')?.textContent || '',
+      reserve: document.getElementById('reserveBalance')?.textContent || '',
       savingsGone: !document.getElementById('fundSavingsActual') && !document.getElementById('fundSavings'),
       available: document.getElementById('disposableRemaining')?.textContent || '',
       ledger: JSON.parse(localStorage.getItem('collegeLifeFundLedgerV1') || 'null')
@@ -802,7 +810,7 @@ async function main() {
     await fundPage.evaluate(() => document.getElementById('splashScreen')?.remove());
     const reloadedLedger = await fundPage.evaluate(() => ({
       ledger: JSON.parse(localStorage.getItem('collegeLifeFundLedgerV1') || 'null'),
-      reserve: document.getElementById('fundReserveBalance')?.textContent || ''
+      reserve: document.getElementById('reserveBalance')?.textContent || ''
     }));
     check('fund_migration_is_not_repeated', reloadedLedger.ledger && reloadedLedger.ledger.entries.length === 0 && reloadedLedger.reserve.includes('0.00'), JSON.stringify(reloadedLedger));
     await fundPage.locator('#openReserveButton').click();
@@ -863,7 +871,7 @@ async function main() {
       const expenses = JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]');
       const livingEmergency = expenses.filter((item) => item.funding !== 'reserve' && item.category === '应急支出');
       return {
-        reserve: document.getElementById('fundReserveBalance').textContent,
+        reserve: document.getElementById('reserveBalance').textContent,
         available: document.getElementById('disposableRemaining').textContent,
         livingEmergency: livingEmergency.length,
         livingAmount: livingEmergency[0] ? livingEmergency[0].amount : 0
