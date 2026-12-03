@@ -124,7 +124,7 @@ async function main() {
       dailyDining: 30,
       emergencyReserve: 0
     };
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
     const page = await openApp(context, {
       collegeLifeExpensesV1: JSON.stringify(expenses),
       collegeLifeBudgetSettingsV2: JSON.stringify(baseSettings),
