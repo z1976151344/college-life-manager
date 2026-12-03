@@ -12,6 +12,12 @@
   "theme_color": "#101820",
   "icons": [
     {
+      "src": "./icons/icon-192-violet.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "./icons/icon-splash-violet-512.png",
       "sizes": "512x512",
       "type": "image/png",
