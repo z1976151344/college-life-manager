@@ -178,7 +178,8 @@ async function main() {
       splashHold.source === './icons/icon-splash-violet-512.png', JSON.stringify(splashHold));
 
     const installedIconState = await page.evaluate(async () => {
-      const manifestResponse = await fetch('./manifest.json');
+      const manifestUrl = document.querySelector('link[rel="manifest"]')?.getAttribute('href') || './manifest.json';
+      const manifestResponse = await fetch(manifestUrl);
       const manifest = await manifestResponse.json();
       const browserIcon = document.querySelector('link[rel="icon"]')?.getAttribute('href') || '';
       const appleIcon = document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href') || '';
