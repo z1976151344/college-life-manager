@@ -124,7 +124,7 @@ async function main() {
       dailyDining: 30,
       emergencyReserve: 0
     };
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' });
     const page = await openApp(context, {
       collegeLifeExpensesV1: JSON.stringify(expenses),
       collegeLifeBudgetSettingsV2: JSON.stringify(baseSettings),
@@ -164,6 +164,7 @@ async function main() {
         present: true,
         backgroundMatchesBody: screenStyle.backgroundImage === bodyStyle.backgroundImage &&
           screenStyle.backgroundColor === bodyStyle.backgroundColor,
+        logoBlendMode: logoStyle.mixBlendMode,
         logoOpacity: logoStyle.opacity,
         shadow: logoStyle.boxShadow,
         radius: logoStyle.borderRadius,
@@ -172,6 +173,8 @@ async function main() {
       };
     });
     check('splash_background_matches_home_body', splashHold.present && splashHold.backgroundMatchesBody, JSON.stringify(splashHold));
+    check('splash_logo_blends_dark_gradient_without_square_matte',
+      splashHold.present && splashHold.logoBlendMode === 'lighten', JSON.stringify(splashHold));
     check('splash_logo_uses_matching_launch_art_without_runtime_filters', splashHold.present &&
       splashHold.logoOpacity === '1' && splashHold.shadow === 'none' &&
       splashHold.radius === '0px' && splashHold.filter === 'none' &&
