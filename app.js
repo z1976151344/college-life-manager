@@ -5040,6 +5040,7 @@ function setupLast20DaysSection() {
             var imageData = context.getImageData(0, 0, width, height);
             var pixels = imageData.data;
             var channels = [[], [], []];
+            var sampleColors = [];
             var step = Math.max(1, Math.floor(Math.min(width, height) / 128));
             var x1 = Math.floor(width * 0.08);
             var x2 = Math.ceil(width * 0.22);
@@ -5064,6 +5065,7 @@ function setupLast20DaysSection() {
                     channels[0].push(red);
                     channels[1].push(green);
                     channels[2].push(blue);
+                    sampleColors.push([red, green, blue]);
                   }
                 }
               }
@@ -5083,10 +5085,11 @@ function setupLast20DaysSection() {
             ];
             var spread = [];
             for (var sampleIndex = 0; sampleIndex < sampleCount; sampleIndex += 1) {
+              var sampleColor = sampleColors[sampleIndex];
               spread.push(Math.max(
-                Math.abs(channels[0][sampleIndex] - matte[0]),
-                Math.abs(channels[1][sampleIndex] - matte[1]),
-                Math.abs(channels[2][sampleIndex] - matte[2])
+                Math.abs(sampleColor[0] - matte[0]),
+                Math.abs(sampleColor[1] - matte[1]),
+                Math.abs(sampleColor[2] - matte[2])
               ));
             }
             if (Math.max(matte[0], matte[1], matte[2]) > 112 || median(spread) > 16) {
