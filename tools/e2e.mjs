@@ -151,7 +151,7 @@ async function main() {
     check('splash_logo_uses_violet_palette_variant', startup.splashLogo === './icons/icon-splash-violet-512.png', startup.splashLogo);
     await page.waitForFunction(() => {
       const logo = document.getElementById('splashLogo');
-      return !document.getElementById('splashScreen') || (logo && logo.classList.contains('is-ready'));
+      return !document.getElementById('splashScreen') || (logo && logo.complete && logo.naturalWidth === 512);
     }, null, { timeout: 3000 });
     const splashHold = await page.evaluate(() => {
       const screen = document.querySelector('.splash-screen');
