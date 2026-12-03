@@ -89,7 +89,7 @@ async function main() {
     const appSource = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const appScriptSource = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
     check('service_worker_updates_open_phone_pages', /service-worker\.js/.test(appScriptSource) && /updateViaCache:\s*"none"/.test(appScriptSource) && /controllerchange/.test(appScriptSource) && /client\.navigate\(client\.url\)/.test(workerSource), '');
-    check('service_worker_v46_prefix_only_cleanup', /college-life-manager-v46/.test(workerSource) && /CACHE_PREFIX/.test(workerSource) && /indexOf\(CACHE_PREFIX\) === 0/.test(workerSource), '');
+    check('service_worker_v47_prefix_only_cleanup', /college-life-manager-v47/.test(workerSource) && /CACHE_PREFIX/.test(workerSource) && /indexOf\(CACHE_PREFIX\) === 0/.test(workerSource), '');
     check('static_assets_are_extracted_and_precached', /href="\.\/styles\.css"/.test(appSource) && /src="\.\/app\.js"/.test(appSource) && !/<style\b/.test(appSource) && /"\.\/styles\.css"/.test(workerSource) && /"\.\/app\.js"/.test(workerSource), '');
     const now = new Date();
     const recentDates = [];
@@ -143,7 +143,7 @@ async function main() {
       legacyAchievement: localStorage.getItem('collegeLifeAchievementsV1'),
       legacyLevel: localStorage.getItem('collegeLifeLevelV1'),
       darkPageColor: getComputedStyle(document.documentElement).getPropertyValue('--page').trim(),
-      splashLogo: document.getElementById('splashLogo')?.getAttribute('data-original-src') || ''
+      splashLogo: document.getElementById('splashLogo')?.getAttribute('src') || ''
     }));
     check('startup_four_primary_nav_items', startup.navCount === 4, 'count=' + startup.navCount);
     check('achievement_ui_removed', !startup.achievementPage && !startup.achievementHome, JSON.stringify(startup));
@@ -164,49 +164,19 @@ async function main() {
         present: true,
         backgroundMatchesBody: screenStyle.backgroundImage === bodyStyle.backgroundImage &&
           screenStyle.backgroundColor === bodyStyle.backgroundColor,
+        logoOpacity: logoStyle.opacity,
         shadow: logoStyle.boxShadow,
         radius: logoStyle.borderRadius,
         filter: logoStyle.filter,
-        ready: logo.classList.contains('is-ready'),
-        source: logo.getAttribute('data-original-src')
+        source: logo.getAttribute('src')
       };
     });
     check('splash_background_matches_home_body', splashHold.present && splashHold.backgroundMatchesBody, JSON.stringify(splashHold));
-    check('splash_logo_waits_for_canvas_key_without_filters', splashHold.present && splashHold.ready &&
-      splashHold.shadow === 'none' && splashHold.radius === '0px' &&
-      splashHold.filter === 'none' &&
+    check('splash_logo_uses_matching_launch_art_without_runtime_filters', splashHold.present &&
+      splashHold.logoOpacity === '1' && splashHold.shadow === 'none' &&
+      splashHold.radius === '0px' && splashHold.filter === 'none' &&
       splashHold.source === './icons/icon-splash-violet-512.png', JSON.stringify(splashHold));
-    const splashPalette = await page.evaluate(async () => {
-      try {
-        const logo = document.getElementById('splashLogo');
-        const response = await fetch(logo.getAttribute('src'));
-        const bitmap = await createImageBitmap(await response.blob());
-        const canvas = document.createElement('canvas');
-        canvas.width = bitmap.width;
-        canvas.height = bitmap.height;
-        const context = canvas.getContext('2d');
-        context.drawImage(bitmap, 0, 0);
-        const sample = (x, y) => Array.from(context.getImageData(x, y, 1, 1).data);
-        const result = {
-          size: [bitmap.width, bitmap.height],
-          top: sample(200, 170),
-          lower: sample(205, 290),
-          background: sample(100, 250),
-          corner: sample(0, 0),
-          dataUrl: logo.getAttribute('src').startsWith('data:image/png')
-        };
-        bitmap.close();
-        return result;
-      } catch (error) {
-        return null;
-      }
-    });
-    const splashPaletteIsKeyed = Boolean(splashPalette && splashPalette.size[0] === 512 && splashPalette.size[1] === 512 &&
-      splashPalette.dataUrl &&
-      splashPalette.top[0] > splashPalette.top[1] && splashPalette.top[2] > 200 &&
-      splashPalette.lower[1] > splashPalette.lower[0] + 80 && splashPalette.lower[2] > splashPalette.lower[0] + 80 &&
-      splashPalette.background[3] === 0 && splashPalette.corner[3] === 0);
-    check('splash_logo_background_is_transparent_and_brand_colors_remain', splashPaletteIsKeyed, JSON.stringify(splashPalette));
+
     const installedIconState = await page.evaluate(async () => {
       const manifestResponse = await fetch('./manifest.json');
       const manifest = await manifestResponse.json();
@@ -215,10 +185,9 @@ async function main() {
       const manifestIcons = Array.isArray(manifest.icons) ? manifest.icons : [];
       const assetSizes = [
         { src: document.getElementById('splashLogo')?.getAttribute('src') || '', size: 512 },
-        { src: browserIcon, size: 192 },
-        { src: appleIcon, size: 180 },
-        { src: manifestIcons.find((icon) => icon.sizes === '192x192')?.src || '', size: 192 },
-        { src: manifestIcons.find((icon) => icon.purpose === 'any' && icon.sizes === '512x512')?.src || '', size: 512 },
+        { src: browserIcon, size: 512 },
+        { src: appleIcon, size: 512 },
+        { src: manifestIcons.find((icon) => icon.purpose === 'any')?.src || '', size: 512 },
         { src: manifestIcons.find((icon) => icon.purpose === 'maskable')?.src || '', size: 512 }
       ];
       const loadedAssets = await Promise.all(assetSizes.map(async ({ src, size }) => {
@@ -234,22 +203,50 @@ async function main() {
           return { src, size, loaded: false };
         }
       }));
+      let backgroundSample = null;
+      try {
+        const iconResponse = await fetch('./icons/icon-splash-violet-512.png');
+        const bitmap = await createImageBitmap(await iconResponse.blob());
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const context = canvas.getContext('2d');
+        context.drawImage(bitmap, 0, 0);
+        backgroundSample = Array.from(context.getImageData(100, 250, 1, 1).data);
+        bitmap.close();
+      } catch (error) {}
       return {
+        backgroundColor: manifest.background_color,
+        themeColor: manifest.theme_color,
         browserIcon,
         appleIcon,
         manifestIcons,
-        loadedAssets
+        loadedAssets,
+        backgroundSample
       };
     });
-    check('desktop_and_pwa_icons_use_violet_assets',
-      installedIconState.browserIcon === './icons/icon-192-violet.png' &&
-      installedIconState.appleIcon === './icons/apple-touch-icon-violet.png' &&
-      installedIconState.manifestIcons.some((icon) => icon.src === './icons/icon-192-violet.png') &&
-      installedIconState.manifestIcons.some((icon) => icon.src === './icons/icon-512-violet.png') &&
-      installedIconState.manifestIcons.some((icon) => icon.src === './icons/icon-maskable-512-violet.png'),
+    const expectedBg = [16, 24, 32];
+    const bgSample = installedIconState.backgroundSample;
+    const sampleAlpha = bgSample ? bgSample[3] / 255 : 0;
+    const compositedSample = bgSample
+      ? bgSample.slice(0, 3).map((channel, index) => Math.round(channel * sampleAlpha + expectedBg[index] * (1 - sampleAlpha)))
+      : [];
+    const backgroundMatched = compositedSample.length === 3 &&
+      compositedSample.every((channel, index) => Math.abs(channel - expectedBg[index]) <= 2);
+    check('pwa_native_splash_icon_matches_manifest_background',
+      installedIconState.backgroundColor === '#101820' &&
+      installedIconState.themeColor === '#101820' &&
+      backgroundMatched, JSON.stringify({ backgroundColor: installedIconState.backgroundColor, themeColor: installedIconState.themeColor, sample: bgSample, compositedSample }));
+    check('desktop_and_pwa_icons_use_the_background_matched_launch_asset',
+      installedIconState.browserIcon === './icons/icon-splash-violet-512.png' &&
+      installedIconState.appleIcon === './icons/icon-splash-violet-512.png' &&
+      installedIconState.manifestIcons.length === 2 &&
+      installedIconState.manifestIcons.every((icon) => icon.src === './icons/icon-splash-violet-512.png' && icon.sizes === '512x512') &&
+      installedIconState.manifestIcons.some((icon) => icon.purpose === 'any') &&
+      installedIconState.manifestIcons.some((icon) => icon.purpose === 'maskable'),
       JSON.stringify(installedIconState));
     check('desktop_and_pwa_icon_assets_load_at_expected_sizes',
-      installedIconState.loadedAssets.length === 6 && installedIconState.loadedAssets.every((asset) => asset.loaded),
+      installedIconState.loadedAssets.length === 5 && installedIconState.loadedAssets.every((asset) => asset.loaded),
       JSON.stringify(installedIconState.loadedAssets));
     let splashFrameTint = '';
     try {
