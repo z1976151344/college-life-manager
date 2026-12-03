@@ -2435,8 +2435,9 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      /* 开屏底色与首页统一；不叠加紫色径向光晕，避免画面中心形成色块。 */
-      background: #101820;
+      /* 直接继承 body 的主题背景层，保证开屏与首页在同一坐标系下完全一致。 */
+      background: inherit;
+      background-attachment: fixed;
       /* V6.9：预提合成层，动画首帧即稳定（跟随设备刷新率 60/90/120Hz） */
       will-change: opacity;
     }
@@ -2453,15 +2454,16 @@
       width: 96px;
       height: 96px;
       border-radius: 0;
-      /* 按暗部亮度提取透明通道，去除图标自带底板；Z + LIFE 的原始颜色与形状保持不变。 */
-      -webkit-filter: url("#splash-logo-bg-key");
-      filter: url("#splash-logo-bg-key");
+      /* 等待同源 Canvas 完成像素级去底后再展示，避免先闪现紫色底板。 */
       box-shadow: none;
       transform-origin: center;
-      /* 初始稳定展示，缩小动画由 .splash-exit 触发 */
-      opacity: 1;
+      opacity: 0;
       /* V6.9：预提合成层，缩放/淡出不触发布局与重绘，保持高帧率 */
       will-change: transform, opacity;
+    }
+
+    .splash-logo.is-ready {
+      opacity: 1;
     }
 
     /* V7.0：多层柔化方框 —— 与图标同一视觉中心，随关键帧逐层收敛；

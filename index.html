@@ -31,16 +31,6 @@
   </script>
   <link rel="stylesheet" href="./styles.css"></head>
 <body>
-  <!-- 从图标底图中提取深色背景，只保留 Z + LIFE 前景；不改动 Logo 图形与渐变。 -->
-  <svg aria-hidden="true" focusable="false" width="0" height="0" xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden;">
-    <filter id="splash-logo-bg-key" color-interpolation-filters="sRGB">
-      <feColorMatrix type="matrix" values="
-        1 0 0 0 0
-        0 1 0 0 0
-        0 0 1 0 0
-        1.1693 3.9336 0.3971 0 -0.43"/>
-    </filter>
-  </svg>
   <!-- 启动品牌展示（静态，无过渡动画）：正式图标确定后只需替换此图标资源与 SPLASH_CONFIG 停留时长 -->
   <div class="splash-screen" id="splashScreen" aria-hidden="true">
     <div class="splash-content">
@@ -49,8 +39,8 @@
         <span class="splash-frame" data-frame="2"></span>
         <span class="splash-frame" data-frame="3"></span>
         <span class="splash-frame" data-frame="4"></span>
-        <!-- Z + LIFE 原图：CSS/SVG 仅移除深色底版，保留原始几何、渐变与字样。 -->
-      <img class="splash-logo" id="splashLogo" src="./icons/icon-splash-violet-512.png" width="96" height="96" alt="">
+        <!-- Z + LIFE 原始图像；app.js 在首帧前将暗色底版转换为透明像素。 -->
+      <img class="splash-logo" id="splashLogo" src="./icons/icon-splash-violet-512.png" data-original-src="./icons/icon-splash-violet-512.png" width="96" height="96" alt="">
       </div>
     </div>
   </div>
