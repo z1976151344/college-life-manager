@@ -2435,11 +2435,8 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      /* 保留 #101820 深色基底；紫色焦点光晕随启动层淡出，图标底图仍与首页同色。 */
-      background:
-        radial-gradient(ellipse 460px 420px at 50% 48%, rgba(139, 92, 246, 0.12) 0%, rgba(107, 71, 205, 0.045) 42%, transparent 78%),
-        radial-gradient(ellipse 280px 300px at 50% 52%, rgba(66, 214, 232, 0.035) 0%, transparent 74%),
-        #101820;
+      /* 开屏底色与首页统一；不叠加紫色径向光晕，避免画面中心形成色块。 */
+      background: #101820;
       /* V6.9：预提合成层，动画首帧即稳定（跟随设备刷新率 60/90/120Hz） */
       will-change: opacity;
     }
@@ -2456,18 +2453,9 @@
       width: 96px;
       height: 96px;
       border-radius: 0;
-      /* 只淡掉图标底图的外缘，Z 与 LIFE 仍在不透明区内，避免圆角方板切在黑底上。 */
-      -webkit-mask-image:
-        linear-gradient(to right, transparent, #000 11%, #000 89%, transparent),
-        linear-gradient(to bottom, transparent, #000 11%, #000 89%, transparent);
-      -webkit-mask-composite: source-in;
-      mask-image:
-        linear-gradient(to right, transparent, #000 11%, #000 89%, transparent),
-        linear-gradient(to bottom, transparent, #000 11%, #000 89%, transparent);
-      mask-composite: intersect;
-      box-shadow:
-        0 0 64px 36px rgba(16, 24, 32, 0.45),
-        0 0 96px 28px rgba(139, 92, 246, 0.06);
+      /* 按暗部亮度提取透明通道，去除图标自带底板；Z + LIFE 的原始颜色与形状保持不变。 */
+      filter: url("#splash-logo-bg-key");
+      box-shadow: none;
       transform-origin: center;
       /* 初始稳定展示，缩小动画由 .splash-exit 触发 */
       opacity: 1;
