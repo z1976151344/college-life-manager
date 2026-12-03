@@ -269,19 +269,6 @@
       padding: 12px 10px;
     }
 
-    .reserve-balance {
-      margin: 0 0 8px;
-      font-size: 32px;
-      line-height: 1.2;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .reserve-actions {
-      display: grid;
-      gap: 8px;
-      margin-top: 14px;
-    }
-
     .stats-coverage .stat-value {
       font-size: 16px;
     }
@@ -2451,10 +2438,10 @@
     }
 
     .splash-logo {
-      width: 96px;
-      height: 96px;
+      width: 132px;
+      height: 132px;
       border-radius: 0;
-      /* 使用与 PWA manifest 同一张深色底图的启动图，不额外叠加色块。 */
+      /* 透明 Z+LIFE 字标：没有底色方框，落在任何主题背景上都不会有硬边。 */
       box-shadow: none;
       transform-origin: center;
       opacity: 1;
@@ -2462,20 +2449,16 @@
       will-change: transform, opacity;
     }
 
-    /* 深色主题下，启动图底色与页面基础色一致，但页面叠加了径向渐变。
-       使用 lighten 逐通道融合：底板像素不会覆盖更亮的页面背景，Z + LIFE 前景仍保持原色。
-       只作用于网页开屏；PWA 原生启动图与 manifest 图标保持原文件不变。 */
-    html[data-theme="dark"] .splash-logo {
-      mix-blend-mode: lighten;
-    }
+    /* 字标本身是透明 PNG（无底色块），深浅主题各一张，直接用普通混合即可；
+       不再需要 lighten 融合——那会把辉光压掉一半，也会在浅色底上留脏边。 */
 
 
     /* V7.0：多层柔化方框 —— 与图标同一视觉中心，随关键帧逐层收敛；
      * 仅为低对比度细线，无阴影/霓虹/厚重底色，动画结束随启动层一并移除。 */
     .splash-stage {
       position: relative;
-      width: 96px;
-      height: 96px;
+      width: 132px;
+      height: 132px;
     }
 
     .splash-frame {
@@ -2492,10 +2475,10 @@
       will-change: transform, opacity;
     }
 
-    .splash-frame[data-frame="1"] { width: 128px; height: 128px; border-radius: 26px; border-color: rgba(167, 139, 250, 0.1); }
-    .splash-frame[data-frame="2"] { width: 164px; height: 164px; border-radius: 30px; border-color: rgba(167, 139, 250, 0.08); }
-    .splash-frame[data-frame="3"] { width: 204px; height: 204px; border-radius: 34px; border-color: rgba(167, 139, 250, 0.07); }
-    .splash-frame[data-frame="4"] { width: 248px; height: 248px; border-radius: 38px; border-color: rgba(167, 139, 250, 0.05); }
+    .splash-frame[data-frame="1"] { width: 176px; height: 176px; border-radius: 36px; border-color: rgba(167, 139, 250, 0.1); }
+    .splash-frame[data-frame="2"] { width: 220px; height: 220px; border-radius: 44px; border-color: rgba(167, 139, 250, 0.08); }
+    .splash-frame[data-frame="3"] { width: 268px; height: 268px; border-radius: 53px; border-color: rgba(167, 139, 250, 0.07); }
+    .splash-frame[data-frame="4"] { width: 320px; height: 320px; border-radius: 64px; border-color: rgba(167, 139, 250, 0.05); }
 
     /* V7.0 兜底路径（无 rAF 的极旧环境）：CSS 关键帧实现方框收敛，
      * 与 .splash-exit 的图标/启动层过渡同刻开始。 */
@@ -2610,3 +2593,658 @@
     }
 
   
+    /* ============================================================
+       液态玻璃视觉层（Liquid Glass V7）
+       目标：玻璃表面统一由"半透明基底 + 折射边缘 + 跟随高光"三层构成，
+       代替原先各自定义的渐变。所有规则追加在文件末尾，靠后置覆盖生效，
+       不修改既有布局规则，方便单独回退。
+       ============================================================ */
+    :root {
+      --lg-blur: 24px;
+      --lg-saturate: 1.85;
+      --lg-radius: 22px;
+      --lg-radius-sm: 16px;
+      --lg-surface: rgba(255, 255, 255, 0.5);
+      --lg-surface-strong: rgba(255, 255, 255, 0.72);
+      --lg-tint: rgba(139, 92, 246, 0.1);
+      --lg-tint-2: rgba(56, 189, 248, 0.08);
+      --lg-edge-top: rgba(255, 255, 255, 0.95);
+      --lg-edge-side: rgba(255, 255, 255, 0.4);
+      --lg-edge-bottom: rgba(24, 32, 47, 0.07);
+      --lg-shadow: 0 16px 40px rgba(24, 32, 47, 0.09), 0 2px 8px rgba(24, 32, 47, 0.04);
+      --lg-highlight: radial-gradient(120% 150% at var(--lg-gx, 26%) var(--lg-gy, -20%), rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 62%);
+      --lg-sheen: linear-gradient(118deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 26%, rgba(255, 255, 255, 0) 72%, rgba(255, 255, 255, 0.24) 100%);
+      --lg-press: 0 8px 20px rgba(24, 32, 47, 0.08);
+    }
+
+    html[data-theme="dark"] {
+      --lg-surface: rgba(28, 39, 51, 0.55);
+      --lg-surface-strong: rgba(32, 45, 58, 0.74);
+      --lg-tint: rgba(139, 92, 246, 0.16);
+      --lg-tint-2: rgba(56, 189, 248, 0.1);
+      --lg-edge-top: rgba(214, 232, 248, 0.26);
+      --lg-edge-side: rgba(180, 205, 230, 0.12);
+      --lg-edge-bottom: rgba(0, 0, 0, 0.42);
+      --lg-shadow: 0 18px 44px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.24);
+      --lg-highlight: radial-gradient(120% 150% at var(--lg-gx, 26%) var(--lg-gy, -20%), rgba(198, 224, 255, 0.22), rgba(255, 255, 255, 0) 62%);
+      --lg-sheen: linear-gradient(118deg, rgba(198, 224, 255, 0.16) 0%, rgba(255, 255, 255, 0) 26%, rgba(255, 255, 255, 0) 72%, rgba(160, 205, 255, 0.1) 100%);
+      --lg-press: 0 8px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    /* 背景：两团缓慢漂移的色光，玻璃层才有可折射的东西 */
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      z-index: -1;
+      width: 66vmax;
+      height: 66vmax;
+      border-radius: 50%;
+      pointer-events: none;
+      filter: blur(28px);
+      opacity: 0.55;
+      will-change: transform;
+    }
+
+    body::before {
+      top: -28vmax;
+      left: -22vmax;
+      background: radial-gradient(circle at 40% 40%, rgba(139, 92, 246, 0.5), rgba(139, 92, 246, 0) 62%);
+      animation: lg-drift-a 34s ease-in-out infinite alternate;
+    }
+
+    body::after {
+      right: -26vmax;
+      bottom: -22vmax;
+      background: radial-gradient(circle at 60% 60%, rgba(56, 189, 248, 0.42), rgba(56, 189, 248, 0) 64%);
+      animation: lg-drift-b 42s ease-in-out infinite alternate;
+    }
+
+    html[data-theme="dark"] body::before { opacity: 0.32; }
+    html[data-theme="dark"] body::after { opacity: 0.28; }
+
+    @keyframes lg-drift-a {
+      from { transform: translate3d(0, 0, 0) scale(1); }
+      to   { transform: translate3d(9vmax, 7vmax, 0) scale(1.12); }
+    }
+
+    @keyframes lg-drift-b {
+      from { transform: translate3d(0, 0, 0) scale(1.06); }
+      to   { transform: translate3d(-8vmax, -6vmax, 0) scale(1); }
+    }
+
+    /* 玻璃表面统一配方 */
+    .card,
+    .budget-card,
+    .modal-card,
+    .stat-card,
+    .date-disclosure-summary,
+    .recorded-day-section-toggle {
+      position: relative;
+      isolation: isolate;
+      border: 1px solid var(--lg-edge-side);
+      border-top-color: var(--lg-edge-top);
+      border-bottom-color: var(--lg-edge-bottom);
+      border-radius: var(--lg-radius);
+      background-color: var(--lg-surface);
+      background-image: var(--lg-tint), var(--lg-tint-2);
+      box-shadow: var(--lg-shadow), inset 0 1px 0 var(--lg-edge-top), inset 0 -1px 0 var(--lg-edge-bottom);
+      -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+      backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease, background-color 200ms ease;
+    }
+
+    /* 折射镜面：上方斜向反光 + 指针处径向高光 */
+    .card::before,
+    .budget-card::before,
+    .modal-card::before,
+    .stat-card::before,
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      background-image: var(--lg-sheen), var(--lg-highlight);
+      opacity: 0.85;
+      pointer-events: none;
+      transition: opacity 220ms ease;
+    }
+
+    /* 玻璃厚度：底部内折射暗线，让边缘有"折进去"的感觉 */
+    .card::after,
+    .budget-card::after,
+    .modal-card::after,
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: 1px;
+      z-index: -1;
+      border-radius: calc(var(--lg-radius) - 1px);
+      box-shadow: inset 0 -10px 18px -14px rgba(24, 32, 47, 0.35), inset 0 12px 20px -18px rgba(255, 255, 255, 0.7);
+      pointer-events: none;
+    }
+
+    /* 可按压的玻璃卡片：按下时轻微内陷 */
+    .budget-card:active,
+    .nav-button:active,
+    .secondary-button:active,
+    .primary-button:active,
+    .suggestion-action:active,
+    .category-button:active,
+    .page-entry-button:active {
+      transform: scale(0.985);
+      box-shadow: var(--lg-press), inset 0 1px 0 var(--lg-edge-top);
+    }
+
+    /* Hero：紫调液态玻璃版本 */
+    .hero {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 26px;
+      background-color: #5b21b6;
+      background-image:
+        radial-gradient(120% 120% at 8% 0%, rgba(196, 132, 255, 0.75), rgba(196, 132, 255, 0) 58%),
+        radial-gradient(120% 130% at 96% 8%, rgba(56, 189, 248, 0.42), rgba(56, 189, 248, 0) 56%),
+        linear-gradient(158deg, #7c3aed 0%, #5b21b6 52%, #43188f 100%);
+      box-shadow: 0 22px 48px rgba(76, 29, 149, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      -webkit-backdrop-filter: blur(10px) saturate(1.4);
+      backdrop-filter: blur(10px) saturate(1.4);
+    }
+
+    .hero::before {
+      opacity: 0.7;
+      background-image:
+        linear-gradient(118deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, 0.16) 100%),
+        radial-gradient(90% 120% at var(--lg-gx, 22%) var(--lg-gy, -30%), rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 60%);
+    }
+
+    .hero.negative {
+      background-image:
+        radial-gradient(120% 120% at 10% 0%, rgba(255, 150, 150, 0.5), rgba(255, 150, 150, 0) 58%),
+        linear-gradient(158deg, #dc2626 0%, #b91c1c 55%, #7f1d1d 100%);
+      box-shadow: 0 22px 48px rgba(127, 29, 29, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.34);
+    }
+
+    .hero.warning-yellow {
+      background-image:
+        radial-gradient(120% 120% at 10% 0%, rgba(255, 220, 150, 0.5), rgba(255, 220, 150, 0) 58%),
+        linear-gradient(158deg, #f59e0b 0%, #d97706 55%, #92400e 100%);
+    }
+
+    .hero.warning-orange {
+      background-image:
+        radial-gradient(120% 120% at 10% 0%, rgba(255, 200, 150, 0.5), rgba(255, 200, 150, 0) 58%),
+        linear-gradient(158deg, #fb923c 0%, #ea580c 55%, #9a3412 100%);
+    }
+
+    .hero.warning-red {
+      background-image:
+        radial-gradient(120% 120% at 10% 0%, rgba(255, 160, 160, 0.48), rgba(255, 160, 160, 0) 58%),
+        linear-gradient(158deg, #ef4444 0%, #b91c1c 55%, #7f1d1d 100%);
+    }
+
+    .hero-amount {
+      font-size: 46px;
+      letter-spacing: -1.6px;
+      font-weight: 700;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 26px rgba(24, 8, 60, 0.28);
+    }
+
+    /* 底部导航：整块玻璃 + 滑动胶囊指示器 */
+    .bottom-nav {
+      border: 1px solid var(--lg-edge-side);
+      border-bottom: 0;
+      border-top-color: var(--lg-edge-top);
+      border-radius: 26px 26px 0 0;
+      background-color: var(--lg-surface-strong);
+      background-image: var(--lg-sheen), var(--lg-tint);
+      box-shadow: 0 -14px 40px rgba(16, 24, 32, 0.12), inset 0 1px 0 var(--lg-edge-top);
+      -webkit-backdrop-filter: blur(30px) saturate(1.9);
+      backdrop-filter: blur(30px) saturate(1.9);
+      overflow: hidden;
+    }
+
+    .nav-button {
+      position: relative;
+      z-index: 1;
+      border-radius: 14px;
+      background: transparent;
+      box-shadow: none;
+      transition: color 200ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .nav-button.active {
+      background: transparent;
+      box-shadow: none;
+      color: #ffffff;
+    }
+
+    .nav-indicator {
+      position: absolute;
+      top: 8px;
+      bottom: calc(8px + env(safe-area-inset-bottom));
+      left: 0;
+      z-index: 0;
+      width: 25%;
+      border-radius: 14px;
+      background: linear-gradient(150deg, rgba(139, 92, 246, 0.95), rgba(109, 40, 217, 0.95));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 16px rgba(76, 29, 149, 0.28);
+      transition: transform 320ms cubic-bezier(0.34, 1.4, 0.5, 1), width 240ms ease;
+      pointer-events: none;
+    }
+
+    .nav-indicator::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0) 46%);
+    }
+
+    /* 表单控件玻璃化 */
+    .text-input,
+    .amount-input {
+      border: 1px solid var(--lg-edge-side);
+      border-top-color: var(--lg-edge-top);
+      border-radius: 14px;
+      background-color: var(--lg-surface-strong);
+      background-image: var(--lg-tint-2);
+      box-shadow: inset 0 1px 0 var(--lg-edge-top), 0 2px 8px rgba(24, 32, 47, 0.04);
+      -webkit-backdrop-filter: blur(12px) saturate(1.5);
+      backdrop-filter: blur(12px) saturate(1.5);
+      transition: box-shadow 180ms ease, border-color 180ms ease, background-color 180ms ease;
+    }
+
+    .text-input:focus,
+    .amount-input:focus-within {
+      border-color: rgba(139, 92, 246, 0.55);
+      box-shadow: inset 0 1px 0 var(--lg-edge-top), 0 0 0 4px rgba(139, 92, 246, 0.16);
+    }
+
+    .primary-button {
+      border-radius: 16px;
+      background-image: linear-gradient(150deg, #9d6bff 0%, #7c3aed 40%, #5b21b6 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 12px 26px rgba(76, 29, 149, 0.26);
+    }
+
+    .primary-button:active {
+      transform: scale(0.988);
+      filter: brightness(1.02);
+      box-shadow: inset 0 3px 10px rgba(32, 15, 77, 0.28);
+    }
+
+    .secondary-button {
+      border-radius: 16px;
+      border-color: var(--lg-edge-side);
+      background-color: var(--lg-surface-strong);
+      background-image: var(--lg-tint);
+      box-shadow: inset 0 1px 0 var(--lg-edge-top), 0 4px 14px rgba(24, 32, 47, 0.05);
+      -webkit-backdrop-filter: blur(14px) saturate(1.6);
+      backdrop-filter: blur(14px) saturate(1.6);
+    }
+
+    /* 页面切换：轻上浮淡入，避免硬切 */
+    .page.active {
+      animation: lg-page-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes lg-page-in {
+      from { opacity: 0; transform: translate3d(0, 10px, 0); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    /* 首页卡片逐级入场，制造层次感 */
+    #homePage > * {
+      animation: lg-rise 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    #homePage > *:nth-child(1) { animation-delay: 0ms; }
+    #homePage > *:nth-child(2) { animation-delay: 30ms; }
+    #homePage > *:nth-child(3) { animation-delay: 55ms; }
+    #homePage > *:nth-child(4) { animation-delay: 80ms; }
+    #homePage > *:nth-child(5) { animation-delay: 100ms; }
+    #homePage > *:nth-child(n+6) { animation-delay: 120ms; }
+
+    @keyframes lg-rise {
+      from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.995); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    /* 金额数字跳动时不做位移，只做亮度 */
+    .hero-amount.is-updating,
+    .hero-suggested-value.is-updating {
+      opacity: 0.72;
+      transition: opacity 90ms ease;
+    }
+
+    /* 状态徽章玻璃化 */
+    .budget-card-status,
+    .badge {
+      border: 1px solid rgba(255, 255, 255, 0.5);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+    }
+
+    /* 深色模式下的玻璃层次 */
+    html[data-theme="dark"] .card,
+    html[data-theme="dark"] .budget-card,
+    html[data-theme="dark"] .modal-card,
+    html[data-theme="dark"] .stat-card {
+      border-top-color: var(--lg-edge-top);
+      box-shadow: var(--lg-shadow), inset 0 1px 0 var(--lg-edge-top);
+    }
+
+    html[data-theme="dark"] .bottom-nav {
+      background-color: var(--lg-surface-strong);
+      background-image: var(--lg-sheen), var(--lg-tint);
+    }
+
+    html[data-theme="dark"] .nav-button.active {
+      color: #ffffff;
+    }
+
+    /* 低动效 / 低透明度偏好 */
+    @media (prefers-reduced-motion: reduce) {
+      body::before,
+      body::after,
+      .page.active,
+      #homePage > * {
+        animation: none;
+      }
+
+      .nav-indicator {
+        transition: none;
+      }
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      .card,
+      .budget-card,
+      .modal-card,
+      .stat-card,
+      .bottom-nav,
+      .text-input,
+      .amount-input,
+      .secondary-button {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        background-color: var(--card);
+        background-image: none;
+      }
+
+      html[data-theme="dark"] .card,
+      html[data-theme="dark"] .budget-card,
+      html[data-theme="dark"] .modal-card,
+      html[data-theme="dark"] .stat-card,
+      html[data-theme="dark"] .bottom-nav {
+        background-color: var(--deep-card);
+        background-image: none;
+      }
+
+      body::before,
+      body::after {
+        display: none;
+      }
+    }
+
+    /* 指针跟随高光只在有悬停能力的设备上启用，触摸端保持静态高光 */
+    @media (hover: hover) and (pointer: fine) {
+      .card:hover,
+      .budget-card:hover,
+      .modal-card:hover {
+        box-shadow: var(--lg-shadow), inset 0 1px 0 var(--lg-edge-top), 0 0 0 1px rgba(139, 92, 246, 0.08);
+      }
+    }
+
+    /* ============================================================
+       交互细节层（随液态玻璃一起交付）
+       ============================================================ */
+
+    /* 折叠卡片：统一右侧展开箭头，点击区域更大 */
+    .collapsible-card > summary,
+    .daily-card > summary,
+    .health-score-card > summary {
+      min-height: 44px;
+      padding-right: 22px;
+      position: relative;
+    }
+
+    .collapsible-card > summary::after,
+    .daily-card > summary::after,
+    .health-score-card > summary::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      right: 2px;
+      width: 8px;
+      height: 8px;
+      margin-top: -6px;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      border-radius: 1px;
+      opacity: 0.55;
+      transform: rotate(45deg);
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+    }
+
+    .collapsible-card[open] > summary::after,
+    .daily-card[open] > summary::after,
+    .health-score-card[open] > summary::after {
+      transform: rotate(-135deg);
+      opacity: 0.8;
+    }
+
+    /* 提示条：改成玻璃胶囊，不再是一块纯黑 */
+    .toast {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background-color: rgba(17, 24, 39, 0.86);
+      background-image: linear-gradient(150deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 46%);
+      box-shadow: 0 14px 34px rgba(8, 12, 20, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      -webkit-backdrop-filter: blur(18px) saturate(1.6);
+      backdrop-filter: blur(18px) saturate(1.6);
+    }
+
+    .toast.show {
+      animation: lg-toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes lg-toast-in {
+      from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.98); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    /* 空状态：留白更明确，不用一句灰字 */
+    .empty-records {
+      padding: 18px 12px;
+      border: 1px dashed rgba(139, 92, 246, 0.28);
+      border-radius: 14px;
+      background: rgba(139, 92, 246, 0.05);
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+      text-align: center;
+    }
+
+    html[data-theme="dark"] .empty-records {
+      border-color: rgba(139, 92, 246, 0.34);
+      background: rgba(139, 92, 246, 0.1);
+    }
+
+    /* 记账页金额输入：这是最高频的输入，放大一档 */
+    #amountInput {
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .amount-input .currency {
+      font-size: 24px;
+      font-weight: 700;
+      opacity: 0.72;
+    }
+
+    /* 列表项与分类按钮按压反馈 */
+    .record-item,
+    .history-item,
+    .category-button,
+    .quick-note-button,
+    .stat-card,
+    .ranking-bar {
+      transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    .record-item:active,
+    .history-item:active,
+    .stat-card:active {
+      transform: scale(0.992);
+    }
+
+    .category-button {
+      border: 1px solid var(--lg-edge-side);
+      border-top-color: var(--lg-edge-top);
+      border-radius: 14px;
+      background-color: var(--lg-surface-strong);
+      background-image: var(--lg-tint-2);
+      box-shadow: inset 0 1px 0 var(--lg-edge-top), 0 2px 6px rgba(24, 32, 47, 0.04);
+      color: var(--text);
+      font-weight: 600;
+      -webkit-backdrop-filter: blur(10px) saturate(1.4);
+      backdrop-filter: blur(10px) saturate(1.4);
+    }
+
+    .category-button.selected {
+      border-color: rgba(139, 92, 246, 0.5);
+      background-image: linear-gradient(150deg, rgba(157, 107, 255, 0.24), rgba(109, 40, 217, 0.16));
+      color: var(--blue-dark);
+      font-weight: 700;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.66), 0 8px 18px rgba(76, 29, 149, 0.14);
+    }
+
+    html[data-theme="dark"] .category-button {
+      color: var(--deep-text);
+    }
+
+    html[data-theme="dark"] .category-button.selected {
+      border-color: rgba(167, 139, 250, 0.6);
+      background-image: linear-gradient(150deg, rgba(157, 107, 255, 0.34), rgba(76, 29, 149, 0.3));
+      color: #ede9fe;
+    }
+
+    /* 快速记账按钮：底部悬浮感 */
+    .home-quick-button {
+      border-radius: 18px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 16px 32px rgba(76, 29, 149, 0.3);
+    }
+
+    /* 滚动与触摸细节 */
+    html {
+      -webkit-tap-highlight-color: transparent;
+      scroll-behavior: smooth;
+    }
+
+    button,
+    .nav-button,
+    .category-button,
+    summary {
+      -webkit-user-select: none;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .toast.show { animation: none; }
+    }
+
+    /* 概览并入最近消费卡后的排版 */
+    .overview-inline {
+      margin-bottom: 14px;
+    }
+
+    .overview-inline .overview-item {
+      border: 1px solid var(--lg-edge-side);
+      border-top-color: var(--lg-edge-top);
+      border-radius: 14px;
+      background-color: var(--lg-surface);
+      background-image: var(--lg-tint-2);
+      box-shadow: inset 0 1px 0 var(--lg-edge-top);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+    }
+
+    .overview-hint {
+      margin: 0;
+      font-size: 12px;
+    }
+
+    .collapsible-card > summary h2 {
+      margin: 0;
+      font-size: 17px;
+    }
+
+    html[data-theme="dark"] .overview-inline .overview-item {
+      background-color: var(--lg-surface);
+      background-image: var(--lg-tint-2);
+    }
+
+    /* ---------- 顶部抬头：粘性玻璃条 ---------- */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 8;
+      margin: 0 -16px 12px;
+      padding: env(safe-area-inset-top, 0px) 16px 10px;
+      background-image: linear-gradient(180deg, rgba(243, 245, 249, 0.94) 0%, rgba(243, 245, 249, 0.78) 66%, rgba(243, 245, 249, 0) 100%);
+      -webkit-backdrop-filter: blur(14px) saturate(1.5);
+      backdrop-filter: blur(14px) saturate(1.5);
+      transition: background-color 200ms ease;
+    }
+
+    .app-header h1 {
+      margin: 0;
+      font-size: 26px;
+      letter-spacing: -0.4px;
+    }
+
+    .app-header .eyebrow {
+      margin-bottom: 2px;
+      letter-spacing: 0.06em;
+      text-transform: none;
+    }
+
+    html[data-theme="dark"] .app-header {
+      background-image: linear-gradient(180deg, rgba(16, 24, 32, 0.94) 0%, rgba(16, 24, 32, 0.78) 66%, rgba(16, 24, 32, 0) 100%);
+    }
+
+    .install-button {
+      border-color: rgba(139, 92, 246, 0.35);
+      border-radius: 14px;
+      background-color: var(--lg-surface-strong);
+      background-image: var(--lg-tint);
+      box-shadow: inset 0 1px 0 var(--lg-edge-top), 0 6px 16px rgba(76, 29, 149, 0.1);
+      -webkit-backdrop-filter: blur(12px) saturate(1.5);
+      backdrop-filter: blur(12px) saturate(1.5);
+    }
+
+    /* ---------- Hero 状态提示做成胶囊，不再是一行裸文 ---------- */
+    .hero-warning:not(:empty) {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 12px;
+      padding: 5px 13px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 999px;
+      background-color: rgba(255, 255, 255, 0.18);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(8px);
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.4;
+    }

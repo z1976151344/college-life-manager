@@ -57,8 +57,7 @@ def main():
                                     "lib", "python3.12", "site-packages"))
     from playwright.sync_api import sync_playwright
     pages = [("homePage", None), ("recordPage", "recordPage"),
-             ("budgetPage", "budgetPage"), ("statsPage", "statsPage"),
-             ("reservePage", None)]
+             ("budgetPage", "budgetPage"), ("statsPage", "statsPage")]
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.path.expanduser(
             "~/.cache/ms-playwright/chromium-1255/chrome-linux/chrome"),
@@ -92,11 +91,6 @@ def main():
                 for name, nav in pages:
                     if nav:
                         page.click('.nav-button[data-page="%s"]' % nav)
-                        page.wait_for_timeout(400)
-                    elif name == "reservePage":
-                        page.click('.nav-button[data-page="homePage"]')
-                        page.wait_for_timeout(300)
-                        page.click("#openReserveButton")
                         page.wait_for_timeout(400)
                     ov = page.evaluate(
                         "()=>({sw: document.documentElement.scrollWidth,"

@@ -186,9 +186,16 @@ def main():
         check("W2_new_home_no_reserve_display",
               page.evaluate("()=>!document.querySelector('#fundReserveBalance')"
                             " && !document.querySelector('#fundReserveTarget')"))
-        check("W2_reserve_entry_kept",
-              page.evaluate("()=>!!document.querySelector('#openReserveButton')"),
-              "sole entry to retained reservePage must survive")
+        check("W2_reserve_feature_removed",
+              page.evaluate("()=>!document.querySelector('#openReserveButton')"
+                            " && !document.querySelector('#reservePage')"
+                            " && !document.querySelector('#emergencyReserveInput')"),
+              "reserve page and its entry must be gone")
+        check("W2_legacy_ledger_backed_up",
+              page.evaluate("()=>{try{return !!localStorage.getItem("
+                            "'collegeLifeFundLedgerV1BackupBeforeReserveRemoval')"
+                            " && localStorage.getItem('collegeLifeFundLedgerV1')===null;}"
+                            "catch(e){return false;}}"))
         n_exp = page.evaluate(
             "()=>{try{return JSON.parse(localStorage.getItem("
             "'collegeLifeExpensesV1')||'[]').length;}catch(e){return -1;}}")

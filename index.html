@@ -31,7 +31,7 @@
   </script>
   <link rel="stylesheet" href="./styles.css"></head>
 <body>
-  <!-- 启动品牌展示（静态，无过渡动画）：正式图标确定后只需替换此图标资源与 SPLASH_CONFIG 停留时长 -->
+  <!-- 启动品牌展示：透明 Z+LIFE 字标，直接浮在页面背景上，不再叠一张带底色的方形图 -->
   <div class="splash-screen" id="splashScreen" aria-hidden="true">
     <div class="splash-content">
       <div class="splash-stage">
@@ -39,8 +39,19 @@
         <span class="splash-frame" data-frame="2"></span>
         <span class="splash-frame" data-frame="3"></span>
         <span class="splash-frame" data-frame="4"></span>
-        <!-- 与 PWA manifest 共用深蓝黑背景版 Z + LIFE 图标，系统启动页与网页开屏保持一致。 -->
-      <img class="splash-logo" id="splashLogo" src="./icons/icon-splash-violet-512.png"  width="96" height="96" alt="">
+        <img class="splash-logo" id="splashLogo" src="./icons/splash-lockup-dark-512.png" width="132" height="132" alt="">
+        <script>
+          // 字标按当前主题切换（深色底亮字 / 浅色底深字），在首帧前决定，不会闪。
+          (function () {
+            try {
+              var logo = document.getElementById("splashLogo");
+              var dark = document.documentElement.getAttribute("data-theme") === "dark";
+              logo.src = dark
+                ? "./icons/splash-lockup-dark-512.png"
+                : "./icons/splash-lockup-light-512.png";
+            } catch (error) {}
+          })();
+        </script>
       </div>
     </div>
   </div>
@@ -76,9 +87,8 @@
             <div><span>已记录消费</span><strong id="fundSpent">¥0.00</strong></div>
             <div><span>应急支出预算</span><strong id="fundEmergency">¥0.00</strong></div>
           </div>
-          <p class="section-caption" id="fundBasis">可支配资金 = 月生活费 + 本月实际划转净额 − 由生活费支付的消费。分类预算与储备目标不预先扣除。</p>
+          <p class="section-caption" id="fundBasis">可支配资金 = 月生活费 − 本月已记录消费。分类预算不预先扣除。</p>
         </details>
-        <button class="secondary-button page-entry-button" type="button" id="openReserveButton">应急储备与划转</button>
 
         <section class="card daily-card" aria-labelledby="dailyDiningTitle">
           <div class="card-title-row"><h2 id="dailyDiningTitle">🍚 今日餐饮预算</h2><span class="budget-card-status green" id="dailyDiningStatus">正常</span></div>
@@ -146,10 +156,10 @@
           </article>
         </div>
 
-        <section class="card" aria-labelledby="healthTitle">
-          <div class="card-title-row"><h2 id="healthTitle">预算健康度</h2></div>
+        <details class="card collapsible-card" aria-labelledby="healthTitle">
+          <summary><h2 id="healthTitle">预算健康度</h2></summary>
           <div class="health-list" id="budgetHealthList"></div>
-        </section>
+        </details>
 
         <section class="card" aria-labelledby="smartReminderTitle">
           <div class="card-title-row"><h2 id="smartReminderTitle">💡 智能提醒</h2></div>
@@ -158,17 +168,13 @@
           <p class="holiday-reminder" id="holidayReminder" hidden></p>
         </section>
 
-        <section class="card" aria-labelledby="overviewTitle">
-          <div class="card-title-row"><h2 id="overviewTitle">今日概览</h2></div>
-          <div class="overview-grid">
+        <section class="card" aria-labelledby="homeRecentTitle">
+          <div class="card-title-row"><h2 id="homeRecentTitle">📝 最近消费</h2><span class="section-caption overview-hint" id="overviewTitle">今日 · 本周 · 本月</span></div>
+          <div class="overview-grid overview-inline">
             <div class="overview-item"><span class="overview-label">今日消费</span><strong class="overview-value" id="homeTodaySpent">尚未记录</strong></div>
             <div class="overview-item"><span class="overview-label">本周消费</span><strong class="overview-value" id="homeWeekSpent">尚未记录</strong></div>
             <div class="overview-item"><span class="overview-label">本月消费</span><strong class="overview-value" id="homeMonthSpent">暂无记录</strong></div>
           </div>
-        </section>
-
-        <section class="card" aria-labelledby="homeRecentTitle">
-          <div class="card-title-row"><h2 id="homeRecentTitle">📝 最近消费</h2></div>
           <div class="record-list" id="homeRecentRecords"></div>
         </section>
 
@@ -375,24 +381,6 @@
               </div>
             </div>
 
-            <div class="form-group">
-              <label class="form-label" for="emergencyReserveInput">应急储备目标</label>
-              <div class="amount-input">
-                <span class="currency" aria-hidden="true">¥</span>
-                <input
-                  id="emergencyReserveInput"
-                  name="emergencyReserve"
-                  data-setting="emergencyReserve"
-                  type="number"
-                  inputmode="decimal"
-                  min="0"
-                  step="0.01"
-                  placeholder="0.00"
-                  autocomplete="off"
-                >
-              </div>
-              <p class="section-caption">这是储备目标，不是已经存入的余额。旧目标不会自动转成资产。</p>
-            </div>
 
             <div class="form-group">
               <label class="form-label" for="nonmealBudgetInput">非正餐预算</label>
@@ -431,7 +419,7 @@
             </div>
           </form>
 
-          <p class="hint">修改后自动保存。应急支出预算单独统计，不参与可消费预算公式；应急储备目标用于安全管控提示。</p>
+          <p class="hint">修改后自动保存。应急支出预算单独统计，不参与可消费预算公式。</p>
         </section>
 
         <section class="card" aria-labelledby="themeTitle">
@@ -699,67 +687,6 @@
         </section>
       </section>
 
-      <section class="page" id="reservePage" aria-labelledby="reserveTitle">
-        <div class="page-title">
-          <h2 id="reserveTitle">资金账户</h2>
-          <p>储备余额只由流水累加。改目标不会改变余额。</p>
-        </div>
-        <button class="secondary-button page-return-button" type="button" id="backFromReserveButton">返回首页</button>
-
-        <section class="card" aria-labelledby="reserveOverviewTitle">
-          <div class="card-title-row"><h2 id="reserveOverviewTitle">应急储备</h2></div>
-          <p class="reserve-balance" id="reserveBalance">¥0.00</p>
-          <div class="fund-breakdown">
-            <div><span>储备目标</span><strong id="reserveTarget">¥0.00</strong></div>
-            <div><span>目标完成</span><strong id="reserveProgress">尚未设置目标</strong></div>
-            <div><span>累计存入</span><strong id="reserveDeposited">¥0.00</strong></div>
-            <div><span>累计取出</span><strong id="reserveWithdrawn">¥0.00</strong></div>
-          </div>
-          <p class="section-caption" id="reserveNotice">已保存的储备目标不会自动变成余额。</p>
-        </section>
-
-        <section class="card" aria-labelledby="reserveOpsTitle">
-          <div class="card-title-row"><h2 id="reserveOpsTitle">资金操作</h2></div>
-          <form id="reserveDepositForm" class="reserve-actions">
-            <label class="form-label" for="reserveDepositAmount">外部资金存入储备</label>
-            <input class="text-input" id="reserveDepositAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="金额">
-            <input class="text-input" id="reserveDepositNote" type="text" maxlength="50" placeholder="来源，例如家长转入">
-            <button class="primary-button" type="submit">存入储备</button>
-          </form>
-          <form id="reserveTransferForm" class="reserve-actions">
-            <label class="form-label" for="reserveTransferAmount">生活费划入储备</label>
-            <input class="text-input" id="reserveTransferAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="金额">
-            <button class="primary-button" type="submit">从生活费划入</button>
-          </form>
-          <form id="reserveWithdrawForm" class="reserve-actions">
-            <label class="form-label" for="reserveWithdrawAmount">储备转回生活费</label>
-            <input class="text-input" id="reserveWithdrawAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="金额">
-            <button class="primary-button" type="submit">转回生活费</button>
-          </form>
-          <form id="reserveSpendForm" class="reserve-actions">
-            <label class="form-label" for="reserveSpendAmount">用储备支付应急消费</label>
-            <input class="text-input" id="reserveSpendAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="金额">
-            <label class="sr-only" for="reserveSpendSubcategory">应急子类</label>
-            <select class="text-input" id="reserveSpendSubcategory"></select>
-            <input class="text-input" id="reserveSpendNote" type="text" maxlength="50" placeholder="备注">
-            <button class="primary-button" id="reserveSpendSubmit" type="submit">确认支付</button>
-          </form>
-        </section>
-
-        <section class="card" aria-labelledby="reserveLedgerTitle">
-          <div class="card-title-row"><h2 id="reserveLedgerTitle">资金流水</h2></div>
-          <label class="form-label" for="reserveFilter">筛选</label>
-          <select class="text-input" id="reserveFilter">
-            <option value="">全部</option>
-            <option value="存入">存入</option>
-            <option value="取出">取出</option>
-            <option value="资金划转">资金划转</option>
-            <option value="用于应急消费">用于应急消费</option>
-            <option value="历史数据调整">历史数据调整</option>
-          </select>
-          <div class="history-list" id="reserveLedger"></div>
-        </section>
-      </section>
     </main>
   </div>
 

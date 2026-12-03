@@ -819,91 +819,71 @@ async function main() {
     await assistantContext.close();
 
     const fundContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const todayKey = dateKey(new Date());
+    const legacyLedger = JSON.stringify({
+      version: 1,
+      entries: [
+        { id: 'f1', amount: 500, type: '存入', source: 'external', destination: 'reserve', date: todayKey, note: '家长转入' },
+        { id: 'f2', amount: 100, type: '资金划转', source: 'living', destination: 'reserve', date: todayKey, note: '' },
+        { id: 'f3', amount: 30, type: '用于应急消费', source: 'reserve', destination: 'expense', expenseId: 'e-legacy', date: todayKey, note: '' }
+      ]
+    });
     const fundPage = await openApp(fundContext, {
       collegeLifeBudgetSettingsV2: JSON.stringify(Object.assign({}, baseSettings, { living: 2000, emergencyReserve: 500 })),
-      collegeLifeExpensesV1: JSON.stringify([])
+      collegeLifeFundLedgerV1: legacyLedger,
+      collegeLifeExpensesV1: JSON.stringify([
+        { id: 'e-legacy', amount: 30, category: '应急支出', subcategory: '就医购药', date: todayKey, note: '', createdAt: '', funding: 'reserve' }
+      ])
     }, false);
     await fundPage.evaluate(() => document.getElementById('splashScreen')?.remove());
-    const initialFunds = await fundPage.evaluate(() => ({
-      reserve: document.getElementById('reserveBalance')?.textContent || '',
-      savingsGone: !document.getElementById('fundSavingsActual') && !document.getElementById('fundSavings'),
+    const reserveRemoved = await fundPage.evaluate(() => ({
+      button: !!document.getElementById('openReserveButton'),
+      page: !!document.getElementById('reservePage'),
+      input: !!document.getElementById('emergencyReserveInput'),
+      backup: !!localStorage.getItem('collegeLifeFundLedgerV1BackupBeforeReserveRemoval'),
+      ledgerKey: localStorage.getItem('collegeLifeFundLedgerV1'),
+      summary: JSON.parse(localStorage.getItem('collegeLifeReserveRemovalV1') || 'null'),
       available: document.getElementById('disposableRemaining')?.textContent || '',
-      ledger: JSON.parse(localStorage.getItem('collegeLifeFundLedgerV1') || 'null')
+      emergencyUsed: document.getElementById('unexpectedBudgetUsed')?.textContent || ''
     }));
-    check('reserve_target_is_not_opening_balance', initialFunds.reserve.includes('0.00') && initialFunds.savingsGone && initialFunds.available.includes('2000.00') && initialFunds.ledger && initialFunds.ledger.version === 1 && initialFunds.ledger.entries.length === 0, JSON.stringify(initialFunds));
+    check('reserve_feature_is_removed', !reserveRemoved.button && !reserveRemoved.page && !reserveRemoved.input, JSON.stringify(reserveRemoved));
+    check('legacy_ledger_backed_up_once', reserveRemoved.backup && reserveRemoved.ledgerKey === null && reserveRemoved.summary && reserveRemoved.summary.legacyReserveBalance === 570 && reserveRemoved.summary.reserveFundedCount === 1, JSON.stringify(reserveRemoved.summary));
+    check('legacy_reserve_spend_counts_in_living_cash', reserveRemoved.available.includes('1970.00') && reserveRemoved.emergencyUsed.includes('30.00'), JSON.stringify(reserveRemoved));
+    const summaryBeforeReload = reserveRemoved.summary;
     await fundPage.reload({ waitUntil: 'domcontentloaded' });
     await fundPage.waitForFunction(() => document.querySelector('.page.active') !== null);
     await fundPage.evaluate(() => document.getElementById('splashScreen')?.remove());
-    const reloadedLedger = await fundPage.evaluate(() => ({
-      ledger: JSON.parse(localStorage.getItem('collegeLifeFundLedgerV1') || 'null'),
-      reserve: document.getElementById('reserveBalance')?.textContent || ''
+    const afterReload = await fundPage.evaluate(() => ({
+      backup: !!localStorage.getItem('collegeLifeFundLedgerV1BackupBeforeReserveRemoval'),
+      ledgerKey: localStorage.getItem('collegeLifeFundLedgerV1'),
+      summary: JSON.parse(localStorage.getItem('collegeLifeReserveRemovalV1') || 'null'),
+      available: document.getElementById('disposableRemaining')?.textContent || ''
     }));
-    check('fund_migration_is_not_repeated', reloadedLedger.ledger && reloadedLedger.ledger.entries.length === 0 && reloadedLedger.reserve.includes('0.00'), JSON.stringify(reloadedLedger));
-    await fundPage.locator('#openReserveButton').click();
-    await fundPage.locator('#reserveTransferAmount').fill('200');
-    await fundPage.locator('#reserveTransferForm button[type="submit"]').click();
-    await fundPage.locator('#reserveWithdrawAmount').fill('100');
-    await fundPage.locator('#reserveWithdrawForm button[type="submit"]').click();
-    const afterTransfer = await fundPage.evaluate(() => ({
-      reserve: document.getElementById('reserveBalance').textContent,
-      available: document.getElementById('disposableRemaining').textContent,
-      expenses: JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]').length
-    }));
-    check('living_transfer_moves_cash_without_spending', afterTransfer.reserve.includes('100.00') && afterTransfer.available.includes('1900.00') && afterTransfer.expenses === 0, JSON.stringify(afterTransfer));
-    const duplicateSpend = await fundPage.evaluate(() => {
-      const form = document.getElementById('reserveSpendForm');
-      const originalReset = form.reset.bind(form);
-      form.reset = () => {};
-      document.getElementById('reserveSpendAmount').value = '40';
-      document.getElementById('reserveSpendSubcategory').value = '就医购药';
-      form.requestSubmit();
-      const afterFirst = JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]');
-      form.requestSubmit();
-      const afterSecond = JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]');
-      form.reset = originalReset;
-      return {
-        first: afterFirst.length,
-        second: afterSecond.length,
-        funding: afterFirst.map((item) => item.funding),
-        reserveEntries: JSON.parse(localStorage.getItem('collegeLifeFundLedgerV1') || '{"entries":[]}').entries.filter((entry) => entry.type === '用于应急消费').length
-      };
-    });
-    check('reserve_payment_is_one_expense_and_not_duplicated', duplicateSpend.first === 1 && duplicateSpend.second === 1 && duplicateSpend.funding[0] === 'reserve' && duplicateSpend.reserveEntries === 1, JSON.stringify(duplicateSpend));
-    const afterReservePay = await fundPage.evaluate(() => ({
-      reserve: document.getElementById('reserveBalance').textContent,
-      available: document.getElementById('disposableRemaining').textContent,
-      emergency: document.getElementById('unexpectedBudgetUsed')?.textContent || ''
-    }));
-    check('reserve_payment_does_not_reduce_ordinary_cash_twice', afterReservePay.reserve.includes('60.00') && afterReservePay.available.includes('1900.00') && afterReservePay.emergency.includes('40.00'), JSON.stringify(afterReservePay));
-    await fundPage.locator('#reserveDepositAmount').fill('200');
-    await fundPage.locator('#reserveDepositNote').fill('家长转入');
-    await fundPage.locator('#reserveDepositForm button[type="submit"]').click();
-    const afterExternal = await fundPage.evaluate(() => ({
-      reserve: document.getElementById('reserveBalance').textContent,
-      available: document.getElementById('disposableRemaining').textContent,
-      note: document.getElementById('reserveLedger').innerText
-    }));
-    check('external_deposit_increases_reserve_not_income_pool', afterExternal.reserve.includes('260.00') && afterExternal.available.includes('1900.00') && afterExternal.note.includes('家长转入'), JSON.stringify(afterExternal));
-    await fundPage.locator('#reserveWithdrawAmount').fill('9999');
-    await fundPage.locator('#reserveWithdrawForm button[type="submit"]').click();
-    const rejected = await fundPage.evaluate(() => document.getElementById('reserveBalance').textContent);
-    check('insufficient_reserve_withdrawal_is_rejected', rejected.includes('260.00'), rejected);
+    check('reserve_migration_is_not_repeated', afterReload.backup && afterReload.ledgerKey === null && afterReload.summary && afterReload.summary.time === summaryBeforeReload.time && afterReload.available.includes('1970.00'), JSON.stringify(afterReload));
     await clickIfPresent(fundPage, '.nav-button[data-page="recordPage"]');
     await clickIfPresent(fundPage, '[data-category="应急支出"]');
     await clickIfPresent(fundPage, '[data-subcategory="就医购药"]');
-    await fundPage.locator('#amountInput').fill('30');
+    await fundPage.locator('#amountInput').fill('40');
     await fundPage.locator('#expenseForm button[type="submit"]').click();
-    const ordinaryEmergency = await fundPage.evaluate(() => {
+    const afterReservePay = await fundPage.evaluate(() => {
       const expenses = JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]');
-      const livingEmergency = expenses.filter((item) => item.funding !== 'reserve' && item.category === '应急支出');
       return {
-        reserve: document.getElementById('reserveBalance').textContent,
+        count: expenses.length,
+        fundingFields: expenses.filter((item) => 'funding' in item).length,
         available: document.getElementById('disposableRemaining').textContent,
-        livingEmergency: livingEmergency.length,
-        livingAmount: livingEmergency[0] ? livingEmergency[0].amount : 0
+        emergencyUsed: document.getElementById('unexpectedBudgetUsed').textContent,
+        emergencyRemaining: document.getElementById('unexpectedBudgetRemaining').textContent
       };
     });
-    check('living_emergency_spend_keeps_reserve_balance', ordinaryEmergency.livingEmergency === 1 && ordinaryEmergency.livingAmount === 30 && ordinaryEmergency.reserve.includes('260.00') && ordinaryEmergency.available.includes('1870.00'), JSON.stringify(ordinaryEmergency));
+    check('emergency_spend_reduces_living_cash_once', afterReservePay.count === 2 && afterReservePay.fundingFields === 0 && afterReservePay.available.includes('1930.00') && afterReservePay.emergencyUsed.includes('70.00') && afterReservePay.emergencyRemaining.includes('30.00'), JSON.stringify(afterReservePay));
+    await clickIfPresent(fundPage, '.nav-button[data-page="budgetPage"]');
+    await fundPage.locator('#unexpectedBudgetInput').fill('300');
+    await fundPage.locator('#unexpectedBudgetInput').dispatchEvent('change');
+    const emergencyBudgetSaved = await fundPage.evaluate(() => ({
+      settings: JSON.parse(localStorage.getItem('collegeLifeBudgetSettingsV2') || '{}'),
+      remaining: document.getElementById('unexpectedBudgetRemaining')?.textContent || ''
+    }));
+    check('emergency_budget_is_editable_like_other_budgets', emergencyBudgetSaved.settings.unexpected === 300 && !('emergencyReserve' in emergencyBudgetSaved.settings), JSON.stringify(emergencyBudgetSaved));
     await fundContext.close();
 
     const analysisContext = await browser.newContext({ viewport: { width: 390, height: 844 } });

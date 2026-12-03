@@ -10,8 +10,7 @@
         entertainment: 80,
         unexpected: 200,
         nonmeal: 150,
-        dailyDining: 35,
-        emergencyReserve: 0
+        dailyDining: 35
       };
       var LEGACY_BUDGET_KEY = "collegeLifeBudgetV1";
       var BUDGET_SETTINGS_KEY = "collegeLifeBudgetSettingsV2";
@@ -20,16 +19,15 @@
       var REVIEW_KEY = "collegeLifeReviewHistoryV1";
       var LEGACY_SUMMARY_KEY = "collegeLifeSummaryV1";
       var FUND_LEDGER_KEY = "collegeLifeFundLedgerV1";
-      /* 储蓄业务已删除（见 migrateSavingsRemoval）：旧储蓄流水在首次加载时
-       * 从 fundLedger 剥离，原账本整体备份到 FUND_LEDGER_SAVINGS_BACKUP_KEY，
-       * 迁移记录写到 SAVINGS_REMOVAL_KEY；应急储备流水全部保留。 */
-      var FUND_LEDGER_SAVINGS_BACKUP_KEY = "collegeLifeFundLedgerV1BackupBeforeSavingsRemoval";
-      var SAVINGS_REMOVAL_KEY = "collegeLifeSavingsRemovalV1";
+      /* 应急储备业务已删除（见 migrateReserveRemoval）：旧资金账本在首次启动时
+       * 整本备份到 FUND_LEDGER_RESERVE_BACKUP_KEY，摘要写到 RESERVE_REMOVAL_KEY，
+       * 原键随后移除。备份键只读不写，保留回滚可能。 */
+      var FUND_LEDGER_RESERVE_BACKUP_KEY = "collegeLifeFundLedgerV1BackupBeforeReserveRemoval";
+      var RESERVE_REMOVAL_KEY = "collegeLifeReserveRemovalV1";
       try {
         window.localStorage.removeItem(LEGACY_SUMMARY_KEY);
       } catch (error) {}
       var UNEXPECTED_CATEGORY = "应急支出";
-      var LEGACY_EMERGENCY_CATEGORY = "意外支出";
       var FIXED_CATEGORY = "固定支出";
       var NONMEAL_CATEGORY = "非正餐";
       var CATEGORY_TREE = {
@@ -40,7 +38,6 @@
         "固定支出": ["话费", "校园网", "水电", "交通出行", "洗衣", "日用品", "个人护理", "服饰鞋包", "数码配件", "宿舍用品", "打印", "会员", "月卡", "其他固定支出"],
         "应急支出": ["突发维修", "就医购药", "紧急出行", "补办证件", "紧急损失", "临时支出", "其他"]
       };
-      var CATEGORY_NAMES = Object.keys(CATEGORY_TREE);
       var STATS_CATEGORY_NAMES = Object.keys(CATEGORY_TREE);
       var LEGACY_CATEGORY_MAP = {
         "早餐": "正餐", "午餐": "正餐", "晚餐": "正餐",
@@ -51,24 +48,6 @@
         "医疗健康": "应急支出", "应急支出": "应急支出", "意外支出": "应急支出",
         "固定支出": "固定支出", "水电热水": "固定支出", "话费": "固定支出"
       };
-      var CHART_COLORS = [
-        "#2563eb", "#3b82f6", "#60a5fa", "#93c5fd",
-        "#1d4ed8", "#0ea5e9", "#7dd3fc", "#38bdf8",
-        "#6366f1", "#a5b4fc", "#818cf8"
-      ];
-      /* V6.8：深色主题下使用更高亮度的分类色，保证深色卡片上数据系列可区分；
-       * 同一主题内各页面颜色保持一致（浅色模式仍使用 CHART_COLORS）。 */
-      var CHART_COLORS_DARK = [
-        "#42d6e8", "#60a5fa", "#34d399", "#fbbf24",
-        "#f472b6", "#a78bfa", "#fb923c", "#4ade80",
-        "#22d3ee", "#f87171", "#c4b5fd"
-      ];
-      function getChartColors() {
-        return document.documentElement.getAttribute("data-theme") === "dark"
-          ? CHART_COLORS_DARK
-          : CHART_COLORS;
-      }
-
       /* ---------- 页面元素 ---------- */
       var elements = {
         monthLabel: document.getElementById("monthLabel"),
@@ -147,8 +126,6 @@
       var state = {
         settings: Object.assign({}, DEFAULT_BUDGET_SETTINGS),
         expenses: [],
-        fundLedger: { version: 1, entries: [] },
-        reserveSpendToken: "",
         selectedCategory: "",
         selectedSubcategory: "",
         theme: "system",
@@ -283,11 +260,6 @@
             parsed.dailyDining,
             DEFAULT_BUDGET_SETTINGS.dailyDining,
             true
-          ),
-          emergencyReserve: parseBudgetValue(
-            parsed.emergencyReserve,
-            DEFAULT_BUDGET_SETTINGS.emergencyReserve,
-            true
           )
         };
       }
@@ -390,8 +362,7 @@
                 satisfaction: typeof item.satisfaction === "string" ? item.satisfaction : "",
                 date: item.date,
                 note: typeof item.note === "string" ? item.note : "",
-                createdAt: item.createdAt || "",
-                funding: item.funding === "reserve" ? "reserve" : "living"
+                createdAt: item.createdAt || ""
               };
             });
         } catch (error) {
@@ -410,275 +381,71 @@
         }
       }
 
-      function emptyFundLedger() {
-        return { version: 1, entries: [] };
-      }
-
-      /* ---------- 储蓄业务删除后的一次性数据迁移 ----------
-       * 旧版 fundLedger 同时存应急储备与储蓄流水。迁移只剥离储蓄流水
-       * （destination/source 为 "savings" 的条目），应急储备流水原样保留。
-       * 迁移前把原始账本全文备份到 FUND_LEDGER_SAVINGS_BACKUP_KEY，并把
-       * 迁移摘要（删除条数、涉及金额、净储蓄额）写到 SAVINGS_REMOVAL_KEY，
-       * 失败时（写备份/写迁移记录抛错）返回未剥离的原始账本，不丢失数据。
-       * 储蓄金额不转入应急储备、不转入生活费之外的任何去处：储蓄划转条目
-       * 删除后，该笔生活费划转视为不存在，对应金额回到当月生活费可用余额
-       * （settleFunds 只按剩余流水计算）；储蓄目标字段一并丢弃。
-       * 旧储蓄目标调整历史（collegeLifeSavingsHistoryV1）随迁移清理。 */
-      function migrateSavingsRemoval(raw, parsed) {
+      /* ---------- 应急储备业务删除后的一次性数据迁移 ----------
+       * 旧版把应急储备当作"第二个钱包"：由资金流水累加储备余额，支出可带
+       * funding:"reserve" 表示动用储备支付（不扣生活费）。该业务已下线，现在
+       * 只保留「应急支出」这一分类预算。迁移规则：
+       *   1. 迁移前把整本旧账本原文备份到 FUND_LEDGER_RESERVE_BACKUP_KEY；
+       *   2. 摘要（旧储备余额、流水条数、动用储备的笔数与合计）写入
+       *      RESERVE_REMOVAL_KEY，供对账与回滚；
+       *   3. 旧储备余额不转入生活费、不转入任何预算——不制造账面增量；
+       *   4. 历史 funding:"reserve" 消费不改数据，新版不再特殊对待，自然计入
+       *      生活费，影响金额写进摘要。
+       * 任一步失败都不改动旧数据，下次启动重试。 */
+      var reserveRemovalDone = false;
+      function migrateReserveRemoval() {
+        if (reserveRemovalDone) return;
+        reserveRemovalDone = true;
+        var raw = null;
+        try { raw = window.localStorage.getItem(FUND_LEDGER_KEY); } catch (error) { return; }
+        if (raw === null) return;
+        var parsed = null;
+        try { parsed = JSON.parse(raw); } catch (error) { parsed = null; }
+        if (!parsed || !Array.isArray(parsed.entries)) return;
         try {
-          var savingsEntries = parsed.entries.filter(function (entry) {
-            return entry && (entry.destination === "savings" || entry.source === "savings");
-          });
-          if (savingsEntries.length === 0) {
-            try { window.localStorage.removeItem("collegeLifeSavingsHistoryV1"); } catch (error) {}
-            return { removed: 0, removedTotal: 0, netSavings: 0, backupWritten: false };
-          }
-          var removedTotal = 0;
-          var netSavings = 0;
-          savingsEntries.forEach(function (entry) {
+          var balance = 0;
+          parsed.entries.forEach(function (entry) {
+            if (!entry) return;
             var amount = roundMoney(Number(entry.amount) || 0);
-            removedTotal = roundMoney(removedTotal + amount);
-            if (entry.destination === "savings") netSavings = roundMoney(netSavings + amount);
-            if (entry.source === "savings") netSavings = roundMoney(netSavings - amount);
+            if (entry.type === "存入" && entry.destination === "reserve") balance += amount;
+            else if (entry.type === "资金划转" && entry.source === "living" && entry.destination === "reserve") balance += amount;
+            else if (entry.type === "取出" && entry.source === "reserve") balance -= amount;
+            else if (entry.type === "用于应急消费" && entry.source === "reserve") balance -= amount;
+            else if (entry.type === "历史数据调整" && entry.destination === "reserve") balance += amount;
           });
-          window.localStorage.setItem(FUND_LEDGER_SAVINGS_BACKUP_KEY, raw);
-          var record = {
+          var legacyExpenses = [];
+          try { legacyExpenses = JSON.parse(window.localStorage.getItem(EXPENSES_KEY)) || []; } catch (error) { legacyExpenses = []; }
+          if (!Array.isArray(legacyExpenses)) legacyExpenses = [];
+          var reserveFunded = legacyExpenses.filter(function (item) {
+            return item && item.funding === "reserve";
+          });
+          window.localStorage.setItem(FUND_LEDGER_RESERVE_BACKUP_KEY, raw);
+          window.localStorage.setItem(RESERVE_REMOVAL_KEY, JSON.stringify({
             version: 1,
             time: new Date().toISOString(),
-            removedCount: savingsEntries.length,
-            removedTotal: removedTotal,
-            netSavingsRemoved: netSavings,
-            note: "储蓄业务删除：剥离 destination/source 为 savings 的流水；应急储备流水全部保留；储蓄金额不转入应急储备。"
-          };
-          window.localStorage.setItem(SAVINGS_REMOVAL_KEY, JSON.stringify(record));
-          try { window.localStorage.removeItem("collegeLifeSavingsHistoryV1"); } catch (error) {}
-          return { removed: savingsEntries.length, removedTotal: removedTotal, netSavings: netSavings, backupWritten: true };
-        } catch (error) {
-          return null;
-        }
-      }
-
-      function loadFundLedger() {
-        try {
-          var raw = window.localStorage.getItem(FUND_LEDGER_KEY);
-          if (raw === null) {
-            var created = emptyFundLedger();
-            saveFundLedger(created);
-            return created;
-          }
-          var parsed = JSON.parse(raw);
-          if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.entries)) {
-            return emptyFundLedger();
-          }
-          var migration = migrateSavingsRemoval(raw, parsed);
-          var keptEntries = migration === null
-            ? parsed.entries
-            : parsed.entries.filter(function (entry) {
-              return entry && entry.destination !== "savings" && entry.source !== "savings";
-            });
-          return {
-            version: 1,
-            entries: keptEntries.filter(function (entry) {
-              return entry && Number.isFinite(Number(entry.amount)) && Number(entry.amount) > 0 && typeof entry.type === "string";
-            }).map(function (entry) {
-              return {
-                id: entry.id || createId(),
-                amount: roundMoney(Number(entry.amount)),
-                type: entry.type,
-                source: typeof entry.source === "string" ? entry.source : "",
-                destination: typeof entry.destination === "string" ? entry.destination : "",
-                expenseId: typeof entry.expenseId === "string" ? entry.expenseId : "",
-                reverses: typeof entry.reverses === "string" ? entry.reverses : "",
-                clientToken: typeof entry.clientToken === "string" ? entry.clientToken : "",
-                date: isValidDateKey(entry.date) ? entry.date : toDateKey(new Date()),
-                note: typeof entry.note === "string" ? entry.note : "",
-                createdAt: entry.createdAt || "",
-                reserveAfter: roundMoney(Number(entry.reserveAfter) || 0)
-              };
-            })
-          };
-        } catch (error) {
-          return emptyFundLedger();
-        }
-      }
-
-      function saveFundLedger(ledger) {
-        try {
-          window.localStorage.setItem(FUND_LEDGER_KEY, JSON.stringify(ledger || state.fundLedger));
-          return true;
-        } catch (error) {
-          showToast("浏览器存储不可用，本次资金变动只在当前页面有效");
-          return false;
-        }
-      }
-
-      /* 储蓄删除迁移的落盘步骤：先备份+写迁移记录（migrateSavingsRemoval 内
-       * 完成），成功后再把剥离后的账本写回；任一步失败都不动原始账本，
-       * 下次启动重试。loadFundLedger 本身也会在内存层面过滤储蓄流水兜底。 */
-      function runSavingsRemovalMigration() {
-        try {
-          var raw = window.localStorage.getItem(FUND_LEDGER_KEY);
-          if (raw === null) return;
-          var parsed = JSON.parse(raw);
-          if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.entries)) return;
-          var result = migrateSavingsRemoval(raw, parsed);
-          if (!result || result.removed === 0) return;
-          var cleaned = {
-            version: 1,
-            entries: parsed.entries.filter(function (entry) {
-              return entry && entry.destination !== "savings" && entry.source !== "savings";
-            })
-          };
-          window.localStorage.setItem(FUND_LEDGER_KEY, JSON.stringify(cleaned));
+            legacyReserveBalance: roundMoney(balance),
+            ledgerEntryCount: parsed.entries.length,
+            reserveFundedCount: reserveFunded.length,
+            reserveFundedTotal: roundMoney(sumExpenses(reserveFunded)),
+            note: "应急储备业务删除：旧账本已备份，余额不转入生活费；动用储备的历史消费改为计入生活费。"
+          }));
+          window.localStorage.removeItem(FUND_LEDGER_KEY);
         } catch (error) {}
       }
 
-      function fundDelta(entry) {
-        var amount = roundMoney(entry.amount);
-        var reserve = 0;
-        var ordinary = 0;
-        if (entry.type === "存入" && entry.destination === "reserve" && entry.source === "external") {
-          reserve += amount;
-        } else if (entry.type === "资金划转" && entry.source === "living" && entry.destination === "reserve") {
-          reserve += amount;
-          ordinary -= amount;
-        } else if (entry.type === "取出" && entry.source === "reserve" && entry.destination === "living") {
-          reserve -= amount;
-          ordinary += amount;
-        } else if (entry.type === "用于应急消费" && entry.source === "reserve") {
-          reserve -= amount;
-        } else if (entry.type === "历史数据调整" && entry.destination === "reserve") {
-          reserve += amount;
-        }
-        return { reserve: reserve, ordinary: ordinary };
-      }
-
+      /* 可支配资金口径（应急储备下线后）：月生活费 − 本月已记录消费。
+       * 分类预算不预先扣除；历史 funding:"reserve" 的消费也计入本月消费。 */
       function settleFunds(now) {
         var monthKey = toMonthKey(now || new Date());
-        var reserve = 0;
-        var monthOrdinary = 0;
-        var deposited = 0;
-        var withdrawn = 0;
-        state.fundLedger.entries.forEach(function (entry) {
-          var delta = fundDelta(entry);
-          reserve = roundMoney(reserve + delta.reserve);
-          if (String(entry.date).indexOf(monthKey) === 0) {
-            monthOrdinary = roundMoney(monthOrdinary + delta.ordinary);
-          }
-          if ((entry.type === "存入" || (entry.type === "资金划转" && entry.destination === "reserve")) && delta.reserve > 0) {
-            deposited = roundMoney(deposited + delta.reserve);
-          }
-          if (entry.type === "取出" && entry.source === "reserve") {
-            withdrawn = roundMoney(withdrawn + entry.amount);
-          }
-        });
         var monthExpenses = state.expenses.filter(function (item) {
           return isCountableExpense(item) && item.date.indexOf(monthKey) === 0;
         });
-        var ordinarySpent = sumExpenses(monthExpenses.filter(function (item) {
-          return item.funding !== "reserve";
-        }));
-        var reserveSpent = sumExpenses(monthExpenses.filter(function (item) {
-          return item.funding === "reserve";
-        }));
-        var ordinaryAvailable = roundMoney(state.settings.living + monthOrdinary - ordinarySpent);
+        var monthSpent = sumExpenses(monthExpenses);
         return {
-          reserveBalance: reserve,
-          deposited: deposited,
-          withdrawn: withdrawn,
-          monthSpent: sumExpenses(monthExpenses),
-          ordinarySpent: ordinarySpent,
-          reserveSpent: reserveSpent,
-          monthOrdinaryTransfers: monthOrdinary,
-          ordinaryAvailable: ordinaryAvailable
+          monthSpent: monthSpent,
+          ordinarySpent: monthSpent,
+          ordinaryAvailable: roundMoney(state.settings.living - monthSpent)
         };
-      }
-
-      function clearStatsCache() {
-        statsCache = null;
-        statsCacheActive = false;
-        if (statsCacheTimer) {
-          window.clearTimeout(statsCacheTimer);
-          statsCacheTimer = null;
-        }
-      }
-
-      function postFundEntry(draft) {
-        var amount = roundMoney(draft.amount);
-        if (!Number.isFinite(amount) || amount <= 0) {
-          showToast("请输入大于 0 的金额");
-          return false;
-        }
-        if (draft.clientToken && state.fundLedger.entries.some(function (entry) {
-          return entry.clientToken && entry.clientToken === draft.clientToken;
-        })) {
-          showToast("这笔资金变动已经入账");
-          return false;
-        }
-        if (draft.expenseId && state.fundLedger.entries.some(function (entry) {
-          return entry.expenseId === draft.expenseId && entry.type === draft.type;
-        })) {
-          showToast("这笔消费已经关联过储备流水");
-          return false;
-        }
-        var probe = {
-          amount: amount,
-          type: draft.type,
-          source: draft.source || "",
-          destination: draft.destination || "",
-          date: draft.date || toDateKey(new Date())
-        };
-        var before = settleFunds(new Date());
-        var delta = fundDelta(probe);
-        var nextReserve = roundMoney(before.reserveBalance + delta.reserve);
-        var nextOrdinary = roundMoney(before.ordinaryAvailable + delta.ordinary);
-        if (nextReserve < 0 || nextOrdinary < 0) {
-          showToast("余额不足，没有记入流水");
-          return false;
-        }
-        var entry = {
-          id: createId(),
-          amount: amount,
-          type: draft.type,
-          source: probe.source,
-          destination: probe.destination,
-          expenseId: draft.expenseId || "",
-          reverses: draft.reverses || "",
-          clientToken: draft.clientToken || "",
-          date: probe.date,
-          note: typeof draft.note === "string" ? draft.note.trim().slice(0, 50) : "",
-          createdAt: new Date().toISOString(),
-          reserveAfter: nextReserve
-        };
-        state.fundLedger.entries.push(entry);
-        if (!saveFundLedger(state.fundLedger)) {
-          state.fundLedger.entries.pop();
-          return false;
-        }
-        clearStatsCache();
-        return true;
-      }
-
-      function reverseReserveSpend(expense) {
-        var linked = state.fundLedger.entries.filter(function (entry) {
-          return entry.expenseId === expense.id && entry.type === "用于应急消费";
-        })[0];
-        if (!linked) {
-          return;
-        }
-        if (state.fundLedger.entries.some(function (entry) { return entry.reverses === linked.id; })) {
-          return;
-        }
-        postFundEntry({
-          amount: expense.amount,
-          type: "历史数据调整",
-          source: "expense",
-          destination: "reserve",
-          expenseId: expense.id,
-          reverses: linked.id,
-          note: "删除应急消费后冲回储备",
-          date: toDateKey(new Date())
-        });
       }
 
       /* ---------- 预算计算 ---------- */
@@ -692,8 +459,7 @@
         var unexpectedRemaining = unexpectedBudget > 0 ? unexpectedBudget - unexpectedSpent : null;
         var unexpectedUsageRate = unexpectedBudget > 0 ? (unexpectedSpent / unexpectedBudget) * 100 : null;
 
-        // 可支配资金 = 本月生活费 + 本月实际划转净额 - 由生活费支付的消费。
-        // 分类预算、储备目标都不预先扣除。储备支付的消费不重复扣生活费。
+        // 可支配资金 = 月生活费 − 本月已记录消费；分类预算不预先扣除。
         var consumableBudget = books.ordinaryAvailable;
         var remaining = books.ordinaryAvailable;
         var remainingDays = getRemainingDays(now);
@@ -711,9 +477,7 @@
           consumableBudget: roundMoney(consumableBudget),
           remaining: roundMoney(remaining),
           todayAvailable: roundMoney(todayAvailable),
-          reserveBalance: books.reserveBalance,
-          ordinarySpent: books.ordinarySpent,
-          reserveSpent: books.reserveSpent
+          ordinarySpent: books.ordinarySpent
         };
       }
 
@@ -911,9 +675,6 @@
               return total + Math.max(0, Math.min(1, item.remaining / item.total));
             }, 0) / categories.length
           });
-        }
-        if (state.settings.emergencyReserve > 0) {
-          parts.push({ label: "应急储备相对目标", score: Math.max(0, Math.min(1, data.reserveBalance / state.settings.emergencyReserve)) });
         }
         parts.push({ label: "本月已过日期中的记账覆盖", score: Math.max(0, Math.min(1, statistics.recordedDayCount / statistics.date.getDate())) });
         if (parts.length < 2) {
@@ -1537,6 +1298,11 @@
         document.querySelectorAll("[data-theme]").forEach(function (button) {
           button.classList.toggle("active", button.getAttribute("data-theme") === theme);
         });
+        // 状态栏/地址栏跟随主题，避免深色页面顶上一条亮色
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) {
+          metaTheme.setAttribute("content", resolved === "dark" ? "#101820" : "#f3f5f9");
+        }
         // 主题切换后重绘统计图表，保持图表与主题一致。
         if (elements.statsPage && elements.statsPage.classList.contains("active")) {
           renderStats();
@@ -2043,10 +1809,14 @@
         var fixedBudget = getFixedCategoryBudgetData(state.settings.fixed, monthExpenses);
 
         elements.monthLabel.textContent = data.monthLabel;
-        elements.todayAmount.textContent = todayIsNegative
+        var todayText = todayIsNegative
           ? "-¥" + formatMoney(data.todayAvailable)
           : "¥" + formatMoney(data.todayAvailable);
-        elements.suggestedAmount.textContent = "¥" + suggestedAmount;
+        if (elements.todayAmount.textContent !== todayText) flashAmount(elements.todayAmount);
+        elements.todayAmount.textContent = todayText;
+        var suggestedText = "¥" + suggestedAmount;
+        if (elements.suggestedAmount.textContent !== suggestedText) flashAmount(elements.suggestedAmount);
+        elements.suggestedAmount.textContent = suggestedText;
         elements.currentConsumableBudget.textContent = consumableIsNegative
           ? "-¥" + formatMoney(data.consumableBudget)
           : "¥" + formatMoney(data.consumableBudget);
@@ -2358,23 +2128,19 @@
         return null;
       }
 
-      function getUnexpectedWarning(usageRate) {
-        if (usageRate >= 100) {
-          return { className: "red", text: "⚠ 已超出应急支出预算" };
-        }
-        if (usageRate >= 85) {
-          return { className: "orange", text: "⚠ 应急支出预算紧张" };
-        }
-        if (usageRate >= 70) {
-          return { className: "yellow", text: "⚠ 本月应急支出较高" };
-        }
-        return null;
-      }
-
       /* 统计缓存：同宏任务内多次调用复用结果，任务结束自动失效，保证数据变更后准确。 */
       var statsCache = null;
       var statsCacheActive = false;
       var statsCacheTimer = null;
+
+      function clearStatsCache() {
+        statsCache = null;
+        statsCacheActive = false;
+        if (statsCacheTimer) {
+          window.clearTimeout(statsCacheTimer);
+          statsCacheTimer = null;
+        }
+      }
 
       function calculateStatistics() {
         if (statsCacheActive && statsCache) {
@@ -2437,9 +2203,7 @@
           averageDailySpent: averageDailySpent,
           remaining: remaining,
           ordinaryAvailable: books.ordinaryAvailable,
-          reserveBalance: books.reserveBalance,
           ordinarySpent: books.ordinarySpent,
-          reserveSpent: books.reserveSpent,
           usageRate: usageRate,
           categoryData: categoryData,
           highestCategory: highestCategory,
@@ -3559,14 +3323,11 @@ function setupLast20DaysSection() {
         var monthItems = getMonthExpenses(now);
         var monthSpent = books.monthSpent;
         var ordinarySpent = books.ordinarySpent;
-        var reserveSpent = books.reserveSpent;
 
         var modelA_daily = elapsedDays > 0 ? roundMoney(ordinarySpent / elapsedDays) : 0;
         var last7StartKey = toDateKey(shiftLocalDate(now, -6));
         var todayKey = toDateKey(now);
-        var last7Items = expensesBetween(last7StartKey, todayKey).filter(function (item) {
-          return item.funding !== "reserve";
-        });
+        var last7Items = expensesBetween(last7StartKey, todayKey);
         var last7OrdinarySpent = sumExpenses(last7Items);
         var modelB_daily = roundMoney(last7OrdinarySpent / 7);
 
@@ -3604,7 +3365,6 @@ function setupLast20DaysSection() {
         return {
           monthSpent: roundMoney(monthSpent),
           ordinarySpent: roundMoney(ordinarySpent),
-          reserveSpent: roundMoney(reserveSpent),
           livingBudget: roundMoney(livingBudget),
           ordinaryAvailable: roundMoney(ordinaryAvailable),
           elapsedDays: elapsedDays,
@@ -3710,9 +3470,7 @@ function setupLast20DaysSection() {
           var targetParts = targetMonthKey.split("-");
           var targetDate = new Date(Number(targetParts[0]), Number(targetParts[1]) - 1, 1);
           var monthItems = getMonthExpenses(targetDate);
-          var actualOrdinary = sumExpenses(monthItems.filter(function (item) {
-            return item.funding !== "reserve";
-          }));
+          var actualOrdinary = sumExpenses(monthItems);
 
           var predicted = Number(snap.forecastOrdinaryTotal) || 0;
           var error = roundMoney(Math.abs(predicted - actualOrdinary));
@@ -3777,7 +3535,6 @@ function setupLast20DaysSection() {
         html += '<div class="forecast-grid">';
 
         html += '<div class="forecast-item"><span class="forecast-label">本月已消费（全部口径）</span><strong class="forecast-value">¥' + formatMoney(forecast.monthSpent) + '</strong></div>';
-        html += '<div class="forecast-item"><span class="forecast-label">其中应急储备支付</span><strong class="forecast-value">¥' + formatMoney(forecast.reserveSpent) + '</strong></div>';
         html += '<div class="forecast-item"><span class="forecast-label">普通生活费已消费</span><strong class="forecast-value">¥' + formatMoney(forecast.ordinarySpent) + '</strong></div>';
         html += '<div class="forecast-item"><span class="forecast-label">本月已过天数</span><strong class="forecast-value">' + forecast.elapsedDays + ' 天</strong></div>';
         
@@ -3801,7 +3558,7 @@ function setupLast20DaysSection() {
         if (forecast.remainingDaysAfterToday === 0) {
           html += '<p class="forecast-note">本月最后一天，预测即实际。</p>';
         }
-        html += '<p class="forecast-note" style="margin-top: 8px; color: var(--muted); font-size: 13px;">预测为普通生活费口径：应急储备支付的消费另计，不重复扣生活费；资金划转与预算调整不算消费。</p>';
+        html += '<p class="forecast-note" style="margin-top: 8px; color: var(--muted); font-size: 13px;">预测基于普通生活费口径：预算调整不算消费，未记账不等于当天没有消费。</p>';
 
         html += '<h3 class="stats-sheet-label" style="margin-top: 20px;">历史预测准确度</h3>';
         html += '<div id="forecastAccuracy"></div>';
@@ -4184,211 +3941,58 @@ function setupLast20DaysSection() {
         if (elements.budgetAssistantPage && elements.budgetAssistantPage.classList.contains("active")) {
           renderBudgetAssistant();
         }
-        var reservePage = document.getElementById("reservePage");
-        if (reservePage && reservePage.classList.contains("active")) {
-          renderReservePage();
+      }
+
+      /* ---------- 液态玻璃：底部导航滑动胶囊 ---------- */
+      var navIndicator = null;
+      var navIndicatorNav = null;
+      function ensureNavIndicator() {
+        var nav = document.querySelector(".bottom-nav");
+        if (!nav) return null;
+        if (navIndicator && navIndicatorNav === nav) return navIndicator;
+        navIndicator = document.createElement("span");
+        navIndicator.className = "nav-indicator";
+        navIndicator.setAttribute("aria-hidden", "true");
+        navIndicator.style.opacity = "0";
+        nav.insertBefore(navIndicator, nav.firstChild);
+        navIndicatorNav = nav;
+        return navIndicator;
+      }
+
+      function moveNavIndicator() {
+        var indicator = ensureNavIndicator();
+        if (!indicator) return;
+        var nav = indicator.parentNode;
+        var active = nav.querySelector(".nav-button.active");
+        if (!active) {
+          indicator.style.opacity = "0";
+          return;
         }
+        var navRect = nav.getBoundingClientRect();
+        var rect = active.getBoundingClientRect();
+        if (!rect.width) return;
+        indicator.style.width = rect.width + "px";
+        indicator.style.transform = "translate3d(" + Math.round(rect.left - navRect.left) + "px, 0, 0)";
+        indicator.style.opacity = "1";
+      }
+
+      /* 金额变化时给一次轻微明暗反馈，避免数字无声跳变 */
+      function flashAmount(element) {
+        if (!element) return;
+        element.classList.remove("is-updating");
+        void element.offsetWidth;
+        element.classList.add("is-updating");
+        window.setTimeout(function () { element.classList.remove("is-updating"); }, 180);
       }
 
       /* ---------- 页面切换 ---------- */
-      function renderReservePage() {
-        var books = settleFunds(new Date());
-        var target = state.settings.emergencyReserve;
-        var setText = function (id, value) {
-          var element = document.getElementById(id);
-          if (element) element.textContent = value;
-        };
-        setText("reserveBalance", (books.reserveBalance < 0 ? "-¥" : "¥") + formatMoney(books.reserveBalance));
-        setText("reserveTarget", "¥" + formatMoney(target));
-        setText("reserveDeposited", "¥" + formatMoney(books.deposited));
-        setText("reserveWithdrawn", "¥" + formatMoney(books.withdrawn));
-        setText("reserveProgress", target > 0 ? formatPercent(books.reserveBalance / target * 100) : "尚未设置目标");
-        var notice = document.getElementById("reserveNotice");
-        if (notice) {
-          if (target > 0 && books.reserveBalance < target) {
-            notice.textContent = "储备还低于目标。有余力时可以再存入，目标本身不是余额。";
-          } else if (target > 0) {
-            notice.textContent = "储备已达到目标。目标调整不会改变这笔余额。";
-          } else {
-            notice.textContent = "还没有储备目标。已保存的旧目标也不会自动变成余额。";
-          }
-        }
-        var filter = document.getElementById("reserveFilter");
-        var selected = filter ? filter.value : "";
-        var list = document.getElementById("reserveLedger");
-        if (!list) return;
-        list.textContent = "";
-        var rows = state.fundLedger.entries.filter(function (entry) {
-          return !selected || entry.type === selected;
-        });
-        if (rows.length === 0) {
-          var empty = document.createElement("p");
-          empty.className = "empty-records";
-          empty.textContent = "还没有资金流水";
-          list.appendChild(empty);
-          return;
-        }
-        rows.slice().reverse().forEach(function (entry) {
-          var item = document.createElement("div");
-          item.className = "history-item";
-          item.setAttribute("data-ledger-id", entry.id);
-          var title = document.createElement("strong");
-          title.textContent = entry.type + " ¥" + formatMoney(entry.amount);
-          var detail = document.createElement("p");
-          detail.textContent = entry.date + " · " + (entry.source || "未标明") + " → " + (entry.destination || "未标明") + " · 储备余额 ¥" + formatMoney(entry.reserveAfter);
-          item.appendChild(title);
-          item.appendChild(detail);
-          if (entry.note || entry.expenseId) {
-            var note = document.createElement("p");
-            note.textContent = (entry.note || "") + (entry.expenseId ? " · 账目 " + entry.expenseId : "");
-            item.appendChild(note);
-          }
-          list.appendChild(item);
-        });
-      }
-
-      function readMoneyInput(id) {
-        var element = document.getElementById(id);
-        var value = element ? Number(element.value) : NaN;
-        return Number.isFinite(value) ? roundMoney(value) : 0;
-      }
-
-      function setupReservePage() {
-        var subcategory = document.getElementById("reserveSpendSubcategory");
-        if (subcategory && subcategory.options.length === 0) {
-          (CATEGORY_TREE[UNEXPECTED_CATEGORY] || []).forEach(function (name) {
-            var option = document.createElement("option");
-            option.value = name;
-            option.textContent = name;
-            subcategory.appendChild(option);
-          });
-        }
-        var depositForm = document.getElementById("reserveDepositForm");
-        if (depositForm) {
-          depositForm.addEventListener("submit", function (event) {
-            event.preventDefault();
-            if (postFundEntry({
-              amount: readMoneyInput("reserveDepositAmount"),
-              type: "存入",
-              source: "external",
-              destination: "reserve",
-              note: document.getElementById("reserveDepositNote").value
-            })) {
-              depositForm.reset();
-              render();
-              showToast("已存入应急储备");
-            }
-          });
-        }
-        var transferForm = document.getElementById("reserveTransferForm");
-        if (transferForm) {
-          transferForm.addEventListener("submit", function (event) {
-            event.preventDefault();
-            if (postFundEntry({
-              amount: readMoneyInput("reserveTransferAmount"),
-              type: "资金划转",
-              source: "living",
-              destination: "reserve",
-              note: "生活费划入应急储备"
-            })) {
-              transferForm.reset();
-              render();
-              showToast("已从生活费划入储备");
-            }
-          });
-        }
-        var withdrawForm = document.getElementById("reserveWithdrawForm");
-        if (withdrawForm) {
-          withdrawForm.addEventListener("submit", function (event) {
-            event.preventDefault();
-            if (postFundEntry({
-              amount: readMoneyInput("reserveWithdrawAmount"),
-              type: "取出",
-              source: "reserve",
-              destination: "living",
-              note: "储备转回生活费"
-            })) {
-              withdrawForm.reset();
-              render();
-              showToast("已转回生活费");
-            }
-          });
-        }
-        var spendForm = document.getElementById("reserveSpendForm");
-        if (spendForm) {
-          ["reserveSpendAmount", "reserveSpendNote", "reserveSpendSubcategory"].forEach(function (id) {
-            var field = document.getElementById(id);
-            if (field) {
-              field.addEventListener("input", function () {
-                state.reserveSpendToken = "";
-              });
-            }
-          });
-          spendForm.addEventListener("submit", function (event) {
-            event.preventDefault();
-            var amount = readMoneyInput("reserveSpendAmount");
-            if (!state.reserveSpendToken) {
-              state.reserveSpendToken = createId();
-            }
-            var token = state.reserveSpendToken;
-            if (state.fundLedger.entries.some(function (entry) { return entry.clientToken === token; })) {
-              showToast("这笔资金变动已经入账");
-              return;
-            }
-            var expenseId = createId();
-            if (!postFundEntry({
-              amount: amount,
-              type: "用于应急消费",
-              source: "reserve",
-              destination: "expense",
-              expenseId: expenseId,
-              clientToken: token,
-              note: document.getElementById("reserveSpendNote").value
-            })) {
-              return;
-            }
-            state.expenses.push({
-              id: expenseId,
-              amount: amount,
-              category: UNEXPECTED_CATEGORY,
-              subcategory: document.getElementById("reserveSpendSubcategory").value,
-              satisfaction: "",
-              date: toDateKey(new Date()),
-              note: document.getElementById("reserveSpendNote").value.trim().slice(0, 50),
-              createdAt: new Date().toISOString(),
-              funding: "reserve"
-            });
-            if (!saveExpenses()) {
-              state.expenses.pop();
-              state.fundLedger.entries = state.fundLedger.entries.filter(function (entry) {
-                return entry.expenseId !== expenseId;
-              });
-              saveFundLedger(state.fundLedger);
-              return;
-            }
-            spendForm.reset();
-            state.reserveSpendToken = token;
-            clearStatsCache();
-            render();
-            showToast("已用储备支付应急消费");
-          });
-        }
-        var filter = document.getElementById("reserveFilter");
-        if (filter) filter.addEventListener("change", renderReservePage);
-        var openButton = document.getElementById("openReserveButton");
-        if (openButton) openButton.addEventListener("click", function () { openPage("reservePage"); });
-        var backButton = document.getElementById("backFromReserveButton");
-        if (backButton) backButton.addEventListener("click", function () { openPage("homePage"); });
-      }
-
       function openPage(pageId) {
         elements.pages.forEach(function (page) {
           page.classList.toggle("active", page.id === pageId);
         });
 
         var parentPageId = pageId === "insightPage" ? "statsPage"
-          : (pageId === "budgetAssistantPage" ? "budgetPage"
-          : (pageId === "reservePage" ? "homePage" : pageId));
+          : (pageId === "budgetAssistantPage" ? "budgetPage" : pageId);
         elements.navButtons.forEach(function (button) {
           var isActive = button.getAttribute("data-page") === parentPageId;
           button.classList.toggle("active", isActive);
@@ -4410,11 +4014,10 @@ function setupLast20DaysSection() {
           renderBudgetInputs();
         } else if (pageId === "budgetAssistantPage") {
           renderBudgetAssistant();
-        } else if (pageId === "reservePage") {
-          renderReservePage();
         }
 
         window.scrollTo(0, 0);
+        moveNavIndicator();
       }
 
       /* ---------- 记账事件 ---------- */
@@ -4444,6 +4047,10 @@ function setupLast20DaysSection() {
           button.setAttribute("aria-pressed", isSelected ? "true" : "false");
         });
         renderSubcategoryButtons(category);
+        var options = CATEGORY_TREE[category] || [];
+        if (options.length > 0) {
+          selectSubcategory(options.indexOf("其他") >= 0 ? "其他" : options[options.length - 1]);
+        }
         renderQuickNotes();
       }
 
@@ -4493,8 +4100,7 @@ function setupLast20DaysSection() {
           satisfaction: "",
           date: expenseDate,
           note: elements.expenseNote.value.trim().slice(0, 50),
-          createdAt: now.toISOString(),
-          funding: "living"
+          createdAt: now.toISOString()
         };
 
         if (expense.amount >= 50) {
@@ -4518,12 +4124,6 @@ function setupLast20DaysSection() {
             return;
           }
 
-          var removed = state.expenses.filter(function (item) {
-            return item.id === expenseId;
-          })[0];
-          if (removed && removed.funding === "reserve") {
-            reverseReserveSpend(removed);
-          }
           state.expenses = state.expenses.filter(function (item) {
             return item.id !== expenseId;
           });
@@ -4618,10 +4218,45 @@ function setupLast20DaysSection() {
           entertainment: "娱乐消费预算",
           unexpected: "应急支出预算",
           nonmeal: "非正餐预算",
-          dailyDining: "每日餐饮预算",
-          emergencyReserve: "应急储备目标"
+          dailyDining: "每日餐饮预算"
         };
         return labels[key] || key;
+      }
+
+      /* ---------- 液态玻璃：指针高光与导航指示器初始化 ---------- */
+      function setupLiquidGlass() {
+        moveNavIndicator();
+        window.addEventListener("resize", moveNavIndicator);
+        window.addEventListener("orientationchange", function () {
+          window.setTimeout(moveNavIndicator, 240);
+        });
+        var canHover = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+        if (!canHover) return;
+        var glassSelector = ".card, .budget-card, .modal-card, .hero";
+        var lastTarget = null;
+        var ticking = false;
+        var pendingPoint = null;
+        document.addEventListener("pointermove", function (event) {
+          pendingPoint = event;
+          if (ticking) return;
+          ticking = true;
+          window.requestAnimationFrame(function () {
+            ticking = false;
+            var point = pendingPoint;
+            if (!point || !point.target || !point.target.closest) return;
+            var target = point.target.closest(glassSelector);
+            if (lastTarget && lastTarget !== target) {
+              lastTarget.style.removeProperty("--lg-gx");
+              lastTarget.style.removeProperty("--lg-gy");
+            }
+            lastTarget = target;
+            if (!target) return;
+            var rect = target.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            target.style.setProperty("--lg-gx", ((point.clientX - rect.left) / rect.width * 100).toFixed(1) + "%");
+            target.style.setProperty("--lg-gy", ((point.clientY - rect.top) / rect.height * 100).toFixed(1) + "%");
+          });
+        }, { passive: true });
       }
 
       /* ---------- PWA：注册独立 Service Worker ---------- */
@@ -4891,7 +4526,6 @@ function setupLast20DaysSection() {
           clearStatsCache();
           state.settings = loadBudgetSettings();
           state.expenses = loadExpenses();
-          state.fundLedger = loadFundLedger();
           render();
         }
       }, 60000);
@@ -4901,7 +4535,6 @@ function setupLast20DaysSection() {
         clearStatsCache();
         state.settings = loadBudgetSettings();
         state.expenses = loadExpenses();
-        state.fundLedger = loadFundLedger();
         render();
       });
 
@@ -4915,6 +4548,7 @@ function setupLast20DaysSection() {
       });
 
       registerServiceWorker();
+      setupLiquidGlass();
       setupInstallPrompt();
       setupRecordedDaySection();
       setupRecentRecordsSection();
@@ -4933,9 +4567,7 @@ function setupLast20DaysSection() {
       updateExpenseDateSummary();
       state.settings = loadBudgetSettings();
       state.expenses = loadExpenses();
-      runSavingsRemovalMigration();
-      state.fundLedger = loadFundLedger();
-      setupReservePage();
+      migrateReserveRemoval();
       renderQuickNotes();
       renderLastBackupTime();
 

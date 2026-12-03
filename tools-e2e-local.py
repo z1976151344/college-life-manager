@@ -103,14 +103,11 @@ def build_seed(scenario="normal"):
         expct["last20_days"] = len({e["date"] for e in last20})
         expct["last7_total"] = round(sum(e["amount"] for e in expenses if d(-6) <= e["date"] <= d(0)), 2)
         expct["dec_ordinary"] = round(sum(e["amount"] for e in expenses
-                                          if e["date"] >= date(TODAY.year, TODAY.month, 1).isoformat()
-                                          and e["funding"] != "reserve"), 2)
+                                          if e["date"] >= date(TODAY.year, TODAY.month, 1).isoformat()), 2)
         expct["dec_total"] = round(sum(e["amount"] for e in expenses
                                        if e["date"] >= date(TODAY.year, TODAY.month, 1).isoformat()), 2)
         expct["nov_ordinary"] = round(sum(e["amount"] for e in expenses
-                                          if e["date"].startswith(last_month_end.strftime("%Y-%m"))
-                                          and e["funding"] != "reserve"), 2)
-        expct["reserve_balance"] = 600.0
+                                          if e["date"].startswith(last_month_end.strftime("%Y-%m"))), 2)
     return seed, expct
 
 RESULTS = []
@@ -170,31 +167,33 @@ def main():
               "fundSavings=%s goal=%s" % (exists("#fundSavings"), exists("#savingsGoalInput")))
         body_text = page.evaluate("()=>document.body.innerText")
         check("B2_no_savings_text", "储蓄" not in body_text)
-        # ---- C migration
-        mig = page.evaluate("()=>{try{return JSON.parse(localStorage.getItem('collegeLifeSavingsRemovalV1')||'null');}catch(e){return null;}}")
-        backup = page.evaluate("()=>{try{return JSON.parse(localStorage.getItem('collegeLifeFundLedgerV1BackupBeforeSavingsRemoval')||'null');}catch(e){return null;}}")
-        hist = page.evaluate("()=>localStorage.getItem('collegeLifeSavingsHistoryV1')")
+        # ---- C migration: 应急储备下线，旧资金账本整本备份、原键移除
+        mig = page.evaluate("()=>{try{return JSON.parse(localStorage.getItem('collegeLifeReserveRemovalV1')||'null');}catch(e){return null;}}")
+        backup = page.evaluate("()=>{try{return JSON.parse(localStorage.getItem('collegeLifeFundLedgerV1BackupBeforeReserveRemoval')||'null');}catch(e){return null;}}")
+        ledger_key = page.evaluate("()=>localStorage.getItem('collegeLifeFundLedgerV1')")
         if args.scenario == "normal":
-            check("C1_migration_record", bool(mig) and mig.get("removedCount") == 2
-                  and mig.get("netSavingsRemoved") == 200, json.dumps(mig))
+            check("C1_migration_record", bool(mig) and mig.get("ledgerEntryCount") == 6
+                  and mig.get("reserveFundedCount") == 1
+                  and mig.get("reserveFundedTotal") == 200, json.dumps(mig))
             check("C2_backup_kept", bool(backup) and len(backup.get("entries", [])) == 6)
-            check("C3_savings_history_cleared", hist is None)
+            check("C3_legacy_ledger_key_removed", ledger_key is None, ledger_key)
         # ---- H home regression
         check("H1_home_renders", exists("#todayAmount") and exists("#disposableRemaining")
-              and exists("#openReserveButton") and exists("#homeQuickRecordButton"))
+              and exists("#homeQuickRecordButton") and exists("#unexpectedBudgetRemaining"))
         if args.scenario == "normal":
-            check("H2_disposable", txt("#disposableRemaining") == "¥1843.00", txt("#disposableRemaining"))
-        # ---- v43: home reserve display removed, caliber unified
-        check("H3_home_no_reserve_display", not exists("#fundReserveBalance") and not exists("#fundReserveTarget"))
-        check("H4_fund_basis_formula", "本月实际划转净额" in txt("#fundBasis"), txt("#fundBasis"))
+            expected_disposable = "¥%.2f" % (2000 - expct["dec_ordinary"])
+            check("H2_disposable", txt("#disposableRemaining") == expected_disposable,
+                  "%s vs %s" % (txt("#disposableRemaining"), expected_disposable))
+        # ---- 应急储备下线后：首页无储备入口、无储备明细
+        check("H3_home_no_reserve", not exists("#fundReserveBalance") and not exists("#fundReserveTarget")
+              and not exists("#openReserveButton"))
+        check("H4_fund_basis_formula", "本月已记录消费" in txt("#fundBasis"), txt("#fundBasis"))
         check("H5_forecast_basis_unified", "未记账 ≠ 当天没消费" in txt("#forecastBasis"), txt("#forecastBasis"))
-        # ---- D reserve (opened from home via #openReserveButton)
-        page.click("#openReserveButton")
-        page.wait_for_timeout(300)
-        check("D1_reserve_balance", txt("#reserveBalance") == ("¥600.00" if args.scenario == "normal" else "¥0.00"), txt("#reserveBalance"))
-        check("D2_reserve_deposited", txt("#reserveDeposited") == ("¥800.00" if args.scenario == "normal" else "¥0.00"), txt("#reserveDeposited"))
-        ledger_n = page.evaluate("()=>document.querySelectorAll('#reserveLedger .history-item').length")
-        check("D3_ledger_rows_reserve_only", ledger_n == (4 if args.scenario == "normal" else 0), "rows=%s" % ledger_n)
+        # ---- D 应急储备页与入口已删除；应急支出作为普通分类预算保留
+        check("D1_reserve_dom_removed", not exists("#openReserveButton") and not exists("#reservePage")
+              and not exists("#emergencyReserveInput") and not exists("#reserveSpendForm"))
+        check("D3_emergency_budget_card_present", exists("#unexpectedBudgetRemaining")
+              and "应急支出" in page.evaluate("()=>document.body.innerText"))
         # ---- I record page (20 calendar days)
         page.click('.nav-button[data-page="recordPage"]')
         page.wait_for_timeout(300)
