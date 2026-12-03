@@ -9,6 +9,7 @@ var APP_SHELL = [
   "./styles.css",
   "./app.js",
   "./manifest.json",
+  "./icons/icon-192-violet.png",
   "./icons/icon-splash-violet-512.png"
 ];
 var INDEX_URL = new URL("./index.html", self.location).href;
