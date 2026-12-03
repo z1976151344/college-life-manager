@@ -89,7 +89,7 @@ async function main() {
     const appSource = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const appScriptSource = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
     check('service_worker_updates_open_phone_pages', /service-worker\.js/.test(appScriptSource) && /updateViaCache:\s*"none"/.test(appScriptSource) && /controllerchange/.test(appScriptSource) && /client\.navigate\(client\.url\)/.test(workerSource), '');
-    check('service_worker_v48_prefix_only_cleanup', /college-life-manager-v48/.test(workerSource) && /CACHE_PREFIX/.test(workerSource) && /indexOf\(CACHE_PREFIX\) === 0/.test(workerSource), '');
+    check('service_worker_v49_prefix_only_cleanup', /college-life-manager-v49/.test(workerSource) && /CACHE_PREFIX/.test(workerSource) && /indexOf\(CACHE_PREFIX\) === 0/.test(workerSource), '');
     check('static_assets_are_extracted_and_precached', /href="\.\/styles\.css"/.test(appSource) && /src="\.\/app\.js"/.test(appSource) && !/<style\b/.test(appSource) && /"\.\/styles\.css"/.test(workerSource) && /"\.\/app\.js"/.test(workerSource), '');
     const now = new Date();
     const recentDates = [];
@@ -241,7 +241,7 @@ async function main() {
       installedIconState.themeColor === '#101820' &&
       backgroundMatched, JSON.stringify({ backgroundColor: installedIconState.backgroundColor, themeColor: installedIconState.themeColor, sample: bgSample, compositedSample }));
     check('desktop_and_pwa_icons_use_the_background_matched_launch_asset',
-      installedIconState.manifestUrl === './manifest.json?v=48' &&
+      installedIconState.manifestUrl === './manifest.json' &&
       installedIconState.browserIcon === './icons/icon-splash-violet-512.png' &&
       installedIconState.appleIcon === './icons/icon-splash-violet-512.png' &&
       installedIconState.manifestIcons.length === 3 &&
