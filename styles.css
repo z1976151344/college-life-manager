@@ -2462,6 +2462,13 @@
       will-change: transform, opacity;
     }
 
+    /* 深色主题下，启动图底色与页面基础色一致，但页面叠加了径向渐变。
+       使用 lighten 逐通道融合：底板像素不会覆盖更亮的页面背景，Z + LIFE 前景仍保持原色。
+       只作用于网页开屏；PWA 原生启动图与 manifest 图标保持原文件不变。 */
+    html[data-theme="dark"] .splash-logo {
+      mix-blend-mode: lighten;
+    }
+
 
     /* V7.0：多层柔化方框 —— 与图标同一视觉中心，随关键帧逐层收敛；
      * 仅为低对比度细线，无阴影/霓虹/厚重底色，动画结束随启动层一并移除。 */
