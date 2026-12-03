@@ -4977,191 +4977,6 @@ function setupLast20DaysSection() {
         maybeStartSplashExit();
       }
 
-      // 先在同源 Canvas 中去掉图标自带的深紫色底版，再允许启动动画开始。
-      // 不依赖 SVG filter（部分移动端 WebView 对外部 IMG 的 SVG filter 支持不一致）。
-      function prepareSplashLogo(image) {
-        if (!image) {
-          markSplashImageReady();
-          return;
-        }
-
-        var completed = false;
-        var prepareTimeout = window.setTimeout(function () {
-          // 处理失败时隐藏原始方形底版，优先保证背景连续。
-          finish(false);
-        }, 1800);
-
-        function finish(showLogo) {
-          if (completed) {
-            return;
-          }
-          completed = true;
-          window.clearTimeout(prepareTimeout);
-          if (showLogo) {
-            image.classList.add("is-ready");
-          } else {
-            image.style.display = "none";
-          }
-          markSplashImageReady();
-        }
-
-        function median(values) {
-          values.sort(function (a, b) { return a - b; });
-          var middle = Math.floor(values.length / 2);
-          return values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2;
-        }
-
-        function clampByte(value) {
-          return Math.max(0, Math.min(255, Math.round(value)));
-        }
-
-        function processImage() {
-          if (completed) {
-            return;
-          }
-          var width = image.naturalWidth;
-          var height = image.naturalHeight;
-          if (!width || !height) {
-            finish(false);
-            return;
-          }
-
-          try {
-            var canvas = document.createElement("canvas");
-            canvas.width = width;
-            canvas.height = height;
-            var context = canvas.getContext("2d", { willReadFrequently: true });
-            if (!context) {
-              finish(false);
-              return;
-            }
-
-            context.drawImage(image, 0, 0, width, height);
-            var imageData = context.getImageData(0, 0, width, height);
-            var pixels = imageData.data;
-            var channels = [[], [], []];
-            var sampleColors = [];
-            var step = Math.max(1, Math.floor(Math.min(width, height) / 128));
-            var x1 = Math.floor(width * 0.08);
-            var x2 = Math.ceil(width * 0.22);
-            var y1 = Math.floor(height * 0.08);
-            var y2 = Math.ceil(height * 0.22);
-            var cornerPatches = [
-              [x1, y1, x2, y2],
-              [width - x2, y1, width - x1, y2],
-              [x1, height - y2, x2, height - y1],
-              [width - x2, height - y2, width - x1, height - y1]
-            ];
-
-            // 四角均避开 Logo 主体；只取不透明暗色像素估算底版颜色。
-            cornerPatches.forEach(function (patch) {
-              for (var y = patch[1]; y < patch[3]; y += step) {
-                for (var x = patch[0]; x < patch[2]; x += step) {
-                  var offset = (y * width + x) * 4;
-                  var red = pixels[offset];
-                  var green = pixels[offset + 1];
-                  var blue = pixels[offset + 2];
-                  if (pixels[offset + 3] > 240 && Math.max(red, green, blue) < 112) {
-                    channels[0].push(red);
-                    channels[1].push(green);
-                    channels[2].push(blue);
-                    sampleColors.push([red, green, blue]);
-                  }
-                }
-              }
-            });
-
-            var sampleCount = channels[0].length;
-            if (sampleCount < 24) {
-              // 如果源图已经带透明背景，不重复处理。
-              finish(true);
-              return;
-            }
-
-            var matte = [
-              median(channels[0]),
-              median(channels[1]),
-              median(channels[2])
-            ];
-            var spread = [];
-            for (var sampleIndex = 0; sampleIndex < sampleCount; sampleIndex += 1) {
-              var sampleColor = sampleColors[sampleIndex];
-              spread.push(Math.max(
-                Math.abs(sampleColor[0] - matte[0]),
-                Math.abs(sampleColor[1] - matte[1]),
-                Math.abs(sampleColor[2] - matte[2])
-              ));
-            }
-            if (Math.max(matte[0], matte[1], matte[2]) > 112 || median(spread) > 16) {
-              // 底版不够均匀或不是暗色时不猜测颜色，避免误伤 Logo。
-              finish(true);
-              return;
-            }
-
-            var changedPixels = 0;
-            var lowThreshold = 8;
-            var fullThreshold = 44;
-            for (var pixelOffset = 0; pixelOffset < pixels.length; pixelOffset += 4) {
-              var sourceAlpha = pixels[pixelOffset + 3];
-              if (sourceAlpha === 0) {
-                continue;
-              }
-              var dr = pixels[pixelOffset] - matte[0];
-              var dg = pixels[pixelOffset + 1] - matte[1];
-              var db = pixels[pixelOffset + 2] - matte[2];
-              var distance = Math.max(Math.abs(dr), Math.abs(dg), Math.abs(db));
-
-              if (distance <= lowThreshold) {
-                pixels[pixelOffset + 3] = 0;
-                changedPixels += 1;
-                continue;
-              }
-              if (distance >= fullThreshold) {
-                continue;
-              }
-
-              // 对抗锯齿边缘做去底色反算，避免在新背景上留下紫色描边。
-              var coverage = (distance - lowThreshold) / (fullThreshold - lowThreshold);
-              pixels[pixelOffset] = clampByte(matte[0] + dr / coverage);
-              pixels[pixelOffset + 1] = clampByte(matte[1] + dg / coverage);
-              pixels[pixelOffset + 2] = clampByte(matte[2] + db / coverage);
-              pixels[pixelOffset + 3] = clampByte(sourceAlpha * coverage);
-              changedPixels += 1;
-            }
-
-            if (changedPixels < width * height * 0.02) {
-              finish(true);
-              return;
-            }
-
-            context.putImageData(imageData, 0, 0);
-            var keyedDataUrl = canvas.toDataURL("image/png");
-            image.addEventListener("load", function () {
-              finish(true);
-            }, { once: true });
-            image.addEventListener("error", function () {
-              finish(false);
-            }, { once: true });
-            image.src = keyedDataUrl;
-            if (image.complete && image.naturalWidth > 0) {
-              finish(true);
-            }
-          } catch (error) {
-            // Canvas 被禁用或像素读取失败时，不展示带色块的原图。
-            finish(false);
-          }
-        }
-
-        if (image.complete && image.naturalWidth > 0) {
-          processImage();
-        } else {
-          image.addEventListener("load", processImage, { once: true });
-          image.addEventListener("error", function () {
-            finish(false);
-          }, { once: true });
-        }
-      }
-
       function maybeStartSplashExit() {
         if (splashExitStarted || !homeRendered || !splashStableReached || !splashImageReady) {
           return;
@@ -5291,9 +5106,15 @@ function setupLast20DaysSection() {
           splashFast.parentNode.removeChild(splashFast);
         }
       } else {
-        // Logo 完成像素级去底并解码后再启动过渡，避免紫色底板闪现。
+        // 仅等待与 PWA manifest 共用的启动图完成解码，避免图标闪烁。
         var splashImage = document.getElementById("splashLogo");
-        prepareSplashLogo(splashImage);
+        if (splashImage && typeof splashImage.decode === "function" &&
+            !(splashImage.complete && splashImage.naturalWidth > 0)) {
+          splashImage.decode().then(markSplashImageReady).catch(markSplashImageReady);
+        } else {
+          markSplashImageReady();
+        }
+        window.setTimeout(markSplashImageReady, 1500);
         window.setTimeout(function () {
           splashStableReached = true;
           maybeStartSplashExit();
