@@ -2,10 +2,12 @@
 /* 大学生生活费管家 Service Worker
  * 作用：缓存应用文件，支持离线打开和自动更新缓存。
  */
-var CACHE_NAME = "college-life-manager-v43";
+var CACHE_NAME = "college-life-manager-v44";
 var CACHE_PREFIX = "college-life-manager-";
 var APP_SHELL = [
   "./index.html",
+  "./styles.css",
+  "./app.js",
   "./manifest.json",
   "./icons/icon-192-violet.png",
   "./icons/icon-512-violet.png",
