@@ -593,7 +593,7 @@
 
       function renderDisposableFunds(data) {
         var setValue = function (id, value) { var element = document.getElementById(id); if (element) element.textContent = value; };
-        setValue("disposableRemaining", (data.remaining < 0 ? "-¥" : "¥") + formatMoney(data.remaining));
+        setAnimatedMoney(document.getElementById("disposableRemaining"), (data.remaining < 0 ? "-¥" : "¥") + formatMoney(data.remaining));
         setValue("fundLiving", "¥" + formatMoney(state.settings.living));
         setValue("fundSpent", "¥" + formatMoney(data.spent));
         setValue("fundEmergency", "¥" + formatMoney(state.settings.unexpected));
@@ -1813,11 +1813,9 @@
         var todayText = todayIsNegative
           ? "-¥" + formatMoney(data.todayAvailable)
           : "¥" + formatMoney(data.todayAvailable);
-        if (elements.todayAmount.textContent !== todayText) flashAmount(elements.todayAmount);
-        elements.todayAmount.textContent = todayText;
+        setAnimatedMoney(elements.todayAmount, todayText);
         var suggestedText = "¥" + suggestedAmount;
-        if (elements.suggestedAmount.textContent !== suggestedText) flashAmount(elements.suggestedAmount);
-        elements.suggestedAmount.textContent = suggestedText;
+        setAnimatedMoney(elements.suggestedAmount, suggestedText);
         elements.currentConsumableBudget.textContent = consumableIsNegative
           ? "-¥" + formatMoney(data.consumableBudget)
           : "¥" + formatMoney(data.consumableBudget);
@@ -3960,30 +3958,78 @@ function setupLast20DaysSection() {
         return navIndicator;
       }
 
+      /* 导航胶囊的位置只在布局变化时量一次：切页时不再读 rect，
+       * 避免每次切换都强制一次同步布局。 */
+      var navMetrics = null;
+      function measureNav(nav) {
+        var navRect = nav.getBoundingClientRect();
+        var buttons = Array.prototype.slice.call(nav.querySelectorAll(".nav-button"));
+        navMetrics = buttons.map(function (button) {
+          var rect = button.getBoundingClientRect();
+          return { left: rect.left - navRect.left, width: rect.width };
+        });
+      }
+
       function moveNavIndicator() {
         var indicator = ensureNavIndicator();
         if (!indicator) return;
         var nav = indicator.parentNode;
-        var active = nav.querySelector(".nav-button.active");
-        if (!active) {
+        var buttons = Array.prototype.slice.call(nav.querySelectorAll(".nav-button"));
+        var index = -1;
+        for (var i = 0; i < buttons.length; i++) {
+          if (buttons[i].classList.contains("active")) { index = i; break; }
+        }
+        if (index < 0) {
           indicator.style.opacity = "0";
           return;
         }
-        var navRect = nav.getBoundingClientRect();
-        var rect = active.getBoundingClientRect();
-        if (!rect.width) return;
-        indicator.style.width = rect.width + "px";
-        indicator.style.transform = "translate3d(" + Math.round(rect.left - navRect.left) + "px, 0, 0)";
+        if (!navMetrics || navMetrics.length !== buttons.length) measureNav(nav);
+        var metric = navMetrics[index];
+        if (!metric || !metric.width) {
+          measureNav(nav);
+          metric = navMetrics[index];
+          if (!metric || !metric.width) return;
+        }
+        indicator.style.width = metric.width + "px";
+        indicator.style.transform = "translate3d(" + Math.round(metric.left) + "px, 0, 0)";
         indicator.style.opacity = "1";
       }
 
-      /* 金额变化时给一次轻微明暗反馈，避免数字无声跳变 */
-      function flashAmount(element) {
+      /* 金额变化时用一次短促的计数过渡代替生硬跳变。
+       * 只改文本，不动布局；同一元素重复触发会取消上一次动画，避免数字互相追赶。 */
+      var MONEY_ANIM_MS = 360;
+      function setAnimatedMoney(element, nextText) {
         if (!element) return;
-        element.classList.remove("is-updating");
-        void element.offsetWidth;
-        element.classList.add("is-updating");
-        window.setTimeout(function () { element.classList.remove("is-updating"); }, 180);
+        if (element.textContent === nextText) return;
+        var prevText = String(element.textContent);
+        var prev = Number(prevText.replace(/[^\d.-]/g, ""));
+        var next = Number(String(nextText).replace(/[^\d.-]/g, ""));
+        if (!Number.isFinite(prev) || !Number.isFinite(next) || Math.abs(next - prev) < 0.005) {
+          element.textContent = nextText;
+          return;
+        }
+        var sign = next < 0 ? "-¥" : "¥";
+        var fromValue = Math.abs(prev);
+        var toValue = Math.abs(next);
+        var startTime = 0;
+        if (element._moneyFrame) window.cancelAnimationFrame(element._moneyFrame);
+        if (typeof window.requestAnimationFrame !== "function") {
+          element.textContent = nextText;
+          return;
+        }
+        function step(now) {
+          if (!startTime) startTime = now;
+          var progress = Math.min((now - startTime) / MONEY_ANIM_MS, 1);
+          var eased = 1 - Math.pow(1 - progress, 3);
+          element.textContent = sign + (fromValue + (toValue - fromValue) * eased).toFixed(2);
+          if (progress < 1) {
+            element._moneyFrame = window.requestAnimationFrame(step);
+          } else {
+            element._moneyFrame = 0;
+            element.textContent = nextText;
+          }
+        }
+        element._moneyFrame = window.requestAnimationFrame(step);
       }
 
       /* ---------- 页面切换 ---------- */
@@ -4227,9 +4273,15 @@ function setupLast20DaysSection() {
       /* ---------- 液态玻璃：指针高光与导航指示器初始化 ---------- */
       function setupLiquidGlass() {
         moveNavIndicator();
-        window.addEventListener("resize", moveNavIndicator);
+        window.addEventListener("resize", function () {
+          navMetrics = null;
+          moveNavIndicator();
+        });
         window.addEventListener("orientationchange", function () {
-          window.setTimeout(moveNavIndicator, 240);
+          window.setTimeout(function () {
+            navMetrics = null;
+            moveNavIndicator();
+          }, 240);
         });
         var canHover = window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
         if (!canHover) return;

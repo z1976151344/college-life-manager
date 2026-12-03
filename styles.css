@@ -2865,13 +2865,6 @@
       to   { opacity: 1; transform: none; }
     }
 
-    /* 金额数字跳动时不做位移，只做亮度 */
-    .hero-amount.is-updating,
-    .hero-suggested-value.is-updating {
-      opacity: 0.72;
-      transition: opacity 90ms ease;
-    }
-
     /* 状态徽章玻璃化 */
     .budget-card-status,
     .badge {
@@ -3245,4 +3238,142 @@
     .modal-card::before,
     .stat-card::before {
       will-change: auto;
+    }
+
+    /* ============================================================
+       液态玻璃强化层（V8）
+       ------------------------------------------------------------
+       质感来自五件事：折射明暗带、厚度内阴影、极淡噪点、边缘光、
+       接触阴影。全部是静态绘制，不增加滚动时的实时模糊成本。
+       ============================================================ */
+    :root {
+      --lg-sheen: linear-gradient(
+        116deg,
+        rgba(255, 255, 255, 0.62) 0%,
+        rgba(255, 255, 255, 0.2) 14%,
+        rgba(255, 255, 255, 0.02) 34%,
+        rgba(255, 255, 255, 0) 52%,
+        rgba(255, 255, 255, 0.1) 74%,
+        rgba(255, 255, 255, 0.34) 92%,
+        rgba(255, 255, 255, 0.5) 100%
+      );
+      --lg-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+      --lg-thickness: inset 0 20px 34px -28px rgba(255, 255, 255, 0.75), inset 0 -22px 34px -30px rgba(12, 18, 28, 0.42);
+      --lg-contact: 0 0 0 0.5px rgba(255, 255, 255, 0.22), 0 3px 10px rgba(16, 24, 32, 0.06);
+      --lg-ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    html[data-theme="dark"] {
+      --lg-thickness: inset 0 20px 34px -28px rgba(210, 232, 255, 0.22), inset 0 -22px 34px -30px rgba(0, 0, 0, 0.6);
+      --lg-contact: 0 0 0 0.5px rgba(180, 210, 240, 0.14), 0 3px 10px rgba(0, 0, 0, 0.24);
+    }
+
+    /* 玻璃体：折射镜面 + 噪点 + 厚度内阴影 */
+    .card,
+    .budget-card,
+    .modal-card,
+    .stat-card,
+    .date-disclosure-summary,
+    .recorded-day-section-toggle {
+      box-shadow: var(--lg-shadow), var(--lg-thickness), var(--lg-contact);
+    }
+
+    .card::before,
+    .budget-card::before,
+    .modal-card::before,
+    .stat-card::before,
+    .hero::before {
+      background-image: var(--lg-sheen), var(--lg-highlight), var(--lg-noise);
+      background-repeat: no-repeat, no-repeat, repeat;
+      background-size: 100% 100%, 100% 100%, 140px 140px;
+      background-blend-mode: normal, normal, overlay;
+      opacity: 1;
+    }
+
+    /* 噪点单独压一点，避免浅色底上发脏 */
+    .card::before,
+    .budget-card::before,
+    .modal-card::before,
+    .stat-card::before {
+      opacity: 0.9;
+    }
+
+    html[data-theme="dark"] .card::before,
+    html[data-theme="dark"] .budget-card::before,
+    html[data-theme="dark"] .modal-card::before,
+    html[data-theme="dark"] .stat-card::before {
+      opacity: 0.75;
+    }
+
+    /* 边缘：上亮、两侧极淡、下暗，模拟玻璃剖面的光程差 */
+    .card,
+    .budget-card,
+    .modal-card,
+    .stat-card,
+    .date-disclosure-summary,
+    .recorded-day-section-toggle {
+      border-top-color: var(--lg-edge-top);
+      border-bottom-color: var(--lg-edge-bottom);
+    }
+
+    /* Hero：玻璃压在上面，让标题像是透过玻璃看 */
+    .hero::before {
+      opacity: 0.85;
+    }
+
+    /* 导航条：更强的玻璃剖面 + 顶部高光带 */
+    .bottom-nav::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 38%);
+      opacity: 0.6;
+      pointer-events: none;
+    }
+
+    /* 统一缓动：iOS 的"起步快、收尾稳" */
+    .page.active,
+    .toast.show,
+    #homePage > *,
+    .nav-indicator,
+    .splash-screen.splash-exit,
+    .splash-screen.splash-exit .splash-logo {
+      animation-timing-function: var(--lg-ease-ios);
+    }
+
+    /* 按压：只动 transform 与伪元素的阴影透明度，不做 box-shadow 过渡 */
+    .budget-card,
+    .card,
+    .nav-button,
+    .primary-button,
+    .secondary-button,
+    .category-button,
+    .suggestion-action {
+      transition-timing-function: var(--lg-ease-ios);
+      -webkit-tap-highlight-color: transparent;
+      backface-visibility: hidden;
+    }
+
+    .budget-card:active,
+    .nav-button:active,
+    .primary-button:active,
+    .secondary-button:active,
+    .category-button:active,
+    .suggestion-action:active {
+      transform: scale(0.978) translate3d(0, 0, 0);
+      filter: brightness(1.03);
+    }
+
+    /* 玻璃卡片的悬停高光：桌面端才启用，移动端省一次重绘 */
+    @media (hover: hover) and (pointer: fine) {
+      .card,
+      .budget-card {
+        transition: transform 220ms var(--lg-ease-ios), box-shadow 260ms ease;
+      }
+
+      .card:hover,
+      .budget-card:hover {
+        transform: translate3d(0, -1px, 0);
+      }
     }
