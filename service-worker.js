@@ -2,7 +2,8 @@
 /* 大学生生活费管家 Service Worker
  * 作用：缓存应用文件，支持离线打开和自动更新缓存。
  */
-var CACHE_NAME = "college-life-manager-v42";
+var CACHE_NAME = "college-life-manager-v43";
+var CACHE_PREFIX = "college-life-manager-";
 var APP_SHELL = [
   "./index.html",
   "./manifest.json",
@@ -27,14 +28,18 @@ self.addEventListener("install", function (event) {
   );
 });
 
-/* 激活时清理旧版本缓存。 */
+/* 激活时只清理本应用前缀的旧版本缓存，不碰同源其他应用的缓存。
+ * Cache Storage 按 origin 隔离，不按 SW 作用域隔离：caches.keys()
+ * 返回整个源下的全部缓存名；旧逻辑“非当前名全删”会误删同一
+ * GitHub Pages 源下其他应用的缓存。只删 college-life-manager-
+ * 前缀的旧版本（如 v42），其他前缀一律保留。 */
 self.addEventListener("activate", function (event) {
   event.waitUntil(
     caches.keys()
       .then(function (cacheNames) {
         return Promise.all(
           cacheNames.map(function (cacheName) {
-            if (cacheName !== CACHE_NAME) {
+            if (cacheName !== CACHE_NAME && cacheName.indexOf(CACHE_PREFIX) === 0) {
               return caches.delete(cacheName);
             }
             return null;

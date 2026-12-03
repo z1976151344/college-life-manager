@@ -2690,11 +2690,9 @@
           <div class="fund-breakdown">
             <div><span>月生活费</span><strong id="fundLiving">¥0.00</strong></div>
             <div><span>已记录消费</span><strong id="fundSpent">¥0.00</strong></div>
-            <div><span>应急储备余额</span><strong id="fundReserveBalance">¥0.00</strong></div>
-            <div><span>应急储备目标</span><strong id="fundReserveTarget">¥0.00</strong></div>
             <div><span>应急支出预算</span><strong id="fundEmergency">¥0.00</strong></div>
           </div>
-          <p class="section-caption" id="fundBasis">可支配资金只扣真实消费和实际划转。预算和储备目标都还不是已经发生的金额。</p>
+          <p class="section-caption" id="fundBasis">可支配资金 = 月生活费 + 本月实际划转净额 − 由生活费支付的消费。分类预算与储备目标不预先扣除。</p>
         </details>
         <button class="secondary-button page-entry-button" type="button" id="openReserveButton">应急储备与划转</button>
 
@@ -2710,7 +2708,7 @@
           <div class="card-title-row"><h2 id="forecastCardTitle">本月已记录</h2></div>
           <strong class="forecast-big" id="forecastBigRemaining">暂无数据</strong>
           <p class="forecast-state" id="forecastBigStatus">本月还没有已记录账目</p>
-          <p class="forecast-basis" id="forecastBasis">未记账日期不按零消费处理。</p>
+          <p class="forecast-basis" id="forecastBasis">未记账 ≠ 当天没消费。</p>
         </section>
 
         <section class="card health-score-card" aria-labelledby="financialHealthTitle">
@@ -2873,12 +2871,18 @@
 
         <p class="hint">数据仅保存在本机浏览器，不需要登录，也不会上传。</p>
 
-        <section class="card" aria-labelledby="recentRecordsTitle">
-          <div class="card-title-row">
-            <h2 id="recentRecordsTitle">最近20天消费记录</h2>
+        <section class="card" id="recentRecordsSection" aria-labelledby="recentRecordsTitle">
+          <button class="recorded-day-section-toggle" type="button" id="recentRecordsSectionToggle" aria-expanded="false" aria-controls="recentRecordsSectionBody">
+            <span class="card-title-row">
+              <span class="recorded-day-section-title" id="recentRecordsTitle" role="heading" aria-level="2">最近20天消费记录</span>
+              <span class="recorded-day-section-chevron" aria-hidden="true"></span>
+            </span>
+            <span class="section-caption" id="recentRecordsCollapsedSummary">共 0 笔 · 合计 ¥0.00 · 有记录 0 天</span>
+          </button>
+          <div id="recentRecordsSectionBody" hidden>
             <p class="section-caption" id="recentRecordsRange"></p>
+            <div class="record-list" id="expenseList"></div>
           </div>
-          <div class="record-list" id="expenseList"></div>
         </section>
       </section>
 
@@ -3101,7 +3105,7 @@
             <article class="stat-card"><span class="stat-label">有记账日期</span><strong class="stat-value" id="statsRecordedDayCount">0 天</strong></article>
             <article class="stat-card stat-card-wide"><span class="stat-label">本月日均（按已过自然日）</span><strong class="stat-value" id="statsRecordedDayAverage">—</strong></article>
           </div>
-          <p class="section-caption">日均按本月已过的自然日计算，未记账日期按 ¥0。</p>
+          <p class="section-caption">日均按本月已过的自然日计算，未记账日期按 ¥0。未记账 ≠ 当天没消费。</p>
 
           <div class="stats-sheet-block">
             <h3 class="stats-sheet-label" id="rankingTitle">消费分类</h3>
@@ -3184,7 +3188,7 @@
           <h3 class="stats-sheet-label">近 7 天有账目的日期</h3>
           <div id="statsTrend7"></div>
           <h3 class="stats-sheet-label">近 30 天有账目的日期</h3>
-          <p class="section-caption">下面只列出有账目的日期；上方折线图、日均和汇总按完整自然日计算，空白日期按 ¥0。</p>
+          <p class="section-caption">下面只列出有账目的日期；上方折线图、日均和汇总按完整自然日计算，空白日期按 ¥0。未记账 ≠ 当天没消费。</p>
           <div id="statsTrend30"></div>
           <h3 class="stats-sheet-label">完整月份对照</h3>
           <div class="period-controls" id="statsMonthCompareControls">
@@ -4293,8 +4297,6 @@
         setValue("disposableRemaining", (data.remaining < 0 ? "-¥" : "¥") + formatMoney(data.remaining));
         setValue("fundLiving", "¥" + formatMoney(state.settings.living));
         setValue("fundSpent", "¥" + formatMoney(data.spent));
-        setValue("fundReserveBalance", "¥" + formatMoney(data.reserveBalance || 0));
-        setValue("fundReserveTarget", "¥" + formatMoney(state.settings.emergencyReserve));
         setValue("fundEmergency", "¥" + formatMoney(state.settings.unexpected));
       }
 
@@ -4328,12 +4330,12 @@
         if (statistics.monthExpenseCount === 0) {
           if (remainingElement) remainingElement.textContent = "暂无数据";
           if (statusElement) statusElement.textContent = "本月还没有已记录账目";
-          if (basisElement) basisElement.textContent = "未记账日期不按零消费处理；记录后再查看估算。";
+          if (basisElement) basisElement.textContent = "未记账 ≠ 当天没消费；记录后再查看估算。";
           return;
         }
         if (remainingElement) remainingElement.textContent = "¥" + formatMoney(statistics.monthSpent);
         if (statusElement) statusElement.textContent = "这是已记录金额，不是月末预测";
-        if (basisElement) basisElement.textContent = "本月 " + statistics.recordedDayCount + " 个有记账日期，日均 ¥" + formatMoney(statistics.averageDailySpent) + "。空白日期不计入消费。";
+        if (basisElement) basisElement.textContent = "本月 " + statistics.recordedDayCount + " 个有记账日期，有记账日均 ¥" + formatMoney(statistics.averageDailySpent) + "。未记账 ≠ 当天没消费。";
       }
 
       function renderFinancialHealth(data, monthExpenses) {
@@ -4723,7 +4725,7 @@
         if (study.budgetSet && study.usageRate > 50) {
           return "本月学习投入达标，继续保持。";
         }
-        return "本月已记录 ¥" + formatMoney(statistics.monthSpent) + "，分布在 " + statistics.recordedDayCount + " 个日期。空白日期不按零消费计算。";
+        return "本月已记录 ¥" + formatMoney(statistics.monthSpent) + "，分布在 " + statistics.recordedDayCount + " 个日期。未记账 ≠ 当天没消费。";
       }
 
       function getHolidayReminder() {
@@ -5613,6 +5615,14 @@
           recentRangeElement.textContent = "最近20天（" + rangeStartKey + " 至 " + toDateKey(new Date()) + "），共 " + recentExpenses.length + " 笔。";
         }
 
+        var collapsedSummaryElement = document.getElementById("recentRecordsCollapsedSummary");
+        if (collapsedSummaryElement) {
+          var collapsedTotal = recentExpenses.reduce(function (sum, item) { return sum + (Number(item.amount) || 0); }, 0);
+          var collapsedDays = {};
+          recentExpenses.forEach(function (item) { collapsedDays[item.date] = true; });
+          collapsedSummaryElement.textContent = "共 " + recentExpenses.length + " 笔 · 合计 ¥" + formatMoney(collapsedTotal) + " · 有记录 " + Object.keys(collapsedDays).length + " 天";
+        }
+
         if (recentExpenses.length === 0) {
           var empty = document.createElement("p");
           empty.className = "empty-records";
@@ -6027,6 +6037,18 @@
           var open = toggle.getAttribute("aria-expanded") !== "true";
           toggle.setAttribute("aria-expanded", open ? "true" : "false");
           list.hidden = !open;
+        });
+      }
+
+      function setupRecentRecordsSection() {
+        var toggle = document.getElementById("recentRecordsSectionToggle");
+        var body = document.getElementById("recentRecordsSectionBody");
+        if (!toggle || !body || toggle.dataset.bound === "true") return;
+        toggle.dataset.bound = "true";
+        toggle.addEventListener("click", function () {
+          var open = toggle.getAttribute("aria-expanded") !== "true";
+          toggle.setAttribute("aria-expanded", open ? "true" : "false");
+          body.hidden = !open;
         });
       }
 
@@ -7276,7 +7298,9 @@ function setupLast20DaysSection() {
           setAnalysisText("statsCompare", "");
           return;
         }
-        setAnalysisText("statsPeriodRange", period.label + "：" + period.start + " 至 " + period.end);
+        var todayKey = toDateKey(now);
+        var effectiveEndKey = period.end > todayKey ? todayKey : period.end;
+        setAnalysisText("statsPeriodRange", period.label + "：" + period.start + " 至 " + effectiveEndKey + (period.end > todayKey ? "（已截断到今天，未来日期不计入统计）" : ""));
 
         var stats = buildPeriodStats(period.start, period.end, period.compareStart, period.compareEnd, now);
 
@@ -7285,7 +7309,7 @@ function setupLast20DaysSection() {
           var shortSummary = stats.total > 0
             ? "本周期累计消费 ¥" + formatMoney(stats.total) + "，日均 ¥" + formatMoney(stats.dailyAvg) + "；" + stats.topCategory + "占比最高。"
             : "本周期还没有已记录消费。";
-          collapsedSummary.textContent = "周期：" + period.label + " " + period.start + " 至 " + period.end + " · 合计 ¥" + formatMoney(stats.total) + " · 日均 ¥" + formatMoney(stats.dailyAvg) + " · " + shortSummary;
+          collapsedSummary.textContent = "周期：" + period.label + " " + period.start + " 至 " + effectiveEndKey + " · 合计 ¥" + formatMoney(stats.total) + " · 日均 ¥" + formatMoney(stats.dailyAvg) + " · " + shortSummary;
         }
 
         var summary = document.getElementById("statsPeriodSummary");
@@ -7331,7 +7355,7 @@ function setupLast20DaysSection() {
         }
 
         var coverage = stats.calendarDays > 0 ? Math.round(stats.recordedDays / stats.calendarDays * 1000) / 10 : 0;
-        setAnalysisText("statsCoverage", "这个范围共 " + stats.calendarDays + " 个日历日期，其中 " + stats.recordedDays + " 天有记录；日均按 " + stats.calendarDays + " 个完整自然日计算，未记账日期按 ¥0。");
+        setAnalysisText("statsCoverage", "这个范围共 " + stats.calendarDays + " 个日历日期，其中 " + stats.recordedDays + " 天有记录；日均按 " + stats.calendarDays + " 个完整自然日计算，未记账日期按 ¥0。未记账 ≠ 当天没消费。");
 
         var chart = document.getElementById("statsPeriodChart");
         if (chart) {
@@ -8349,6 +8373,7 @@ function setupLast20DaysSection() {
       registerServiceWorker();
       setupInstallPrompt();
       setupRecordedDaySection();
+      setupRecentRecordsSection();
       setupStatsAnalysis();
 
       applyTheme(loadThemeSetting());
