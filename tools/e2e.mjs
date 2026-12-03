@@ -89,7 +89,7 @@ async function main() {
     const appSource = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const appScriptSource = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
     check('service_worker_updates_open_phone_pages', /service-worker\.js/.test(appScriptSource) && /updateViaCache:\s*"none"/.test(appScriptSource) && /controllerchange/.test(appScriptSource) && /client\.navigate\(client\.url\)/.test(workerSource), '');
-    check('service_worker_v44_prefix_only_cleanup', /college-life-manager-v44/.test(workerSource) && /CACHE_PREFIX/.test(workerSource) && /indexOf\(CACHE_PREFIX\) === 0/.test(workerSource), '');
+    check('service_worker_v46_prefix_only_cleanup', /college-life-manager-v46/.test(workerSource) && /CACHE_PREFIX/.test(workerSource) && /indexOf\(CACHE_PREFIX\) === 0/.test(workerSource), '');
     check('static_assets_are_extracted_and_precached', /href="\.\/styles\.css"/.test(appSource) && /src="\.\/app\.js"/.test(appSource) && !/<style\b/.test(appSource) && /"\.\/styles\.css"/.test(workerSource) && /"\.\/app\.js"/.test(workerSource), '');
     const now = new Date();
     const recentDates = [];
@@ -143,24 +143,43 @@ async function main() {
       legacyAchievement: localStorage.getItem('collegeLifeAchievementsV1'),
       legacyLevel: localStorage.getItem('collegeLifeLevelV1'),
       darkPageColor: getComputedStyle(document.documentElement).getPropertyValue('--page').trim(),
-      splashLogo: document.getElementById('splashLogo')?.getAttribute('src') || ''
+      splashLogo: document.getElementById('splashLogo')?.getAttribute('data-original-src') || ''
     }));
     check('startup_four_primary_nav_items', startup.navCount === 4, 'count=' + startup.navCount);
     check('achievement_ui_removed', !startup.achievementPage && !startup.achievementHome, JSON.stringify(startup));
     check('legacy_achievement_data_untouched', startup.legacyAchievement === achievementSentinel && startup.legacyLevel === levelSentinel, JSON.stringify(startup));
     check('splash_logo_uses_violet_palette_variant', startup.splashLogo === './icons/icon-splash-violet-512.png', startup.splashLogo);
+    await page.waitForFunction(() => {
+      const logo = document.getElementById('splashLogo');
+      return !document.getElementById('splashScreen') || (logo && logo.classList.contains('is-ready'));
+    }, null, { timeout: 3000 });
     const splashHold = await page.evaluate(() => {
       const screen = document.querySelector('.splash-screen');
       const logo = document.querySelector('.splash-logo');
-      if (!screen || !logo) return { present: false, background: '', shadow: '' };
+      if (!screen || !logo) return { present: false };
       const screenStyle = getComputedStyle(screen);
+      const bodyStyle = getComputedStyle(document.body);
       const logoStyle = getComputedStyle(logo);
-      return { present: true, background: screenStyle.backgroundImage, shadow: logoStyle.boxShadow, radius: logoStyle.borderRadius, mask: logoStyle.maskImage || logoStyle.webkitMaskImage || '' };
+      return {
+        present: true,
+        backgroundMatchesBody: screenStyle.backgroundImage === bodyStyle.backgroundImage &&
+          screenStyle.backgroundColor === bodyStyle.backgroundColor,
+        shadow: logoStyle.boxShadow,
+        radius: logoStyle.borderRadius,
+        filter: logoStyle.filter,
+        ready: logo.classList.contains('is-ready'),
+        source: logo.getAttribute('data-original-src')
+      };
     });
-    check('splash_hold_frame_feathers_logo_edge', splashHold.present && splashHold.background.includes('rgba(139, 92, 246') && /64px/.test(splashHold.shadow) && splashHold.radius === '0px' && /linear-gradient/.test(splashHold.mask), JSON.stringify(splashHold));
+    check('splash_background_matches_home_body', splashHold.present && splashHold.backgroundMatchesBody, JSON.stringify(splashHold));
+    check('splash_logo_waits_for_canvas_key_without_filters', splashHold.present && splashHold.ready &&
+      splashHold.shadow === 'none' && splashHold.radius === '0px' &&
+      splashHold.filter === 'none' &&
+      splashHold.source === './icons/icon-splash-violet-512.png', JSON.stringify(splashHold));
     const splashPalette = await page.evaluate(async () => {
       try {
-        const response = await fetch(document.getElementById('splashLogo').getAttribute('src'));
+        const logo = document.getElementById('splashLogo');
+        const response = await fetch(logo.getAttribute('src'));
         const bitmap = await createImageBitmap(await response.blob());
         const canvas = document.createElement('canvas');
         canvas.width = bitmap.width;
@@ -173,7 +192,8 @@ async function main() {
           top: sample(200, 170),
           lower: sample(205, 290),
           background: sample(100, 250),
-          corner: sample(0, 0)
+          corner: sample(0, 0),
+          dataUrl: logo.getAttribute('src').startsWith('data:image/png')
         };
         bitmap.close();
         return result;
@@ -181,12 +201,12 @@ async function main() {
         return null;
       }
     });
-    const splashPaletteIsHarmonized = Boolean(splashPalette && splashPalette.size[0] === 512 && splashPalette.size[1] === 512 &&
+    const splashPaletteIsKeyed = Boolean(splashPalette && splashPalette.size[0] === 512 && splashPalette.size[1] === 512 &&
+      splashPalette.dataUrl &&
       splashPalette.top[0] > splashPalette.top[1] && splashPalette.top[2] > 200 &&
       splashPalette.lower[1] > splashPalette.lower[0] + 80 && splashPalette.lower[2] > splashPalette.lower[0] + 80 &&
-      splashPalette.background[0] === 16 && splashPalette.background[1] === 24 && splashPalette.background[2] === 32 &&
-      splashPalette.corner[3] === 0);
-    check('splash_logo_uses_violet_teal_palette_on_blended_background', splashPaletteIsHarmonized, JSON.stringify(splashPalette));
+      splashPalette.background[3] === 0 && splashPalette.corner[3] === 0);
+    check('splash_logo_background_is_transparent_and_brand_colors_remain', splashPaletteIsKeyed, JSON.stringify(splashPalette));
     const installedIconState = await page.evaluate(async () => {
       const manifestResponse = await fetch('./manifest.json');
       const manifest = await manifestResponse.json();
