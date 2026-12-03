@@ -2454,6 +2454,7 @@
       height: 96px;
       border-radius: 0;
       /* 按暗部亮度提取透明通道，去除图标自带底板；Z + LIFE 的原始颜色与形状保持不变。 */
+      -webkit-filter: url("#splash-logo-bg-key");
       filter: url("#splash-logo-bg-key");
       box-shadow: none;
       transform-origin: center;
