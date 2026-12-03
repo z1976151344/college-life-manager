@@ -2454,17 +2454,14 @@
       width: 96px;
       height: 96px;
       border-radius: 0;
-      /* 等待同源 Canvas 完成像素级去底后再展示，避免先闪现紫色底板。 */
+      /* 使用与 PWA manifest 同一张深色底图的启动图，不额外叠加色块。 */
       box-shadow: none;
       transform-origin: center;
-      opacity: 0;
+      opacity: 1;
       /* V6.9：预提合成层，缩放/淡出不触发布局与重绘，保持高帧率 */
       will-change: transform, opacity;
     }
 
-    .splash-logo.is-ready {
-      opacity: 1;
-    }
 
     /* V7.0：多层柔化方框 —— 与图标同一视觉中心，随关键帧逐层收敛；
      * 仅为低对比度细线，无阴影/霓虹/厚重底色，动画结束随启动层一并移除。 */
