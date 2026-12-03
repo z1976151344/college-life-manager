@@ -88,9 +88,9 @@ async function main() {
     const workerSource = fs.readFileSync(path.join(ROOT, 'service-worker.js'), 'utf8');
     const appSource = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const appScriptSource = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
-    check('service_worker_updates_open_phone_pages', /service-worker\\.js/.test(appScriptSource) && /updateViaCache:\\s*"none"/.test(appScriptSource) && /controllerchange/.test(appScriptSource) && /client\\.navigate\\(client.url\\)/.test(workerSource), '');
-    check('service_worker_v44_prefix_only_cleanup', /college-life-manager-v44/.test(workerSource) && /CACHE_PREFIX/.test(workerSource) && /indexOf\\(CACHE_PREFIX\\) === 0/.test(workerSource), '');
-    check('static_assets_are_extracted_and_precached', /href="\\.\\/styles\\.css"/.test(appSource) && /src="\\.\\/app\\.js"/.test(appSource) && !/<style\\b/.test(appSource) && /"\\.\\/styles\\.css"/.test(workerSource) && /"\\.\\/app\\.js"/.test(workerSource), '');
+    check('service_worker_updates_open_phone_pages', /service-worker\.js/.test(appScriptSource) && /updateViaCache:\s*"none"/.test(appScriptSource) && /controllerchange/.test(appScriptSource) && /client\.navigate\(client\.url\)/.test(workerSource), '');
+    check('service_worker_v44_prefix_only_cleanup', /college-life-manager-v44/.test(workerSource) && /CACHE_PREFIX/.test(workerSource) && /indexOf\(CACHE_PREFIX\) === 0/.test(workerSource), '');
+    check('static_assets_are_extracted_and_precached', /href="\.\/styles\.css"/.test(appSource) && /src="\.\/app\.js"/.test(appSource) && !/<style\b/.test(appSource) && /"\.\/styles\.css"/.test(workerSource) && /"\.\/app\.js"/.test(workerSource), '');
     const now = new Date();
     const recentDates = [];
     for (let offset = 1; offset <= 9 && recentDates.length < 2; offset += 1) {
