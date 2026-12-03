@@ -9,11 +9,7 @@ var APP_SHELL = [
   "./styles.css",
   "./app.js",
   "./manifest.json",
-  "./icons/icon-192-violet.png",
-  "./icons/icon-512-violet.png",
-  "./icons/icon-splash-violet-512.png",
-  "./icons/icon-maskable-512-violet.png",
-  "./icons/apple-touch-icon-violet.png"
+  "./icons/icon-splash-violet-512.png"
 ];
 var INDEX_URL = new URL("./index.html", self.location).href;
 
