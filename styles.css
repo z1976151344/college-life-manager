@@ -2414,104 +2414,62 @@
       background: #151f29;
     }
 
-    /* ---------- 启动过渡动画：正式 Z+LIFE 图标，品牌迭代时只需替换此段与顶部 HTML ---------- */
+    /* ---------- 启动层：品牌深色底 + 透明字标（无卡片、无方框、无硬边） ---------- */
     .splash-screen {
       position: fixed;
       inset: 0;
       z-index: 9999;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      /* 直接继承 body 的主题背景层，保证开屏与首页在同一坐标系下完全一致。 */
-      background: inherit;
-      background-attachment: fixed;
-      /* V6.9：预提合成层，动画首帧即稳定（跟随设备刷新率 60/90/120Hz） */
+      display: grid;
+      place-items: center;
+      /* 与 manifest.background_color 完全同色：系统启动页 → 网页启动层 → 首页
+         之间不再换底色，也就不会出现"卡片贴在一块别的底上"的观感。 */
+      background-color: #101820;
+      background-image:
+        radial-gradient(58% 40% at 50% 40%, rgba(139, 92, 246, 0.26), rgba(139, 92, 246, 0) 72%),
+        radial-gradient(44% 30% at 50% 62%, rgba(50, 214, 160, 0.14), rgba(50, 214, 160, 0) 70%);
+      color-scheme: dark;
       will-change: opacity;
     }
 
-    .splash-content {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 16px;
-      text-align: center;
+    /* 一层静态柔光，替代原来的四层方框：无模糊滤镜、无边框，滚不到也看不见边 */
+    .splash-glow {
+      position: absolute;
+      width: 300px;
+      height: 300px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(139, 92, 246, 0.24), rgba(139, 92, 246, 0) 68%);
+      pointer-events: none;
     }
 
     .splash-logo {
-      width: 132px;
-      height: 132px;
-      border-radius: 0;
-      /* 透明 Z+LIFE 字标：没有底色方框，落在任何主题背景上都不会有硬边。 */
-      box-shadow: none;
-      transform-origin: center;
-      opacity: 1;
-      /* V6.9：预提合成层，缩放/淡出不触发布局与重绘，保持高帧率 */
-      will-change: transform, opacity;
-    }
-
-    /* 字标本身是透明 PNG（无底色块），深浅主题各一张，直接用普通混合即可；
-       不再需要 lighten 融合——那会把辉光压掉一半，也会在浅色底上留脏边。 */
-
-
-    /* V7.0：多层柔化方框 —— 与图标同一视觉中心，随关键帧逐层收敛；
-     * 仅为低对比度细线，无阴影/霓虹/厚重底色，动画结束随启动层一并移除。 */
-    .splash-stage {
       position: relative;
       width: 132px;
       height: 132px;
-    }
-
-    .splash-frame {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      box-sizing: border-box;
-      border: 1px solid rgba(167, 139, 250, 0.08);
-      background: transparent;
-      filter: blur(0.8px);
-      opacity: 0.42;
-      transform: translate(-50%, -50%);
-      pointer-events: none;
+      border-radius: 0;
+      box-shadow: none;
+      transform-origin: center;
       will-change: transform, opacity;
     }
 
-    .splash-frame[data-frame="1"] { width: 176px; height: 176px; border-radius: 36px; border-color: rgba(167, 139, 250, 0.1); }
-    .splash-frame[data-frame="2"] { width: 220px; height: 220px; border-radius: 44px; border-color: rgba(167, 139, 250, 0.08); }
-    .splash-frame[data-frame="3"] { width: 268px; height: 268px; border-radius: 53px; border-color: rgba(167, 139, 250, 0.07); }
-    .splash-frame[data-frame="4"] { width: 320px; height: 320px; border-radius: 64px; border-color: rgba(167, 139, 250, 0.05); }
-
-    /* V7.0 兜底路径（无 rAF 的极旧环境）：CSS 关键帧实现方框收敛，
-     * 与 .splash-exit 的图标/启动层过渡同刻开始。 */
-    @keyframes splashFrameShrink {
-      from { transform: translate(-50%, -50%) scale(1); border-color: rgba(150, 130, 188, 0.14); opacity: 1; }
-      to { transform: translate(-50%, -50%) scale(0.62); border-color: rgba(167, 139, 250, 0.22); opacity: 0; }
-    }
-
-    .splash-screen.splash-exit .splash-frame {
-      animation: splashFrameShrink 700ms ease-in-out forwards;
-    }
-    .splash-screen.splash-exit .splash-frame[data-frame="2"] { animation-delay: 70ms; }
-    .splash-screen.splash-exit .splash-frame[data-frame="3"] { animation-delay: 140ms; }
-    .splash-screen.splash-exit .splash-frame[data-frame="4"] { animation-delay: 210ms; }
-
-    /* V6.7：图标从 100% 平滑缩小至 65% 并淡出，首页同步显现；
-     * 背景与首页同为 #101820，淡出无跳色。 */
+    /* 退出：字标轻微收拢淡出，首页同帧浮现，启动层整体淡出 */
     .splash-screen.splash-exit {
       opacity: 0;
-      transition: opacity 640ms cubic-bezier(0.4, 0, 0.2, 1);
+      transition: opacity 460ms cubic-bezier(0.4, 0, 0.2, 1);
       pointer-events: none;
     }
+
     .splash-screen.splash-exit .splash-logo {
-      transform: scale(0.65);
+      transform: scale(0.92);
       opacity: 0;
-      transition: transform 700ms cubic-bezier(0.65, 0, 0.35, 1), opacity 620ms cubic-bezier(0.4, 0, 0.2, 1);
+      transition: transform 460ms cubic-bezier(0.4, 0, 0.2, 1), opacity 380ms ease-out;
     }
 
     @media (prefers-reduced-motion: reduce) {
       .stats-category-meta,
       .recorded-day-section-chevron,
       .primary-button,
-      .nav-button {
+      .nav-button,
+      .nav-indicator {
         transition: none !important;
       }
 
@@ -2520,34 +2478,28 @@
         animation: none;
         transition: none;
       }
+
       .splash-logo {
         animation: none;
         opacity: 1;
         transform: none;
       }
-      .page {
+
+      .page,
+      .page.active,
+      #homePage > *,
+      body::before,
+      body::after {
         animation: none !important;
       }
-    }
 
-    /* ---------- 月度复盘入口与弹窗 ---------- */
-    .review-entry {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 14px;
-      padding: 11px 13px;
-      border: 1px dashed var(--line);
-      border-radius: 11px;
-      background: var(--card);
-    }
+      html {
+        scroll-behavior: auto;
+      }
 
-    .review-entry-tip {
-      margin: 0;
-      color: var(--muted);
-      font-size: 13px;
-      line-height: 1.5;
+      .toast.show {
+        animation: none;
+      }
     }
 
     .review-month-label {
@@ -2948,19 +2900,6 @@
     }
 
     /* 低动效 / 低透明度偏好 */
-    @media (prefers-reduced-motion: reduce) {
-      body::before,
-      body::after,
-      .page.active,
-      #homePage > * {
-        animation: none;
-      }
-
-      .nav-indicator {
-        transition: none;
-      }
-    }
-
     @media (prefers-reduced-transparency: reduce) {
       .card,
       .budget-card,
@@ -3156,10 +3095,6 @@
       touch-action: manipulation;
     }
 
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      .toast.show { animation: none; }
-    }
 
     /* 概览并入最近消费卡后的排版 */
     .overview-inline {
@@ -3247,4 +3182,67 @@
       font-size: 13px;
       font-weight: 700;
       line-height: 1.4;
+    }
+
+    /* ============================================================
+       流畅度层：把"贵"的实时模糊收敛到必要的地方
+       ------------------------------------------------------------
+       页面底层是静态渐变，卡片上的 backdrop-filter 几乎看不出差别，
+       却会在每次滚动时重绘整张卡。这里只保留导航与弹窗的真模糊，
+       其余玻璃表面改用"半透明底 + 镜面高光 + 折射描边"呈现，
+       观感不变、合成成本降一个量级。
+       ============================================================ */
+    :root {
+      --lg-surface: rgba(255, 255, 255, 0.6);
+      --lg-surface-strong: rgba(255, 255, 255, 0.8);
+    }
+
+    html[data-theme="dark"] {
+      --lg-surface: rgba(28, 39, 51, 0.72);
+      --lg-surface-strong: rgba(32, 45, 58, 0.86);
+    }
+
+    .card,
+    .budget-card,
+    .stat-card,
+    .date-disclosure-summary,
+    .recorded-day-section-toggle,
+    .text-input,
+    .amount-input,
+    .secondary-button,
+    .category-button,
+    .install-button,
+    .overview-inline .overview-item,
+    .modal-card {
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+
+    /* 导航仍然保留真模糊：它压在所有内容之上，模糊才是它的意义 */
+    .bottom-nav {
+      -webkit-backdrop-filter: blur(18px) saturate(1.8);
+      backdrop-filter: blur(18px) saturate(1.8);
+    }
+
+    /* 背景光斑：radial-gradient 本身已经够柔，去掉大半径 blur 滤镜 */
+    body::before,
+    body::after {
+      filter: none;
+      opacity: 0.5;
+    }
+
+    /* 只给真正会动的元素预提合成层 */
+    .budget-progress-fill,
+    .nav-indicator,
+    .splash-logo,
+    .splash-screen {
+      will-change: transform, opacity;
+    }
+
+    .card::before,
+    .budget-card::before,
+    .hero::before,
+    .modal-card::before,
+    .stat-card::before {
+      will-change: auto;
     }

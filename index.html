@@ -31,29 +31,11 @@
   </script>
   <link rel="stylesheet" href="./styles.css"></head>
 <body>
-  <!-- 启动品牌展示：透明 Z+LIFE 字标，直接浮在页面背景上，不再叠一张带底色的方形图 -->
+  <!-- 启动层：固定品牌深色底（与 manifest.background_color 同色），
+       中央只有一枚透明字标 + 一层柔光，没有卡片、没有方框、没有硬边。 -->
   <div class="splash-screen" id="splashScreen" aria-hidden="true">
-    <div class="splash-content">
-      <div class="splash-stage">
-        <span class="splash-frame" data-frame="1"></span>
-        <span class="splash-frame" data-frame="2"></span>
-        <span class="splash-frame" data-frame="3"></span>
-        <span class="splash-frame" data-frame="4"></span>
-        <img class="splash-logo" id="splashLogo" src="./icons/splash-lockup-dark-512.png" width="132" height="132" alt="">
-        <script>
-          // 字标按当前主题切换（深色底亮字 / 浅色底深字），在首帧前决定，不会闪。
-          (function () {
-            try {
-              var logo = document.getElementById("splashLogo");
-              var dark = document.documentElement.getAttribute("data-theme") === "dark";
-              logo.src = dark
-                ? "./icons/splash-lockup-dark-512.png"
-                : "./icons/splash-lockup-light-512.png";
-            } catch (error) {}
-          })();
-        </script>
-      </div>
-    </div>
+    <span class="splash-glow"></span>
+    <img class="splash-logo" id="splashLogo" src="./icons/splash-lockup-dark-512.png" width="132" height="132" alt="">
   </div>
   <div class="app">
     <header class="app-header">

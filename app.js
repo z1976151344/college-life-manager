@@ -136,21 +136,12 @@
 
       /* ---------- 启动品牌展示配置：替换正式图标时只需改 HTML/CSS 占位内容与此处停留时长 ---------- */
       var SPLASH_CONFIG = {
-        /* V7.0：启动过渡动画时间轴（稳定 -> 多层方框收敛 + 图标缩小 + 首页显现 -> 移除启动层）。 */
+        /* 启动层时间轴：稳定展示 -> 字标收拢 + 首页浮现（同一帧循环驱动） */
         stableMs: 120,
-        /* rAF 主时间轴总时长 */
-        shrinkMs: 1000,
-        uiMs: 620,
-        fadeMs: 640,
-        /* 多层方框：单层收敛时长与逐层启动时间差 */
-        frameMs: 700,
-        frameGapMs: 70,
-        /* 中央图标开始缩小与首页开始显现的时机/时长 */
-        logoStartMs: 380,
-        logoDurMs: 620,
-        /* 启动层整体淡出（收尾阶段），结束点与总时长对齐 */
-        slideStartMs: 640,
-        slideDurMs: 360
+        exitMs: 520,
+        /* 首页浮现的起始透明度与位移 */
+        homeStartOpacity: 0.35,
+        homeStartOffset: 10
       };
 
       var toastTimer = null;
@@ -1288,6 +1279,19 @@
         renderSystemStageSummary(document.getElementById("stageSummaryContent"), statistics, monthExpenses, now);
       }
 
+      /* 启动层是固定品牌深色，期间状态栏必须同色，否则会出现"深色画面 + 浅色状态栏"的割裂。
+       * 启动层移除后再按主题切回，用户感知不到这次换色。 */
+      var splashActive = true;
+      function syncThemeColor(resolved) {
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (!meta) return;
+        if (splashActive) {
+          meta.setAttribute("content", "#101820");
+          return;
+        }
+        meta.setAttribute("content", resolved === "dark" ? "#101820" : "#f3f5f9");
+      }
+
       function applyTheme(theme) {
         state.theme = theme;
         var resolved = theme;
@@ -1298,11 +1302,8 @@
         document.querySelectorAll("[data-theme]").forEach(function (button) {
           button.classList.toggle("active", button.getAttribute("data-theme") === theme);
         });
-        // 状态栏/地址栏跟随主题，避免深色页面顶上一条亮色
-        var metaTheme = document.querySelector('meta[name="theme-color"]');
-        if (metaTheme) {
-          metaTheme.setAttribute("content", resolved === "dark" ? "#101820" : "#f3f5f9");
-        }
+        // 状态栏/地址栏跟随主题；启动层还在时保持品牌深色
+        syncThemeColor(resolved);
         // 主题切换后重绘统计图表，保持图表与主题一致。
         if (elements.statsPage && elements.statsPage.classList.contains("active")) {
           renderStats();
@@ -4619,6 +4620,8 @@ function setupLast20DaysSection() {
       // V6.11：统一插帧时间轴 —— 图标缩放/淡出、启动层淡出与首页显现由同一帧循环
       // 驱动，所有属性逐帧插值且相位一致：即使某帧被丢弃，各元素仍保持同步，
       // 消除阶段错位造成的边缘割裂感；结束后同帧释放启动层。
+      // 启动层退出：字标收拢淡出 + 首页同帧浮现 + 启动层整体淡出，
+      // 三段由同一个 rAF 循环驱动，掉帧时各元素仍保持同相位。
       function startSplashExit() {
         splashExitStarted = true;
         var splash = document.getElementById("splashScreen");
@@ -4628,47 +4631,21 @@ function setupLast20DaysSection() {
           finishSplash();
           return;
         }
-        // 动画期间禁止点击穿透遮罩。
         splash.style.pointerEvents = "none";
         if (home) {
-          // 首页以低透明度+轻微位移起始，与图标缩小同步显现（不参与 .page.active 淡入）。
-          home.style.opacity = "0.25";
-          home.style.transform = "translateY(12px)";
-          // V6.9：动画期间提升为合成层，避免首页整层在动画帧中反复光栅化。
+          home.style.opacity = String(SPLASH_CONFIG.homeStartOpacity);
+          home.style.transform = "translateY(" + SPLASH_CONFIG.homeStartOffset + "px)";
           home.style.willChange = "transform, opacity";
         }
-        // 极旧环境兜底：退回 CSS 过渡实现（保留原有 .splash-exit 类动画）。
-        if (typeof window.requestAnimationFrame !== "function") {
-          splash.classList.add("splash-exit");
-          window.setTimeout(finishSplash, Math.max(SPLASH_CONFIG.shrinkMs, SPLASH_CONFIG.fadeMs) + 80);
-          return;
-        }
-        var totalMs = SPLASH_CONFIG.shrinkMs;
-        var frameMs = SPLASH_CONFIG.frameMs;
-        var frameGapMs = SPLASH_CONFIG.frameGapMs;
-        var logoStartMs = SPLASH_CONFIG.logoStartMs;
-        var logoDurMs = SPLASH_CONFIG.logoDurMs;
-        var slideStartMs = SPLASH_CONFIG.slideStartMs;
-        var slideDurMs = SPLASH_CONFIG.slideDurMs;
-        var frameEls = Array.prototype.slice.call(document.querySelectorAll(".splash-frame"));
+        var totalMs = SPLASH_CONFIG.exitMs;
         var startTime = null;
-
-        function easeInOut(t) {
-          return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-        }
 
         function easeOut(t) {
           return 1 - Math.pow(1 - t, 3);
         }
 
-        function clamp01(v) {
-          return v < 0 ? 0 : (v > 1 ? 1 : v);
-        }
-
         function finishSplash() {
-          if (finishSplash.done) {
-            return;
-          }
+          if (finishSplash.done) return;
           finishSplash.done = true;
           if (logo) {
             logo.style.transform = "";
@@ -4683,50 +4660,35 @@ function setupLast20DaysSection() {
             home.style.transform = "";
             home.style.willChange = "";
           }
+          splashActive = false;
+          syncThemeColor(document.documentElement.getAttribute("data-theme") || "light");
         }
 
-        // V7.0：多层方框收敛 + 图标缩小 + 首页浮现，全部由同一帧循环逐帧插值，
-        // 任一帧被丢弃时各元素仍同相位，保证收敛过程连续无跳变。
+        // 极旧环境没有 rAF：交给 CSS 过渡兜底。
+        if (typeof window.requestAnimationFrame !== "function") {
+          splash.classList.add("splash-exit");
+          window.setTimeout(finishSplash, totalMs + 80);
+          return;
+        }
+
         function frame(now) {
-          if (startTime === null) {
-            startTime = now;
-          }
-          var ms = now - startTime;
-          var t = Math.min(ms / totalMs, 1);
-          // 方框：逐层启动（间隔 frameGapMs），100% -> 76% 缓入缓出收敛并淡出。
-          for (var i = 0; i < frameEls.length; i++) {
-            var fp = clamp01((ms - i * frameGapMs) / frameMs);
-            var fe = easeInOut(fp);
-            var baseAlpha = [0.07, 0.06, 0.05, 0.04][i] || 0.05;
-            var red = Math.round(150 + (167 - 150) * fe);
-            var green = Math.round(130 + (139 - 130) * fe);
-            var blue = Math.round(188 + (250 - 188) * fe);
-            frameEls[i].style.transform = "translate(-50%, -50%) scale(" + (1 - 0.38 * fe).toFixed(4) + ")";
-            frameEls[i].style.borderColor = "rgba(" + red + ", " + green + ", " + blue + ", " + (baseAlpha + 0.03 * (1 - fe)).toFixed(3) + ")";
-            frameEls[i].style.opacity = (0.42 * (1 - fe)).toFixed(4);
-          }
-          // 中央图标：前半段保持稳定清晰，后半段轻微缩小（100% -> 65%）并淡出。
-          var lp = clamp01((ms - logoStartMs) / logoDurMs);
-          var le = easeInOut(lp);
-          logo.style.transform = "scale(" + (1 - 0.35 * le).toFixed(4) + ")";
-          logo.style.opacity = (1 - easeOut(lp)).toFixed(4);
+          if (startTime === null) startTime = now;
+          var p = Math.min((now - startTime) / totalMs, 1);
+          var e = easeOut(p);
+          logo.style.transform = "scale(" + (1 - 0.08 * e).toFixed(4) + ")";
+          logo.style.opacity = (1 - Math.min(e * 1.35, 1)).toFixed(4);
           if (home) {
-            // 首页与图标同轴浮现：0.25 -> 1，位移 12px -> 0。
-            var he = easeOut(lp);
-            home.style.opacity = (0.25 + 0.75 * he).toFixed(4);
-            home.style.transform = "translateY(" + (12 * (1 - he)).toFixed(2) + "px)";
+            home.style.opacity = (SPLASH_CONFIG.homeStartOpacity + (1 - SPLASH_CONFIG.homeStartOpacity) * e).toFixed(4);
+            home.style.transform = "translateY(" + (SPLASH_CONFIG.homeStartOffset * (1 - e)).toFixed(2) + "px)";
           }
-          // 启动层收尾淡出：最后几层方框淡出时主页已基本显现。
-          var sp = clamp01((ms - slideStartMs) / slideDurMs);
-          splash.style.opacity = (1 - easeInOut(sp)).toFixed(4);
-          if (t < 1) {
+          splash.style.opacity = (1 - Math.min(p * 1.4, 1)).toFixed(4);
+          if (p < 1) {
             window.requestAnimationFrame(frame);
           } else {
             finishSplash();
           }
         }
 
-        // 兜底：rAF 被系统节流（后台/省电）时也保证完成并释放启动层。
         window.setTimeout(finishSplash, totalMs + 300);
         window.requestAnimationFrame(frame);
       }
@@ -4737,6 +4699,8 @@ function setupLast20DaysSection() {
         if (splashFast && splashFast.parentNode) {
           splashFast.parentNode.removeChild(splashFast);
         }
+        splashActive = false;
+        syncThemeColor(document.documentElement.getAttribute("data-theme") || "light");
       } else {
         // 仅等待与 PWA manifest 共用的启动图完成解码，避免图标闪烁。
         var splashImage = document.getElementById("splashLogo");
@@ -4755,7 +4719,7 @@ function setupLast20DaysSection() {
         window.setTimeout(function () {
           splashStableReached = true;
           maybeStartSplashExit();
-        }, SPLASH_CONFIG.stableMs + SPLASH_CONFIG.shrinkMs);
+        }, SPLASH_CONFIG.stableMs + SPLASH_CONFIG.exitMs);
       }
     })();
   

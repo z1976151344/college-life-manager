@@ -1,8 +1,8 @@
-/* Deployment trigger: 2026-12-03 splash-lockup */
+/* Deployment trigger: 2026-12-03 splash-seamless + smoothness */
 /* 大学生生活费管家 Service Worker
  * 作用：缓存应用文件，支持离线打开和自动更新缓存。
  */
-var CACHE_NAME = "college-life-manager-v52";
+var CACHE_NAME = "college-life-manager-v53";
 var CACHE_PREFIX = "college-life-manager-";
 var APP_SHELL = [
   "./index.html",

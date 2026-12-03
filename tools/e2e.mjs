@@ -148,7 +148,7 @@ async function main() {
     check('startup_four_primary_nav_items', startup.navCount === 4, 'count=' + startup.navCount);
     check('achievement_ui_removed', !startup.achievementPage && !startup.achievementHome, JSON.stringify(startup));
     check('legacy_achievement_data_untouched', startup.legacyAchievement === achievementSentinel && startup.legacyLevel === levelSentinel, JSON.stringify(startup));
-    check('splash_logo_uses_violet_palette_variant', startup.splashLogo === './icons/icon-splash-violet-512.png', startup.splashLogo);
+    check('splash_logo_uses_brand_lockup', startup.splashLogo === './icons/splash-lockup-dark-512.png', startup.splashLogo);
     await page.waitForFunction(() => {
       const logo = document.getElementById('splashLogo');
       return !document.getElementById('splashScreen') || (logo && logo.complete && logo.naturalWidth === 512);
@@ -162,8 +162,8 @@ async function main() {
       const logoStyle = getComputedStyle(logo);
       return {
         present: true,
-        backgroundMatchesBody: screenStyle.backgroundImage === bodyStyle.backgroundImage &&
-          screenStyle.backgroundColor === bodyStyle.backgroundColor,
+        backgroundColor: screenStyle.backgroundColor,
+        bodyBackground: bodyStyle.backgroundColor,
         logoBlendMode: logoStyle.mixBlendMode,
         logoOpacity: logoStyle.opacity,
         shadow: logoStyle.boxShadow,
@@ -172,13 +172,14 @@ async function main() {
         source: logo.getAttribute('src')
       };
     });
-    check('splash_background_matches_home_body', splashHold.present && splashHold.backgroundMatchesBody, JSON.stringify(splashHold));
-    check('splash_logo_blends_dark_gradient_without_square_matte',
-      splashHold.present && splashHold.logoBlendMode === 'lighten', JSON.stringify(splashHold));
+    // 启动层固定品牌深色（同 manifest.background_color），系统启动页到首页之间不换底色
+    check('splash_uses_brand_dark_canvas', splashHold.present && splashHold.backgroundColor === 'rgb(16, 24, 32)', JSON.stringify(splashHold));
+    check('splash_logo_is_transparent_overlay_no_blend_hack',
+      splashHold.present && splashHold.logoBlendMode === 'normal', JSON.stringify(splashHold));
     check('splash_logo_uses_matching_launch_art_without_runtime_filters', splashHold.present &&
       splashHold.logoOpacity === '1' && splashHold.shadow === 'none' &&
       splashHold.radius === '0px' && splashHold.filter === 'none' &&
-      splashHold.source === './icons/icon-splash-violet-512.png', JSON.stringify(splashHold));
+      splashHold.source === './icons/splash-lockup-dark-512.png', JSON.stringify(splashHold));
 
     const installedIconState = await page.evaluate(async () => {
       const manifestUrl = document.querySelector('link[rel="manifest"]')?.getAttribute('href') || './manifest.json';
