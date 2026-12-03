@@ -187,7 +187,8 @@ async function main() {
         { src: document.getElementById('splashLogo')?.getAttribute('src') || '', size: 512 },
         { src: browserIcon, size: 512 },
         { src: appleIcon, size: 512 },
-        { src: manifestIcons.find((icon) => icon.purpose === 'any')?.src || '', size: 512 },
+        { src: manifestIcons.find((icon) => icon.sizes === '192x192')?.src || '', size: 192 },
+        { src: manifestIcons.find((icon) => icon.purpose === 'any' && icon.sizes === '512x512')?.src || '', size: 512 },
         { src: manifestIcons.find((icon) => icon.purpose === 'maskable')?.src || '', size: 512 }
       ];
       const loadedAssets = await Promise.all(assetSizes.map(async ({ src, size }) => {
@@ -240,13 +241,13 @@ async function main() {
     check('desktop_and_pwa_icons_use_the_background_matched_launch_asset',
       installedIconState.browserIcon === './icons/icon-splash-violet-512.png' &&
       installedIconState.appleIcon === './icons/icon-splash-violet-512.png' &&
-      installedIconState.manifestIcons.length === 2 &&
-      installedIconState.manifestIcons.every((icon) => icon.src === './icons/icon-splash-violet-512.png' && icon.sizes === '512x512') &&
-      installedIconState.manifestIcons.some((icon) => icon.purpose === 'any') &&
-      installedIconState.manifestIcons.some((icon) => icon.purpose === 'maskable'),
+      installedIconState.manifestIcons.length === 3 &&
+      installedIconState.manifestIcons.some((icon) => icon.src === './icons/icon-192-violet.png' && icon.sizes === '192x192' && icon.purpose === 'any') &&
+      installedIconState.manifestIcons.some((icon) => icon.src === './icons/icon-splash-violet-512.png' && icon.sizes === '512x512' && icon.purpose === 'any') &&
+      installedIconState.manifestIcons.some((icon) => icon.src === './icons/icon-splash-violet-512.png' && icon.sizes === '512x512' && icon.purpose === 'maskable'),
       JSON.stringify(installedIconState));
     check('desktop_and_pwa_icon_assets_load_at_expected_sizes',
-      installedIconState.loadedAssets.length === 5 && installedIconState.loadedAssets.every((asset) => asset.loaded),
+      installedIconState.loadedAssets.length === 6 && installedIconState.loadedAssets.every((asset) => asset.loaded),
       JSON.stringify(installedIconState.loadedAssets));
     let splashFrameTint = '';
     try {
