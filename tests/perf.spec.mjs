@@ -62,6 +62,7 @@ test('更多自定义：光晕/圆角/动画速度/大卡样式生效并持久�
   await page.locator('#radiusSlider').fill('14');
   await page.locator('[data-theme-setting="animSpeed"][data-value="fast"]').click();
   await page.locator('[data-theme-setting="heroStyle"][data-value="dark"]').click();
+  await page.locator('#themeConfirmButton').click();
   const vars = await page.evaluate(() => {
     const root = document.documentElement;
     return {

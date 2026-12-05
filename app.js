@@ -1848,14 +1848,19 @@
       /* 启动层底色跟随主题（v2.1.1 黑边修复）。 */
       /* 边缘底色唯一口径：状态栏、html 背景、开屏底色、overscroll 露底
        * 全部同色。开屏也跟随主题，不再固定深色造成顶部黑边。 */
-      function edgeColor(resolved) {
-        if (themeSettings && themeSettings.bgColorMode === "custom") {
-          return themeSettings.bgColor1;
+      /* v2.1.2 先预览后确认：themeSettings/glassSettings 是待确认的
+       * 编辑态，lastSaved* 是已确认生效态。全站边缘色只认已保存。 */
+      function edgeColorFor(settings, resolved) {
+        if (settings && settings.bgColorMode === "custom") {
+          return settings.bgColor1;
         }
         if (resolved === "dark") {
-          return themeSettings && themeSettings.black === "pure" ? "#000000" : "#101820";
+          return settings && settings.black === "pure" ? "#000000" : "#101820";
         }
         return "#f3f5f9";
+      }
+      function edgeColor(resolved) {
+        return edgeColorFor(lastSavedThemeSettings, resolved);
       }
       function syncThemeColor(resolved) {
         var color = edgeColor(resolved);
@@ -1863,6 +1868,13 @@
         if (meta) meta.setAttribute("content", color);
         document.documentElement.style.backgroundColor = color;
         document.documentElement.style.colorScheme = resolved;
+        /* 灵动轨迹淡色按开屏底色明暗自适应：与首帧脚本、splashLogoSrc
+         * 同一亮度口径（阈值 0.62），自选背景改色时同步切换深/浅版。 */
+        var n = parseInt(color.slice(1), 16);
+        var lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) +
+          0.114 * (n & 255)) / 255;
+        document.documentElement.setAttribute("data-splash-tone",
+          lum > 0.62 ? "light" : "dark");
       }
       function splashLogoSrc(resolved) {
         var color = edgeColor(resolved || document.documentElement.getAttribute("data-theme"));
@@ -1982,7 +1994,6 @@
       var lastSavedThemeSettings = Object.assign({}, DEFAULT_THEME_SETTINGS);
       var glassSettings = Object.assign({}, DEFAULT_GLASS_SETTINGS);
       var lastSavedGlassSettings = Object.assign({}, DEFAULT_GLASS_SETTINGS);
-      var themeSaveTimer = null;
 
       function clampGlassValue(value, fallback) {
         var number = Number(value);
@@ -2155,19 +2166,22 @@
         return mode;
       }
 
-      function applyGlassSettings(settings, forceSliders) {
-        glassSettings = {
+      /* 全站玻璃变量只由已确认设置驱动；待确认滑杆值只进预览模型。 */
+      function applyGlassSettings(settings) {
+        var applied = {
           intensity: clampGlassValue(settings.intensity, DEFAULT_GLASS_SETTINGS.intensity),
           blur: clampGlassValue(settings.blur, DEFAULT_GLASS_SETTINGS.blur),
           highlight: clampGlassValue(settings.highlight, DEFAULT_GLASS_SETTINGS.highlight)
         };
         var rootStyle = document.documentElement.style;
-        rootStyle.setProperty("--lg-i", String(glassSettings.intensity / 100));
-        rootStyle.setProperty("--lg-b", String(glassSettings.blur / 100));
-        rootStyle.setProperty("--lg-h", String(glassSettings.highlight / 100));
+        rootStyle.setProperty("--lg-i", String(applied.intensity / 100));
+        rootStyle.setProperty("--lg-b", String(applied.blur / 100));
+        rootStyle.setProperty("--lg-h", String(applied.highlight / 100));
+      }
+      function syncGlassSliders() {
         document.querySelectorAll("[data-glass-setting]").forEach(function (slider) {
           var key = slider.getAttribute("data-glass-setting");
-          if (forceSliders || document.activeElement !== slider) {
+          if (document.activeElement !== slider) {
             slider.value = String(glassSettings[key]);
           }
           var label = document.getElementById(slider.id + "Value");
@@ -2248,45 +2262,155 @@
             ? "当前：" + matchedPreset.name : "当前：自定义（手动调整）";
         }
         var summary = document.getElementById("themeEntrySummary");
-        if (summary) summary.textContent = themeSummaryText(themeSettings);
+        if (summary) {
+          summary.textContent = themeSummaryText(lastSavedThemeSettings) +
+            (isThemeDirty() ? " · 有未确认的更改" : "");
+        }
+        syncGlassSliders();
+        syncThemePreview();
+        syncThemeConfirmBar();
       }
 
+      function isThemeDirty() {
+        return JSON.stringify(themeSettings) !== JSON.stringify(lastSavedThemeSettings) ||
+          JSON.stringify(glassSettings) !== JSON.stringify(lastSavedGlassSettings);
+      }
+
+      var themeSavedFlashUntil = 0;
+      function syncThemeConfirmBar() {
+        var bar = document.getElementById("themeConfirmBar");
+        var status = document.getElementById("themeConfirmStatus");
+        var confirm = document.getElementById("themeConfirmButton");
+        var cancel = document.getElementById("themeCancelButton");
+        if (!bar || !status || !confirm || !cancel) return;
+        var dirty = isThemeDirty();
+        bar.classList.toggle("has-pending", dirty);
+        confirm.disabled = !dirty;
+        cancel.disabled = !dirty;
+        if (dirty) {
+          status.textContent = "有未确认的更改，点确定后生效";
+          confirm.textContent = "确定更改";
+        } else if (Date.now() < themeSavedFlashUntil) {
+          status.textContent = "已保存";
+          confirm.textContent = "已保存";
+        } else {
+          status.textContent = "已是最新";
+          confirm.textContent = "确定更改";
+        }
+      }
+
+      /* 待确认预览：作用域变量/属性只写进主题展开区与预览模型，
+       * 全站 html 属性与变量保持已保存主题不变。 */
+      function syncThemePreview() {
+        var s = themeSettings;
+        var resolved = resolveMode(s.mode);
+        var colors = accentColors(s);
+        var lightRgb = hexToRgb(colors.light);
+        var darkRgb = hexToRgb(colors.dark);
+        var body = document.getElementById("themeCollapseBody");
+        if (body) {
+          body.style.setProperty("--accent", colors.base);
+          body.style.setProperty("--accent-light", colors.light);
+          body.style.setProperty("--accent-dark", colors.dark);
+          body.style.setProperty("--accent-rgb",
+            lightRgb.r + ", " + lightRgb.g + ", " + lightRgb.b);
+          body.style.setProperty("--accent-dark-rgb",
+            darkRgb.r + ", " + darkRgb.g + ", " + darkRgb.b);
+        }
+        var preview = document.querySelector(".theme-preview");
+        if (!preview) return;
+        var dark = resolved === "dark";
+        var pure = dark && s.black === "pure";
+        var palette = pure
+          ? { page: "#000000", card: "#0d0d0f", text: "#f2f6f8", muted: "#a7b6c0", line: "rgba(255, 255, 255, 0.14)" }
+          : dark
+            ? { page: "#101820", card: "#1b2732", text: "#f2f6f8", muted: "#a7b6c0", line: "rgba(167, 182, 192, 0.18)" }
+            : { page: "#f3f5f9", card: "#ffffff", text: "#18202f", muted: "#667085", line: "#e4e7ec" };
+        var style = preview.style;
+        style.setProperty("--page", s.bgColorMode === "custom" ? s.bgColor1 : palette.page);
+        style.setProperty("--card", palette.card);
+        style.setProperty("--preview-bg", palette.card);
+        style.setProperty("--text", palette.text);
+        style.setProperty("--muted", palette.muted);
+        style.setProperty("--line", palette.line);
+        style.setProperty("--bg-c1", s.bgColor1);
+        style.setProperty("--bg-c2", s.bgColor2);
+        style.setProperty("--glow-i", String(s.glow / 60));
+        style.setProperty("--lg-radius", s.radius + "px");
+        style.setProperty("--lg-i", String(glassSettings.intensity / 100));
+        style.setProperty("--lg-b", String(glassSettings.blur / 100));
+        style.setProperty("--lg-h", String(glassSettings.highlight / 100));
+        style.setProperty("--text-scale",
+          String(s.textScaleMode === "custom" ? s.textScale / 100 : 1));
+        style.setProperty("--anim-scale",
+          s.animSpeed === "slow" ? "1.45" : s.animSpeed === "fast" ? "0.62" : "1");
+        var density = { compact: ["12px", "10px"], standard: ["16px", "14px"], roomy: ["20px", "18px"] }[s.density];
+        style.setProperty("--card-pad", density[0]);
+        style.setProperty("--card-gap", density[1]);
+        preview.setAttribute("data-pv-theme", resolved);
+        preview.setAttribute("data-pv-black", s.black);
+        preview.setAttribute("data-pv-bg", s.bgStyle);
+        preview.setAttribute("data-pv-bg-color", s.bgColorMode);
+        preview.setAttribute("data-pv-card", s.cardStyle);
+        preview.setAttribute("data-pv-hero", s.heroStyle);
+        preview.setAttribute("data-pv-dock", s.dock);
+        preview.setAttribute("data-pv-nav-shape", s.navShape);
+        preview.setAttribute("data-pv-edge-glow", s.edgeGlow);
+        preview.setAttribute("data-pv-hero-layout", s.heroLayout);
+        preview.setAttribute("data-pv-accent-gradient", s.accentGradient);
+        preview.setAttribute("data-pv-font-weight", s.fontWeight);
+        var phone = preview.querySelector(".theme-phone");
+        if (phone) {
+          phone.style.fontFamily = s.font === "rounded"
+            ? 'ui-rounded, "SF Pro Rounded", "PingFang SC", sans-serif'
+            : s.font === "mono"
+              ? 'ui-monospace, "SF Mono", Menlo, Consolas, "PingFang SC", monospace'
+              : "";
+          phone.style.fontWeight = s.fontWeight === "light" ? "350"
+            : s.fontWeight === "bold" ? "600" : "";
+          phone.style.letterSpacing = s.letterSpacing === "tight" ? "-0.02em"
+            : s.letterSpacing === "wide" ? "0.035em" : "";
+        }
+      }
+
+      /* 全站应用已确认设置；待确认编辑态 themeSettings 不被覆盖，
+       * 控件/预览仍按待确认同步（syncThemeControls 读编辑态）。 */
       function applyThemeSettings(settings) {
-        themeSettings = sanitizeThemeSettings(settings);
-        state.theme = themeSettings.mode;
-        var resolved = resolveMode(themeSettings.mode);
+        var applied = sanitizeThemeSettings(settings);
+        state.theme = applied.mode;
+        var resolved = resolveMode(applied.mode);
         var root = document.documentElement;
         root.setAttribute("data-theme", resolved);
-        root.setAttribute("data-black", themeSettings.black);
-        root.setAttribute("data-dock", themeSettings.dock);
-        root.setAttribute("data-tab-anim", themeSettings.tabAnim);
-        root.setAttribute("data-font", themeSettings.font);
-        root.setAttribute("data-glass", themeSettings.glassPreset);
-        root.setAttribute("data-hero", themeSettings.heroStyle);
-        root.setAttribute("data-bg", themeSettings.bgStyle);
-        root.setAttribute("data-card", themeSettings.cardStyle);
-        root.setAttribute("data-accent-gradient", themeSettings.accentGradient);
-        root.setAttribute("data-splash", themeSettings.splashStyle);
-        root.setAttribute("data-bg-color", themeSettings.bgColorMode);
-        root.setAttribute("data-font-weight", themeSettings.fontWeight);
-        root.setAttribute("data-letter-spacing", themeSettings.letterSpacing);
-        root.setAttribute("data-density", themeSettings.density);
-        root.setAttribute("data-edge-glow", themeSettings.edgeGlow);
-        root.setAttribute("data-nav-shape", themeSettings.navShape);
-        root.setAttribute("data-motion-curve", themeSettings.motionCurve);
-        root.setAttribute("data-hero-layout", themeSettings.heroLayout);
+        root.setAttribute("data-black", applied.black);
+        root.setAttribute("data-dock", applied.dock);
+        root.setAttribute("data-tab-anim", applied.tabAnim);
+        root.setAttribute("data-font", applied.font);
+        root.setAttribute("data-glass", applied.glassPreset);
+        root.setAttribute("data-hero", applied.heroStyle);
+        root.setAttribute("data-bg", applied.bgStyle);
+        root.setAttribute("data-card", applied.cardStyle);
+        root.setAttribute("data-accent-gradient", applied.accentGradient);
+        root.setAttribute("data-splash", applied.splashStyle);
+        root.setAttribute("data-bg-color", applied.bgColorMode);
+        root.setAttribute("data-font-weight", applied.fontWeight);
+        root.setAttribute("data-letter-spacing", applied.letterSpacing);
+        root.setAttribute("data-density", applied.density);
+        root.setAttribute("data-edge-glow", applied.edgeGlow);
+        root.setAttribute("data-nav-shape", applied.navShape);
+        root.setAttribute("data-motion-curve", applied.motionCurve);
+        root.setAttribute("data-hero-layout", applied.heroLayout);
         var splashLogoEl = document.getElementById("splashLogo");
         if (splashLogoEl) splashLogoEl.src = splashLogoSrc(resolved);
-        root.style.setProperty("--bg-c1", themeSettings.bgColor1);
-        root.style.setProperty("--bg-c2", themeSettings.bgColor2);
-        root.style.setProperty("--glow-i", String(themeSettings.glow / 60));
-        root.style.setProperty("--lg-radius", themeSettings.radius + "px");
+        root.style.setProperty("--bg-c1", applied.bgColor1);
+        root.style.setProperty("--bg-c2", applied.bgColor2);
+        root.style.setProperty("--glow-i", String(applied.glow / 60));
+        root.style.setProperty("--lg-radius", applied.radius + "px");
         root.style.setProperty("--anim-scale",
-          themeSettings.animSpeed === "slow" ? "1.45" :
-          themeSettings.animSpeed === "fast" ? "0.62" : "1");
+          applied.animSpeed === "slow" ? "1.45" :
+          applied.animSpeed === "fast" ? "0.62" : "1");
         root.style.setProperty("--text-scale",
-          String(themeSettings.textScaleMode === "custom" ? themeSettings.textScale / 100 : 1));
-        var colors = accentColors(themeSettings);
+          String(applied.textScaleMode === "custom" ? applied.textScale / 100 : 1));
+        var colors = accentColors(applied);
         var lightRgb = hexToRgb(colors.light);
         var darkRgb = hexToRgb(colors.dark);
         root.style.setProperty("--accent", colors.base);
@@ -2305,11 +2429,6 @@
         if (typeof moveNavIndicator === "function") moveNavIndicator();
       }
 
-      function applyTheme(theme) {
-        var next = Object.assign({}, themeSettings, { mode: theme });
-        applyThemeSettings(next);
-      }
-
       function loadThemeSetting() {
         try {
           var saved = window.localStorage.getItem(THEME_KEY);
@@ -2319,7 +2438,8 @@
         }
       }
 
-      /* 三键一起保存；任一失败按写入前快照回滚并恢复视觉。 */
+      /* 确认时三键一起保存待确认设置；任一失败按写入前快照回滚存储，
+       * 全站保持已保存主题，待确认选择保留可重试，不假报成功。 */
       function persistThemeSettings() {
         var writes = [
           [THEME_SETTINGS_KEY, JSON.stringify(themeSettings)],
@@ -2336,9 +2456,8 @@
               if (before[index] === null) storageRemove(pair[0]);
               else storageSet(pair[0], before[index]);
             });
-            applyGlassSettings(lastSavedGlassSettings, true);
-            applyThemeSettings(lastSavedThemeSettings);
-            showToast("主题设置保存失败，已恢复为上次保存的效果");
+            showToast("主题设置保存失败，未确认的更改已保留，可重试");
+            syncThemeConfirmBar();
             return false;
           }
         }
@@ -2347,20 +2466,13 @@
         return true;
       }
 
-      function scheduleThemeSave() {
-        if (themeSaveTimer) window.clearTimeout(themeSaveTimer);
-        themeSaveTimer = window.setTimeout(function () {
-          themeSaveTimer = null;
-          persistThemeSettings();
-        }, 300);
-      }
-
-      function updateThemeSettings(patch, immediate) {
-        var next = Object.assign({}, themeSettings, patch);
+      /* 调整主题项只更新待确认编辑态与预览，不全站生效、不写存储。 */
+      function updateThemeSettings(patch) {
+        themeSettings = sanitizeThemeSettings(Object.assign({}, themeSettings, patch));
         if (patch.glassPreset && GLASS_PRESETS[patch.glassPreset]) {
-          applyGlassSettings(GLASS_PRESETS[patch.glassPreset], true);
+          glassSettings = Object.assign({}, GLASS_PRESETS[patch.glassPreset]);
         }
-        applyThemeSettings(next);
+        syncThemeControls();
         if (patch.tabAnim) {
           var phone = document.querySelector(".theme-phone");
           if (phone) {
@@ -2369,8 +2481,25 @@
             phone.classList.add(patch.tabAnim === "slide" ? "tp-demo-slide" : "tp-demo-fade");
           }
         }
-        if (immediate === false) scheduleThemeSave();
-        else persistThemeSettings();
+      }
+
+      function confirmThemeChanges() {
+        if (!isThemeDirty()) return;
+        if (!persistThemeSettings()) return;
+        applyGlassSettings(lastSavedGlassSettings);
+        applyThemeSettings(lastSavedThemeSettings);
+        themeSavedFlashUntil = Date.now() + 1800;
+        syncThemeConfirmBar();
+        window.setTimeout(syncThemeConfirmBar, 1900);
+        showToast("主题更改已保存");
+      }
+
+      function cancelThemeChanges() {
+        if (!isThemeDirty()) return;
+        themeSettings = Object.assign({}, lastSavedThemeSettings);
+        glassSettings = Object.assign({}, lastSavedGlassSettings);
+        syncThemeControls();
+        showToast("已取消未确认的主题更改");
       }
 
       function saveThemeSetting(theme) {
@@ -2398,6 +2527,26 @@
         var overlay = document.createElement("div");
         overlay.className = "splash-screen splash-preview-overlay splash-style-" + playStyle;
         overlay.setAttribute("aria-hidden", "true");
+        /* 开屏预览用待确认选择：底色/强调色/灵动轨迹色调按待确认
+         * 设置作用域写入覆盖层，不改变全站已保存主题。 */
+        var pendingResolved = resolveMode(themeSettings.mode);
+        var pendingEdge = edgeColorFor(themeSettings, pendingResolved);
+        var pendingColors = accentColors(themeSettings);
+        var pendingRgb = hexToRgb(pendingColors.light);
+        overlay.style.setProperty("--page", pendingEdge);
+        overlay.style.setProperty("--bg-c1", themeSettings.bgColor1);
+        overlay.style.setProperty("--accent-rgb",
+          pendingRgb.r + ", " + pendingRgb.g + ", " + pendingRgb.b);
+        var edgeN = parseInt(pendingEdge.slice(1), 16);
+        var edgeLum = (0.299 * ((edgeN >> 16) & 255) + 0.587 * ((edgeN >> 8) & 255) +
+          0.114 * (edgeN & 255)) / 255;
+        var tonePalette = edgeLum > 0.62
+          ? ["#8471bd", "#6485c2", "#549eab", "#6a6785"]
+          : ["#b8a6e8", "#a5b8e8", "#9fd3dd", "#d9d4ea"];
+        overlay.style.setProperty("--splash-z-1", tonePalette[0]);
+        overlay.style.setProperty("--splash-z-2", tonePalette[1]);
+        overlay.style.setProperty("--splash-z-3", tonePalette[2]);
+        overlay.style.setProperty("--splash-life", tonePalette[3]);
         var bg = document.createElement("span");
         bg.className = "splash-bg";
         overlay.appendChild(bg);
@@ -2424,8 +2573,10 @@
         grad.setAttribute("id", "splashZGradientPreview");
         grad.setAttribute("x1", "0%"); grad.setAttribute("y1", "0%");
         grad.setAttribute("x2", "100%"); grad.setAttribute("y2", "100%");
-        [["0%", "#8b5cf6"], ["52%", "#3b82f6"], ["100%", "#06b6d4"]].forEach(function (pair) {
+        [["0%", "#b8a6e8", "splash-z-stop-1"], ["52%", "#a5b8e8", "splash-z-stop-2"],
+         ["100%", "#9fd3dd", "splash-z-stop-3"]].forEach(function (pair) {
           var stop = document.createElementNS(svgNS, "stop");
+          stop.setAttribute("class", pair[2]);
           stop.setAttribute("offset", pair[0]);
           stop.setAttribute("stop-color", pair[1]);
           grad.appendChild(stop);
@@ -2450,7 +2601,8 @@
         overlay.appendChild(lockup);
         var img = document.createElement("img");
         img.className = "splash-logo";
-        img.src = splashLogoSrc(resolveMode(themeSettings.mode));
+        img.src = edgeLum > 0.62 ? "./icons/splash-lockup-light-512.png"
+          : "./icons/splash-lockup-dark-512.png";
         img.alt = "";
         overlay.appendChild(img);
         document.body.appendChild(overlay);
@@ -2536,7 +2688,7 @@
               accent: "custom", customColor: main, bgColorMode: "custom",
               bgColor1: bg1, bgColor2: bg2, bgStyle: "gradient"
             });
-            showToast("已从图片取色，生成专属配色");
+            showToast("已从图片取色生成配色预览，点确定更改后生效");
           } catch (error) {
             showToast("这张图片没取到合适的颜色，换一张试试");
           }
@@ -2551,8 +2703,10 @@
 
       function setupGlassSettings() {
         lastSavedGlassSettings = loadGlassSettings();
+        glassSettings = Object.assign({}, lastSavedGlassSettings);
         applyGlassSettings(lastSavedGlassSettings);
         lastSavedThemeSettings = loadThemeSettings();
+        themeSettings = Object.assign({}, lastSavedThemeSettings);
         applyThemeSettings(lastSavedThemeSettings);
 
         document.querySelectorAll("[data-theme-setting]").forEach(function (button) {
@@ -2574,19 +2728,15 @@
             })[0];
             if (!preset) return;
             updateThemeSettings(Object.assign({}, preset.settings));
-            if (matchThemePreset(lastSavedThemeSettings)) {
-              showToast("已套用「" + preset.name + "」主题");
+            if (isThemeDirty()) {
+              showToast("已预览「" + preset.name + "」主题，点确定更改后生效");
             }
           });
         });
         var customInput = document.getElementById("accentCustomInput");
         if (customInput) {
           customInput.addEventListener("input", function () {
-            updateThemeSettings({ accent: "custom", customColor: customInput.value }, false);
-          });
-          customInput.addEventListener("change", function () {
-            if (themeSaveTimer) { window.clearTimeout(themeSaveTimer); themeSaveTimer = null; }
-            persistThemeSettings();
+            updateThemeSettings({ accent: "custom", customColor: customInput.value });
           });
         }
         ["bgColor1Input", "bgColor2Input"].forEach(function (id, index) {
@@ -2595,11 +2745,7 @@
           input.addEventListener("input", function () {
             var patch = { bgColorMode: "custom" };
             patch[index === 0 ? "bgColor1" : "bgColor2"] = input.value;
-            updateThemeSettings(patch, false);
-          });
-          input.addEventListener("change", function () {
-            if (themeSaveTimer) { window.clearTimeout(themeSaveTimer); themeSaveTimer = null; }
-            persistThemeSettings();
+            updateThemeSettings(patch);
           });
         });
         var splashPreviewButton = document.getElementById("splashPreviewButton");
@@ -2623,7 +2769,7 @@
         if (accentReset) {
           accentReset.addEventListener("click", function () {
             updateThemeSettings({ accent: "violet", style: "vivid", customColor: "#8b5cf6" });
-            showToast("主题色彩已恢复默认");
+            showToast(isThemeDirty() ? "主题色彩已恢复默认预览，点确定更改后生效" : "主题色彩已是默认");
           });
         }
         var styleSelect = document.getElementById("accentStyleSelect");
@@ -2638,22 +2784,14 @@
             updateThemeSettings({
               textScaleMode: "custom",
               textScale: Number(scaleSlider.value)
-            }, false);
-          });
-          scaleSlider.addEventListener("change", function () {
-            if (themeSaveTimer) { window.clearTimeout(themeSaveTimer); themeSaveTimer = null; }
-            persistThemeSettings();
+            });
           });
         }
         document.querySelectorAll("[data-theme-slider]").forEach(function (slider) {
           slider.addEventListener("input", function () {
             var patch = {};
             patch[slider.getAttribute("data-theme-slider")] = Number(slider.value);
-            updateThemeSettings(patch, false);
-          });
-          slider.addEventListener("change", function () {
-            if (themeSaveTimer) { window.clearTimeout(themeSaveTimer); themeSaveTimer = null; }
-            persistThemeSettings();
+            updateThemeSettings(patch);
           });
         });
         document.querySelectorAll("[data-glass-setting]").forEach(function (slider) {
@@ -2661,29 +2799,27 @@
             var key = slider.getAttribute("data-glass-setting");
             var next = Object.assign({}, glassSettings);
             next[key] = clampGlassValue(slider.value, DEFAULT_GLASS_SETTINGS[key]);
-            applyGlassSettings(next);
+            glassSettings = next;
             themeSettings = Object.assign({}, themeSettings, {
               glassPreset: deriveGlassPreset(glassSettings)
             });
             syncThemeControls();
-            scheduleThemeSave();
-          });
-          slider.addEventListener("change", function () {
-            if (themeSaveTimer) {
-              window.clearTimeout(themeSaveTimer);
-              themeSaveTimer = null;
-            }
-            persistThemeSettings();
           });
         });
         var resetButton = document.getElementById("glassResetButton");
         if (resetButton) {
           resetButton.addEventListener("click", function () {
             updateThemeSettings({ glassPreset: "standard" });
-            if (lastSavedThemeSettings.glassPreset === "standard") {
-              showToast("已恢复默认玻璃效果");
-            }
+            showToast(isThemeDirty() ? "已恢复默认玻璃预览，点确定更改后生效" : "已是默认玻璃效果");
           });
+        }
+        var themeConfirmButton = document.getElementById("themeConfirmButton");
+        if (themeConfirmButton) {
+          themeConfirmButton.addEventListener("click", confirmThemeChanges);
+        }
+        var themeCancelButton = document.getElementById("themeCancelButton");
+        if (themeCancelButton) {
+          themeCancelButton.addEventListener("click", cancelThemeChanges);
         }
         var themeToggle = document.getElementById("themeToggle");
         var themeBody = document.getElementById("themeCollapseBody");
@@ -6600,11 +6736,7 @@ function setupLast20DaysSection() {
       });
       window.addEventListener("pagehide", function () {
         flushPendingBudget();
-        if (themeSaveTimer) {
-          window.clearTimeout(themeSaveTimer);
-          themeSaveTimer = null;
-          persistThemeSettings();
-        }
+        /* 未确认的主题更改随页面关闭丢弃，不偷偷保存。 */
       });
       /* 低端设备降级：核少/内存小/省流量时减少模糊与背景动画，保帧率 */
       try {
@@ -6649,11 +6781,21 @@ function setupLast20DaysSection() {
       window.addEventListener("storage", function (event) {
         var key = event ? event.key : null;
         if (key === THEME_KEY || key === THEME_SETTINGS_KEY || key === GLASS_SETTINGS_KEY) {
-          if (themeSaveTimer) { window.clearTimeout(themeSaveTimer); themeSaveTimer = null; }
+          var wasDirty = isThemeDirty();
+          var oldSaved = JSON.stringify(lastSavedThemeSettings) +
+            JSON.stringify(lastSavedGlassSettings);
           lastSavedGlassSettings = loadGlassSettings();
-          applyGlassSettings(lastSavedGlassSettings, true);
           lastSavedThemeSettings = loadThemeSettings();
+          if (!wasDirty) {
+            glassSettings = Object.assign({}, lastSavedGlassSettings);
+            themeSettings = Object.assign({}, lastSavedThemeSettings);
+          }
+          applyGlassSettings(lastSavedGlassSettings);
           applyThemeSettings(lastSavedThemeSettings);
+          if (wasDirty && oldSaved !== JSON.stringify(lastSavedThemeSettings) +
+              JSON.stringify(lastSavedGlassSettings)) {
+            showToast("其他标签页已更新主题，你未确认的更改已保留");
+          }
           return;
         }
         if (key !== null && key !== EXPENSES_KEY && key !== BUDGET_SETTINGS_KEY &&
@@ -6695,8 +6837,8 @@ function setupLast20DaysSection() {
       setupGlassSettings();
       if (window.matchMedia) {
         window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
-          if (state.theme === "system") {
-            applyTheme("system");
+          if (lastSavedThemeSettings.mode === "system" || themeSettings.mode === "system") {
+            applyThemeSettings(lastSavedThemeSettings);
           }
         });
       }
@@ -6767,7 +6909,7 @@ function setupLast20DaysSection() {
       function startSplashExit() {
         splashExitStarted = true;
         var splash = document.getElementById("splashScreen");
-        var splashStyle = (themeSettings && themeSettings.splashStyle) ||
+        var splashStyle = (lastSavedThemeSettings && lastSavedThemeSettings.splashStyle) ||
           document.documentElement.getAttribute("data-splash") || "fade";
         var reduced = window.matchMedia &&
           window.matchMedia("(prefers-reduced-motion: reduce)").matches;

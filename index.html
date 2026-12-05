@@ -53,6 +53,12 @@
         if (ts && ts.bgColorMode === "custom" && /^#[0-9a-fA-F]{6}$/.test(ts.bgColor1 || "")) edge = ts.bgColor1;
         root.style.backgroundColor = edge;
         root.style.colorScheme = theme;
+        // 灵动轨迹配色按开屏底色明暗自适应（自选浅色背景+深色主题也要看得清），
+        // 与 app.js splashLogoSrc 同一亮度口径（阈值 0.62），首帧即定、无闪变。
+        var en = parseInt(edge.slice(1), 16);
+        var elum = (0.299 * ((en >> 16) & 255) + 0.587 * ((en >> 8) & 255) +
+          0.114 * (en & 255)) / 255;
+        root.setAttribute("data-splash-tone", elum > 0.62 ? "light" : "dark");
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute("content", edge);
       } catch (error) {}
@@ -73,9 +79,9 @@
       <svg class="splash-z" viewBox="0 0 200 160" fill="none" aria-hidden="true">
         <defs>
           <linearGradient id="splashZGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#8b5cf6"></stop>
-            <stop offset="52%" stop-color="#3b82f6"></stop>
-            <stop offset="100%" stop-color="#06b6d4"></stop>
+            <stop class="splash-z-stop-1" offset="0%" stop-color="#b8a6e8"></stop>
+            <stop class="splash-z-stop-2" offset="52%" stop-color="#a5b8e8"></stop>
+            <stop class="splash-z-stop-3" offset="100%" stop-color="#9fd3dd"></stop>
           </linearGradient>
         </defs>
         <path class="splash-z-path" d="M 45 42 H 155 L 62 118 H 155" stroke="url(#splashZGradient)"
@@ -840,7 +846,7 @@
           </div>
           <h3 class="theme-group-title"><span aria-hidden="true">✦</span> 开屏动画</h3>
           <div class="theme-group">
-            <div class="theme-segment" role="group" aria-label="开屏动画样式">
+            <div class="theme-segment splash-options" role="group" aria-label="开屏动画样式">
               <button type="button" data-theme-setting="splashStyle" data-value="zoom" aria-pressed="false"><span class="splash-option-name">Z·灵动轨迹</span><span class="splash-option-desc">Z 笔画绘出，放大冲出屏幕</span></button>
               <button type="button" data-theme-setting="splashStyle" data-value="glow" aria-pressed="false"><span class="splash-option-icon splash-option-icon-glow" aria-hidden="true"></span><span class="splash-option-name">光晕扩散</span><span class="splash-option-desc">主题光晕由中心扩散进首页</span></button>
               <button type="button" data-theme-setting="splashStyle" data-value="fade" aria-pressed="false"><span class="splash-option-icon splash-option-icon-fade" aria-hidden="true"></span><span class="splash-option-name">经典淡入</span><span class="splash-option-desc">Logo 静止淡入淡出</span></button>
@@ -850,6 +856,11 @@
             <div class="splash-preview-row">
               <button class="secondary-button" type="button" id="splashPreviewButton">预览开屏</button>
             </div>
+          </div>
+          <div class="theme-confirm-bar" id="themeConfirmBar">
+            <span class="theme-confirm-status" id="themeConfirmStatus" role="status">已是最新</span>
+            <button class="theme-cancel-button" type="button" id="themeCancelButton" disabled>取消</button>
+            <button class="theme-confirm-button" type="button" id="themeConfirmButton" disabled>确定更改</button>
           </div>
           </div>
         </section>

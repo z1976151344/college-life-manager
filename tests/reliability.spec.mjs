@@ -274,6 +274,7 @@ test('深色模式持久化；保存失败真实反馈', async ({ page }) => {
   await page.locator('.nav-button[data-page="budgetPage"]').click();
   await page.locator('#themeToggle').click();
   await page.locator('[data-theme="dark"]').click();
+  await page.locator('#themeConfirmButton').click();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('collegeLifeThemeV1'))).toBe('dark');
   await page.reload();
   await page.evaluate(() => document.getElementById('splashScreen')?.remove());
@@ -283,6 +284,7 @@ test('深色模式持久化；保存失败真实反馈', async ({ page }) => {
   await page.locator('.nav-button[data-page="budgetPage"]').click();
   await page.locator('#themeToggle').click();
   await page.locator('[data-theme="light"]').click();
+  await page.locator('#themeConfirmButton').click();
   await expect.poll(() => toastText(page)).toContain('保存失败');
   expect(await page.evaluate(() => localStorage.getItem('collegeLifeThemeV1'))).toBe('dark');
 });
@@ -454,6 +456,7 @@ test('多标签页：记账与主题同步', async ({ context }) => {
   await pageA.locator('.nav-button[data-page="budgetPage"]').click();
   await pageA.locator('#themeToggle').click();
   await pageA.locator('[data-theme="dark"]').click();
+  await pageA.locator('#themeConfirmButton').click();
   await expect.poll(() => pageB.evaluate(() =>
     document.documentElement.getAttribute('data-theme'))).toBe('dark');
 });
@@ -466,6 +469,7 @@ test('液态玻璃调节：即时生效、持久化、刷新保持、恢复默�
   await expect(slider).toHaveValue('60');
   await slider.fill('90');
   await slider.dispatchEvent('change');
+  await page.locator('#themeConfirmButton').click();
   await expect.poll(() => page.evaluate(() =>
     document.documentElement.style.getPropertyValue('--lg-i'))).toBe('0.9');
   await expect.poll(() => page.evaluate(() =>
@@ -480,11 +484,12 @@ test('液态玻璃调节：即时生效、持久化、刷新保持、恢复默�
   await expect(page.locator('#glassIntensity')).toHaveValue('90');
 
   await page.locator('#glassResetButton').click();
+  await page.locator('#themeConfirmButton').click();
   await expect.poll(() => page.evaluate(() =>
     JSON.parse(localStorage.getItem('collegeLifeGlassSettingsV1')).intensity)).toBe(60);
 });
 
-test('液态玻璃保存失败回滚效果与滑杆', async ({ page }) => {
+test('液态玻璃保存失败全站不变、待确认滑杆保留、取消恢复', async ({ page }) => {
   await openApp(page, baseSeed([], {
     collegeLifeGlassSettingsV1: JSON.stringify({ intensity: 60, blur: 55, highlight: 60 })
   }));
@@ -494,9 +499,12 @@ test('液态玻璃保存失败回滚效果与滑杆', async ({ page }) => {
   const slider = page.locator('#glassIntensity');
   await slider.fill('95');
   await slider.dispatchEvent('change');
+  await page.locator('#themeConfirmButton').click();
   await expect.poll(() => toastText(page)).toContain('保存失败');
   expect(await page.evaluate(() =>
     document.documentElement.style.getPropertyValue('--lg-i'))).toBe('0.6');
+  await expect(slider).toHaveValue('95');
+  await page.locator('#themeCancelButton').click();
   await expect(slider).toHaveValue('60');
 });
 
@@ -549,7 +557,7 @@ test('移动与桌面视口无横向溢出，深浅色可读', async ({ page }) 
   }
 });
 
-test('Service Worker 注册、缓存 v2.1.1、离线可打开', async ({ context, page }) => {
+test('Service Worker 注册、缓存 v2.1.2、离线可打开', async ({ context, page }) => {
   await openApp(page, baseSeed([expense('e1', 12)]));
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
@@ -557,7 +565,7 @@ test('Service Worker 注册、缓存 v2.1.1、离线可打开', async ({ context
   await expect.poll(() => page.evaluate(async () => {
     const keys = await caches.keys();
     return keys;
-  })).toContain('college-life-manager-v2.1.1');
+  })).toContain('college-life-manager-v2.1.2');
 
   await context.setOffline(true);
   await page.reload({ waitUntil: 'domcontentloaded' });
