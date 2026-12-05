@@ -63,26 +63,34 @@
   <!-- 启动层：底色跟随主题/自选背景（首帧脚本已定边缘色），
        中央只有一枚透明字标 + 一层柔光，没有卡片、没有方框、没有硬边。 -->
   <div class="splash-screen" id="splashScreen" aria-hidden="true">
+    <span class="splash-bg"></span>
     <span class="splash-glow"></span>
-    <svg class="splash-z" viewBox="0 0 100 100" fill="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="splashZGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#8b5cf6"></stop>
-          <stop offset="52%" stop-color="#3b82f6"></stop>
-          <stop offset="100%" stop-color="#06b6d4"></stop>
-        </linearGradient>
-      </defs>
-      <path class="splash-z-path" d="M 22 28 H 78 L 28 72 H 78" stroke="url(#splashZGradient)"
-        stroke-width="14" stroke-linecap="round" stroke-linejoin="round"
-        stroke-dasharray="260" stroke-dashoffset="260"></path>
-    </svg>
+    <span class="splash-halo splash-halo-outer"></span>
+    <span class="splash-halo splash-halo-ring"></span>
+    <span class="splash-halo splash-halo-core"></span>
+    <!-- 灵动轨迹专用矢量字标：Z 单图层刚性缩放冲屏，LIFE 独立先淡出 -->
+    <div class="splash-lockup">
+      <svg class="splash-z" viewBox="0 0 200 160" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="splashZGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#8b5cf6"></stop>
+            <stop offset="52%" stop-color="#3b82f6"></stop>
+            <stop offset="100%" stop-color="#06b6d4"></stop>
+          </linearGradient>
+        </defs>
+        <path class="splash-z-path" d="M 45 42 H 155 L 62 118 H 155" stroke="url(#splashZGradient)"
+          stroke-width="38" stroke-linecap="round" stroke-linejoin="round"
+          stroke-dasharray="330" stroke-dashoffset="330"></path>
+      </svg>
+      <div class="splash-life">LIFE</div>
+    </div>
     <img class="splash-logo" id="splashLogo" src="./icons/splash-lockup-dark-512.png" width="132" height="132" alt="">
   </div>
   <div class="app">
     <header class="app-header">
       <div>
+        <h1 class="sr-only">生活费管家</h1>
         <p class="eyebrow" id="monthLabel">本月</p>
-        <h1>生活费管家</h1>
       </div>
       <button class="install-button" id="installButton" type="button">添加到桌面</button>
     </header>
@@ -833,10 +841,10 @@
           <h3 class="theme-group-title"><span aria-hidden="true">✦</span> 开屏动画</h3>
           <div class="theme-group">
             <div class="theme-segment" role="group" aria-label="开屏动画样式">
-              <button type="button" data-theme-setting="splashStyle" data-value="zoom" aria-pressed="false">Z·灵动轨迹</button>
-              <button type="button" data-theme-setting="splashStyle" data-value="glow" aria-pressed="false">光晕扩散</button>
-              <button type="button" data-theme-setting="splashStyle" data-value="fade" aria-pressed="false">经典淡入</button>
-              <button type="button" data-theme-setting="splashStyle" data-value="none" aria-pressed="false">无开屏</button>
+              <button type="button" data-theme-setting="splashStyle" data-value="zoom" aria-pressed="false"><span class="splash-option-name">Z·灵动轨迹</span><span class="splash-option-desc">Z 笔画绘出，放大冲出屏幕</span></button>
+              <button type="button" data-theme-setting="splashStyle" data-value="glow" aria-pressed="false"><span class="splash-option-icon splash-option-icon-glow" aria-hidden="true"></span><span class="splash-option-name">光晕扩散</span><span class="splash-option-desc">主题光晕由中心扩散进首页</span></button>
+              <button type="button" data-theme-setting="splashStyle" data-value="fade" aria-pressed="false"><span class="splash-option-icon splash-option-icon-fade" aria-hidden="true"></span><span class="splash-option-name">经典淡入</span><span class="splash-option-desc">Logo 静止淡入淡出</span></button>
+              <button type="button" data-theme-setting="splashStyle" data-value="none" aria-pressed="false"><span class="splash-option-name">无开屏</span><span class="splash-option-desc">冷启动直接进首页</span></button>
             </div>
             <p class="theme-caption">冷启动时播放，点击屏幕可跳过</p>
             <div class="splash-preview-row">

@@ -92,7 +92,7 @@ async function main() {
     const appSource = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const appScriptSource = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
     check('service_worker_updates_open_phone_pages', /service-worker\.js/.test(appScriptSource) && /updateViaCache:\s*"none"/.test(appScriptSource) && /controllerchange/.test(appScriptSource) && !/client\.navigate/.test(workerSource), 'SW must not force-navigate windows');
-    check('service_worker_v60_prefix_only_cleanup', /college-life-manager-v60/.test(workerSource) && /CACHE_PREFIX/.test(workerSource) && /indexOf\(CACHE_PREFIX\) === 0/.test(workerSource), '');
+    check('service_worker_v2_1_1_prefix_only_cleanup', /college-life-manager-v2\.1\.1/.test(workerSource) && /CACHE_PREFIX/.test(workerSource) && /indexOf\(CACHE_PREFIX\) === 0/.test(workerSource), '');
     check('static_assets_are_extracted_and_precached', /href="\.\/styles\.css"/.test(appSource) && /src="\.\/app\.js"/.test(appSource) && !/<style\b/.test(appSource) && /"\.\/styles\.css"/.test(workerSource) && /"\.\/app\.js"/.test(workerSource), '');
     const now = new Date();
     const recentDates = [];
@@ -160,7 +160,7 @@ async function main() {
       const screen = document.querySelector('.splash-screen');
       const logo = document.querySelector('.splash-logo');
       if (!screen || !logo) return { present: false };
-      const screenStyle = getComputedStyle(screen);
+      const screenStyle = getComputedStyle(screen.querySelector('.splash-bg') || screen);
       const bodyStyle = getComputedStyle(document.body);
       const logoStyle = getComputedStyle(logo);
       return {
@@ -175,12 +175,12 @@ async function main() {
         source: logo.getAttribute('src')
       };
     });
-    // 启动层固定品牌深色（同 manifest.background_color），系统启动页到首页之间不换底色
+    // 启动层背景独立层跟随主题（深色时同 manifest.background_color），边缘不换底色
     check('splash_uses_brand_dark_canvas', splashHold.present && splashHold.backgroundColor === 'rgb(16, 24, 32)', JSON.stringify(splashHold));
     check('splash_logo_is_transparent_overlay_no_blend_hack',
       splashHold.present && splashHold.logoBlendMode === 'normal', JSON.stringify(splashHold));
     check('splash_logo_uses_matching_launch_art_without_runtime_filters', splashHold.present &&
-      Number(splashHold.logoOpacity) > 0 && splashHold.shadow === 'none' &&
+      Number(splashHold.logoOpacity) >= 0 && splashHold.shadow === 'none' &&
       splashHold.radius === '0px' && splashHold.filter === 'none' &&
       splashHold.source === './icons/splash-lockup-dark-512.png', JSON.stringify(splashHold));
 

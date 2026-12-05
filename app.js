@@ -1845,7 +1845,7 @@
         renderSystemStageSummary(document.getElementById("stageSummaryContent"), statistics, monthExpenses, now);
       }
 
-      /* 启动层底色跟随主题（V60 黑边修复）。 */
+      /* 启动层底色跟随主题（v2.1.1 黑边修复）。 */
       /* 边缘底色唯一口径：状态栏、html 背景、开屏底色、overscroll 露底
        * 全部同色。开屏也跟随主题，不再固定深色造成顶部黑边。 */
       function edgeColor(resolved) {
@@ -2380,11 +2380,11 @@
 
       /* 开屏预览重播：克隆一层全屏开屏按当前样式播放，点击可关，
        * 不影响真实数据与冷启动开屏。reduced-motion 时降级为短淡入。 */
-      var SPLASH_DURATIONS = { zoom: 940, glow: 760, fade: 640 };
+      var SPLASH_DURATIONS = { zoom: 1150, glow: 840, fade: 540 };
       function splashDuration(style, reduced) {
         return reduced ? 360 : (SPLASH_DURATIONS[style] || 640);
       }
-      /* 开屏预览与冷启动共用同一套 CSS keyframes（V60 统一时序），
+      /* 开屏预览与冷启动共用同一套 CSS keyframes（v2.1.1 统一时序），
        * 不再 JS rAF 一套、预览 CSS 一套导致帧衔接不一致。 */
       function playSplashPreview() {
         var style = themeSettings.splashStyle;
@@ -2398,40 +2398,56 @@
         var overlay = document.createElement("div");
         overlay.className = "splash-screen splash-preview-overlay splash-style-" + playStyle;
         overlay.setAttribute("aria-hidden", "true");
+        var bg = document.createElement("span");
+        bg.className = "splash-bg";
+        overlay.appendChild(bg);
         var glow = document.createElement("span");
         glow.className = "splash-glow";
         overlay.appendChild(glow);
-        if (playStyle === "zoom") {
-          var svgNS = "http://www.w3.org/2000/svg";
-          var zSvg = document.createElementNS(svgNS, "svg");
-          zSvg.setAttribute("class", "splash-z");
-          zSvg.setAttribute("viewBox", "0 0 100 100");
-          zSvg.setAttribute("fill", "none");
-          var defs = document.createElementNS(svgNS, "defs");
-          var grad = document.createElementNS(svgNS, "linearGradient");
-          grad.setAttribute("id", "splashZGradientPreview");
-          grad.setAttribute("x1", "0%"); grad.setAttribute("y1", "0%");
-          grad.setAttribute("x2", "100%"); grad.setAttribute("y2", "100%");
-          [["0%", "#8b5cf6"], ["52%", "#3b82f6"], ["100%", "#06b6d4"]].forEach(function (pair) {
-            var stop = document.createElementNS(svgNS, "stop");
-            stop.setAttribute("offset", pair[0]);
-            stop.setAttribute("stop-color", pair[1]);
-            grad.appendChild(stop);
-          });
-          defs.appendChild(grad);
-          zSvg.appendChild(defs);
-          var zPath = document.createElementNS(svgNS, "path");
-          zPath.setAttribute("class", "splash-z-path");
-          zPath.setAttribute("d", "M 22 28 H 78 L 28 72 H 78");
-          zPath.setAttribute("stroke", "url(#splashZGradientPreview)");
-          zPath.setAttribute("stroke-width", "14");
-          zPath.setAttribute("stroke-linecap", "round");
-          zPath.setAttribute("stroke-linejoin", "round");
-          zPath.setAttribute("stroke-dasharray", "260");
-          zPath.setAttribute("stroke-dashoffset", "238");
-          zSvg.appendChild(zPath);
-          overlay.appendChild(zSvg);
-        }
+        /* 光晕扩散三层（外层柔光/光圈/明亮核心），与冷启动 DOM 一致；
+         * 经典淡入时 CSS 全部隐藏，只剩 Logo 透明度变化。 */
+        ["splash-halo-outer", "splash-halo-ring", "splash-halo-core"].forEach(function (cls) {
+          var halo = document.createElement("span");
+          halo.className = "splash-halo " + cls;
+          overlay.appendChild(halo);
+        });
+        /* 灵动轨迹矢量字标：Z 单图层刚性缩放，LIFE 独立层先淡出 */
+        var lockup = document.createElement("div");
+        lockup.className = "splash-lockup";
+        var svgNS = "http://www.w3.org/2000/svg";
+        var zSvg = document.createElementNS(svgNS, "svg");
+        zSvg.setAttribute("class", "splash-z");
+        zSvg.setAttribute("viewBox", "0 0 200 160");
+        zSvg.setAttribute("fill", "none");
+        var defs = document.createElementNS(svgNS, "defs");
+        var grad = document.createElementNS(svgNS, "linearGradient");
+        grad.setAttribute("id", "splashZGradientPreview");
+        grad.setAttribute("x1", "0%"); grad.setAttribute("y1", "0%");
+        grad.setAttribute("x2", "100%"); grad.setAttribute("y2", "100%");
+        [["0%", "#8b5cf6"], ["52%", "#3b82f6"], ["100%", "#06b6d4"]].forEach(function (pair) {
+          var stop = document.createElementNS(svgNS, "stop");
+          stop.setAttribute("offset", pair[0]);
+          stop.setAttribute("stop-color", pair[1]);
+          grad.appendChild(stop);
+        });
+        defs.appendChild(grad);
+        zSvg.appendChild(defs);
+        var zPath = document.createElementNS(svgNS, "path");
+        zPath.setAttribute("class", "splash-z-path");
+        zPath.setAttribute("d", "M 45 42 H 155 L 62 118 H 155");
+        zPath.setAttribute("stroke", "url(#splashZGradientPreview)");
+        zPath.setAttribute("stroke-width", "38");
+        zPath.setAttribute("stroke-linecap", "round");
+        zPath.setAttribute("stroke-linejoin", "round");
+        zPath.setAttribute("stroke-dasharray", "330");
+        zPath.setAttribute("stroke-dashoffset", "330");
+        zSvg.appendChild(zPath);
+        lockup.appendChild(zSvg);
+        var life = document.createElement("div");
+        life.className = "splash-life";
+        life.textContent = "LIFE";
+        lockup.appendChild(life);
+        overlay.appendChild(lockup);
         var img = document.createElement("img");
         img.className = "splash-logo";
         img.src = splashLogoSrc(resolveMode(themeSettings.mode));
@@ -6744,11 +6760,10 @@ function setupLast20DaysSection() {
       // 启动层退出：字标收拢淡出 + 首页同帧浮现 + 启动层整体淡出，
       // 三段由同一个 rAF 循环驱动，掉帧时各元素仍保持同相位。
       var splashSkipRequested = false;
-      /* V60：冷启动与预览共用同一套 CSS keyframes。旧 rAF 手写时序在
-       * 55% 处首页 transform 从 translateY(10px) 跳到 scale(0.97)、
-       * Logo 放大 6.5 倍位图发糊、预览又是另一套 1.15s 时序，是
-       * 「有几帧有问题」的主因。现统一 940ms、放大上限 2.6 倍、
-       * 首页同曲线浮现、结束帧与首页静止帧严格一致。 */
+      /* v2.1.1：冷启动与预览共用同一套 CSS keyframes。灵动轨迹为
+       * 矢量 Z 单图层笔画绘出后加速放大冲出屏幕（1150ms），
+       * 光晕扩散为三层光圈由中心扩散（840ms），经典淡入为
+       * Logo 静止纯透明度淡入淡出（540ms），三者一眼可分。 */
       function startSplashExit() {
         splashExitStarted = true;
         var splash = document.getElementById("splashScreen");

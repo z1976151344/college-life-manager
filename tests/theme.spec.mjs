@@ -481,6 +481,121 @@ test('开屏动画可选：标志放大冷启动播放、点击跳过、无开�
   await expect(page.locator('.splash-preview-overlay')).toHaveCount(0, { timeout: 3000 });
 });
 
+test('开屏三者明显区分：淡入静止无光晕、光晕三层扩散、灵动轨迹冲屏', async ({ page }) => {
+  /* CSS 层断言差异本身：淡入关键帧无缩放/位移，光晕有三层扩散，
+   * 灵动轨迹放大到冲出屏幕且背景为圆形渐变非竖椭圆。 */
+  const css = fs.readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  const block = (name) => {
+    const i = css.indexOf('@keyframes ' + name);
+    return css.slice(i, css.indexOf('\n}', i));
+  };
+  expect(block('splash-fade-logo')).not.toMatch(/scale|translate/);
+  expect(block('splash-fade-overlay')).not.toMatch(/scale|translate/);
+  expect(block('splash-home-fade')).not.toMatch(/scale|translate/);
+  expect(css).toMatch(/splash-style-fade \.splash-halo \{ display: none; \}/);
+  expect(block('splash-halo-ring')).toContain('scale(3.1)');
+  expect(block('splash-halo-outer')).toContain('scale(3.4)');
+  expect(block('splash-halo-core')).toContain('scale(1.9)');
+  expect(block('splash-z-rush')).toContain('scale(15)');
+  expect(css).toContain('radial-gradient(circle 64vmin');
+  expect(css).not.toContain('radial-gradient(58% 40%');
+
+  await openApp(page, baseSeed({
+    collegeLifeThemeSettingsV2: JSON.stringify({ mode: 'dark', splashStyle: 'fade' })
+  }));
+  await openTheme(page);
+  /* 选项说明能区分 */
+  await expect(page.locator('[data-value="fade"] .splash-option-desc'))
+    .toHaveText('Logo 静止淡入淡出');
+  await expect(page.locator('[data-value="glow"] .splash-option-desc'))
+    .toHaveText('主题光晕由中心扩散进首页');
+  await expect(page.locator('[data-value="zoom"] .splash-option-desc'))
+    .toHaveText('Z 笔画绘出，放大冲出屏幕');
+
+  const sample = (style, t) => page.evaluate(({ style, t }) => {
+    const ov = document.querySelector('.splash-preview-overlay');
+    ov.getAnimations({ subtree: true }).forEach((a) => { a.pause(); a.currentTime = t; });
+    const logo = ov.querySelector('.splash-logo');
+    const z = ov.querySelector('.splash-z');
+    const ring = ov.querySelector('.splash-halo-ring');
+    const el = style === 'zoom' ? z : logo;
+    const r = el.getBoundingClientRect();
+    return {
+      cx: r.left + r.width / 2, cy: r.top + r.height / 2,
+      w: r.width, h: r.height, opacity: Number(getComputedStyle(el).opacity),
+      transform: getComputedStyle(el).transform,
+      haloDisplay: getComputedStyle(ring).display,
+      ringW: ring.getBoundingClientRect().width,
+      logoDisplay: getComputedStyle(logo).display,
+      vw: window.innerWidth, vh: window.innerHeight
+    };
+  }, { style, t });
+
+  /* 经典淡入：中帧 Logo 静止、无光晕层、位置不变 */
+  await page.locator('#splashPreviewButton').click();
+  await page.waitForSelector('.splash-preview-overlay.splash-playing');
+  const fadeA = await sample('fade', 200);
+  const fadeB = await sample('fade', 340);
+  expect(fadeA.haloDisplay).toBe('none');
+  expect(fadeA.transform).toBe('none');
+  expect(Math.abs(fadeA.cx - fadeB.cx)).toBeLessThan(0.5);
+  expect(Math.abs(fadeA.cy - fadeB.cy)).toBeLessThan(0.5);
+  expect(fadeB.opacity).toBeGreaterThan(0.9);
+  await page.evaluate(() => document.querySelector('.splash-preview-overlay')?.remove());
+
+  /* 光晕扩散：光圈由小到大，Logo 只轻微呼吸 */
+  await page.locator('[data-theme-setting="splashStyle"][data-value="glow"]').click();
+  await page.locator('#splashPreviewButton').click();
+  await page.waitForSelector('.splash-preview-overlay.splash-playing');
+  const glowA = await sample('glow', 200);
+  const glowB = await sample('glow', 560);
+  expect(glowA.haloDisplay).toBe('block');
+  expect(glowB.ringW).toBeGreaterThan(glowA.ringW * 1.8);
+  expect(glowB.w).toBeLessThan(145);
+  await page.evaluate(() => document.querySelector('.splash-preview-overlay')?.remove());
+
+  /* 灵动轨迹：矢量 Z 单图层（PNG Logo 隐藏防重影），中心不漂、
+   * 放大单调、最终包围盒超出视口、不提前半透明悬停 */
+  await page.locator('[data-theme-setting="splashStyle"][data-value="zoom"]').click();
+  await page.locator('#splashPreviewButton').click();
+  await page.waitForSelector('.splash-preview-overlay.splash-playing');
+  const zMid = await sample('zoom', 800);
+  const zLate = await sample('zoom', 1000);
+  const zEnd = await sample('zoom', 1140);
+  expect(zMid.logoDisplay).toBe('none');
+  expect(zMid.haloDisplay).toBe('none');
+  expect(Math.abs(zMid.cx - zMid.vw / 2)).toBeLessThan(1);
+  expect(Math.abs(zMid.cy - zMid.vh / 2)).toBeLessThan(1);
+  expect(zLate.w).toBeGreaterThan(zMid.w);
+  expect(zEnd.w).toBeGreaterThan(zEnd.vw);
+  expect(zEnd.h).toBeGreaterThan(zEnd.vh);
+  expect(zMid.opacity).toBe(1);
+  await page.evaluate(() => document.querySelector('.splash-preview-overlay')?.remove());
+});
+
+test('首页顶部：生活费管家字样隐藏、日期放大为主标题', async ({ page }) => {
+  await openApp(page, baseSeed({
+    collegeLifeThemeSettingsV2: JSON.stringify({ mode: 'dark', splashStyle: 'none' })
+  }));
+  const info = await page.evaluate(() => {
+    const h1 = document.querySelector('.app-header h1');
+    const month = document.getElementById('monthLabel');
+    const header = document.querySelector('.app-header').getBoundingClientRect();
+    return {
+      h1Visible: h1.offsetParent !== null && h1.getBoundingClientRect().height > 2,
+      monthText: month.textContent,
+      monthSize: parseFloat(getComputedStyle(month).fontSize),
+      monthWeight: Number(getComputedStyle(month).fontWeight),
+      headerHeight: header.height
+    };
+  });
+  expect(info.h1Visible).toBe(false);
+  expect(info.monthText).toMatch(/\d{4}年\d{1,2}月/);
+  expect(info.monthSize).toBeGreaterThanOrEqual(26);
+  expect(info.monthWeight).toBeGreaterThanOrEqual(700);
+  expect(info.headerHeight).toBeLessThan(90);
+});
+
 test('背景波浪与自选颜色：生效、持久化、备份含新字段', async ({ page }) => {
   await openApp(page, baseSeed({ collegeLifeThemeV1: 'dark' }));
   await openTheme(page);
@@ -618,7 +733,7 @@ test('壁纸取色：从图片提取主色生成配色，图片不入库', async
     document.querySelector('meta[name="theme-color"]').content)).toBe(settings.bgColor1);
 });
 
-test('Z 开屏逐帧连续：统一时序、放大上限、结束帧对齐', async ({ page }) => {
+test('Z 开屏逐帧连续：笔画绘出、LIFE 先淡出、Z 加速冲出屏幕', async ({ page }) => {
   await openApp(page, baseSeed({
     collegeLifeThemeSettingsV2: JSON.stringify({ mode: 'dark', splashStyle: 'zoom' })
   }));
@@ -632,31 +747,41 @@ test('Z 开屏逐帧连续：统一时序、放大上限、结束帧对齐', asy
     const anims = overlay.getAnimations({ subtree: true });
     anims.forEach((a) => a.pause());
     const out = [];
-    for (const t of [0, 94, 188, 282, 376, 470, 564, 658, 752, 846, 939]) {
+    for (const t of [0, 115, 230, 345, 460, 575, 690, 805, 920, 1035, 1149]) {
       anims.forEach((a) => { a.currentTime = t; });
       await new Promise((r) => window.requestAnimationFrame(r));
-      const logo = overlay.querySelector('.splash-logo');
-      const matrix = new window.DOMMatrixReadOnly(getComputedStyle(logo).transform);
+      const z = overlay.querySelector('.splash-z');
+      const r = z.getBoundingClientRect();
       out.push({
         t,
-        overlay: Number(getComputedStyle(overlay).opacity),
-        logoOp: Number(getComputedStyle(logo).opacity),
-        scale: matrix.a
+        bg: Number(getComputedStyle(overlay.querySelector('.splash-bg')).opacity),
+        zOp: Number(getComputedStyle(z).opacity),
+        lifeOp: Number(getComputedStyle(overlay.querySelector('.splash-life')).opacity),
+        cx: r.left + r.width / 2, cy: r.top + r.height / 2,
+        w: r.width, h: r.height,
+        logoDisplay: getComputedStyle(overlay.querySelector('.splash-logo')).display
       });
     }
     return out;
   });
-  expect(samples[0].overlay).toBe(1);
-  expect(samples[0].logoOp).toBe(0);
-  expect(samples[5].logoOp).toBeGreaterThan(0.9);
-  expect(samples[10].overlay).toBeLessThan(0.01);
-  expect(samples[10].scale).toBeLessThanOrEqual(2.61);
-  for (let i = 1; i < samples.length; i += 1) {
-    expect(Math.abs(samples[i].overlay - samples[i - 1].overlay)).toBeLessThan(0.3);
-    expect(Math.abs(samples[i].logoOp - samples[i - 1].logoOp)).toBeLessThan(0.45);
-    expect(samples[i].scale / samples[i - 1].scale).toBeLessThan(1.4);
-    expect(samples[i].scale).toBeGreaterThanOrEqual(samples[i - 1].scale - 0.05);
+  /* 单矢量图层：PNG Logo 隐藏，无错位双影；中心始终在画面中心 */
+  expect(samples[0].logoDisplay).toBe('none');
+  for (const s of samples) {
+    expect(Math.abs(s.cx - 195)).toBeLessThan(1.5);
+    expect(Math.abs(s.cy - 422)).toBeLessThan(1.5);
   }
+  /* LIFE 中段出现、冲屏前已淡出；背景后段才淡出 */
+  expect(samples[4].lifeOp).toBeGreaterThan(0.9);
+  expect(samples[7].lifeOp).toBeLessThan(0.05);
+  expect(samples[5].bg).toBe(1);
+  expect(samples[10].bg).toBeLessThan(0.01);
+  /* Z 不提前半透明悬停，尺寸单调变大，最终超出视口 */
+  expect(samples[7].zOp).toBe(1);
+  for (let i = 6; i < samples.length; i += 1) {
+    expect(samples[i].w).toBeGreaterThan(samples[i - 1].w);
+  }
+  expect(samples[10].w).toBeGreaterThan(390);
+  expect(samples[10].h).toBeGreaterThan(844);
   await page.locator('.splash-preview-overlay').click();
   await expect(page.locator('.splash-preview-overlay')).toHaveCount(0, { timeout: 2000 });
 });
