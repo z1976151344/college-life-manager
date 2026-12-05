@@ -16,6 +16,7 @@
       var BUDGET_SETTINGS_KEY = "collegeLifeBudgetSettingsV2";
       var EXPENSES_KEY = "collegeLifeExpensesV1";
       var THEME_KEY = "collegeLifeThemeV1";
+      var THEME_SETTINGS_KEY = "collegeLifeThemeSettingsV2";
       var REVIEW_KEY = "collegeLifeReviewHistoryV1";
       var LEGACY_SUMMARY_KEY = "collegeLifeSummaryV1";
       var FUND_LEDGER_KEY = "collegeLifeFundLedgerV1";
@@ -65,7 +66,7 @@
         smartReminder: document.getElementById("smartReminder"),
         nonmealBudgetAlert: document.getElementById("nonmealBudgetAlert"),
         diningAlert: document.getElementById("diningAlert"),
-        themeButtons: Array.prototype.slice.call(document.querySelectorAll("[data-theme]")),
+        themeButtons: Array.prototype.slice.call(document.querySelectorAll("button[data-theme]")),
         regretAmount: document.getElementById("regretAmount"),
         regretPercent: document.getElementById("regretPercent"),
         regretCount: document.getElementById("regretCount"),
@@ -616,6 +617,414 @@
           todayAvailable: roundMoney(todayAvailable),
           ordinarySpent: books.ordinarySpent
         };
+      }
+
+      /* ==========================================================================
+         移动端生活费 PWA - 新增图表模块 (ES5 / 原生 JS / SVG 字符串拼接)
+         口径铁律：isCountableExpense(item)，未记账日期按 0 参与，未设预算不画条
+         ========================================================================== */
+
+      /**
+       * 1. #homeTrendChart 首页卡片：近14天迷你折线(含面积填充) + 右侧预算环形图
+       * data: 可选预传数据，不传则内部实时计算
+       */
+      function renderHomeTrendChart(data, monthExpenses) {
+          var container = document.getElementById('homeTrendChart');
+          if (!container) return;
+
+          var now = new Date();
+          var days = [];
+          var total14 = 0;
+          var i, d, key, dayExps, daySum;
+
+          // 1. 收集近14天数据（从13天前到今天）
+          for (i = 13; i >= 0; i--) {
+              d = shiftLocalDate(now, -i);
+              key = toDateKey(d);
+              dayExps = (state.expenses || []).filter(function(item) {
+                  return item.date === key && isCountableExpense(item);
+              });
+              daySum = sumExpenses(dayExps);
+              total14 += daySum;
+              days.push({ key: key, date: d, sum: daySum });
+          }
+
+          var dailyAvg = total14 / 14;
+
+          // 2. 本月预算及环形图计算
+          var currentMonthExps = monthExpenses || getMonthExpenses(now);
+          var totalSpentThisMonth = sumExpenses(currentMonthExps);
+          var monthlyBudget = Number(state.settings && state.settings.living) || 0;
+          var usagePercent = monthlyBudget > 0 ? Math.min(Math.round((totalSpentThisMonth / monthlyBudget) * 100), 999) : 0;
+          var circleRadius = 26;
+          var circleCircum = 2 * Math.PI * circleRadius;
+          var strokeDashoffset = circleCircum - (Math.min(usagePercent, 100) / 100) * circleCircum;
+
+          // 3. 构造左侧 Sparkline SVG
+          var svgWidth = 170, svgHeight = 64;
+          var pad = 6;
+          var drawW = svgWidth - pad * 2;
+          var drawH = svgHeight - pad * 2;
+          var maxVal = 0;
+          for (i = 0; i < days.length; i++) {
+              if (days[i].sum > maxVal) maxVal = days[i].sum;
+          }
+          if (maxVal === 0) maxVal = 1;
+
+          var points = [];
+          var stepX = drawW / (days.length - 1);
+          for (i = 0; i < days.length; i++) {
+              var px = pad + i * stepX;
+              var py = pad + drawH - (days[i].sum / maxVal) * drawH;
+              points.push({ x: px, y: py, sum: days[i].sum, key: days[i].key });
+          }
+
+          var polylinePoints = '';
+          var polygonPoints = pad + ',' + (pad + drawH) + ' ';
+          for (i = 0; i < points.length; i++) {
+              polylinePoints += points[i].x.toFixed(1) + ',' + points[i].y.toFixed(1) + ' ';
+              polygonPoints += points[i].x.toFixed(1) + ',' + points[i].y.toFixed(1) + ' ';
+          }
+          polygonPoints += (pad + drawW) + ',' + (pad + drawH);
+
+          var sparklineSvg = '<svg class="chart2-sparkline" viewBox="0 0 ' + svgWidth + ' ' + svgHeight + '" width="100%" height="100%">' +
+              '<polygon points="' + escapeHtml(polygonPoints) + '" fill="var(--accent-light)" opacity="0.4" />' +
+              '<polyline points="' + escapeHtml(polylinePoints) + '" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />' +
+              (points.length > 0 ? '<circle cx="' + points[points.length - 1].x.toFixed(1) + '" cy="' + points[points.length - 1].y.toFixed(1) + '" r="3.5" fill="var(--accent)" />' : '') +
+              '</svg>';
+
+          // 4. 构造右侧环形图 SVG
+          var ringSvg = '<svg class="chart2-ring" viewBox="0 0 70 70" width="60" height="60">' +
+              '<circle cx="35" cy="35" r="' + circleRadius + '" fill="none" stroke="var(--line)" stroke-width="6" />' +
+              '<circle cx="35" cy="35" r="' + circleRadius + '" fill="none" stroke="var(--accent)" stroke-width="6" stroke-dasharray="' + circleCircum.toFixed(1) + '" stroke-dashoffset="' + strokeDashoffset.toFixed(1) + '" stroke-linecap="round" transform="rotate(-90 35 35)" />' +
+              '<text x="35" y="38" text-anchor="middle" font-size="12" font-weight="bold" fill="var(--text)">' + usagePercent + '%</text>' +
+              '</svg>';
+
+          // 5. 组装 HTML
+          var html = '<div class="chart2-home-wrap" data-total="' + total14.toFixed(2) + '" data-avg="' + dailyAvg.toFixed(2) + '">' +
+              '<div class="chart2-home-left">' +
+                  '<div class="chart2-sparkline-box">' + sparklineSvg + '</div>' +
+                  '<div class="chart2-sparkline-meta"><span>近14天合计：<strong>' + escapeHtml(formatMoney(total14)) + '</strong></span><span>日均：' + escapeHtml(formatMoney(dailyAvg)) + '</span></div>' +
+              '</div>' +
+              '<div class="chart2-home-right">' +
+                  ringSvg +
+                  '<div class="chart2-ring-label">本月已花 ' + escapeHtml(formatMoney(totalSpentThisMonth)) + '</div>' +
+              '</div>' +
+              '</div>' +
+              '<div class="chart2-footnote">注：未记账日期按 ¥0 参与趋势（未记账≠没消费）</div>';
+
+          if (total14 === 0 && totalSpentThisMonth === 0) { container.innerHTML = '<p class="empty-records">暂无消费记录，记一笔后这里会显示近14天趋势</p>'; return; }
+          container.innerHTML = html;
+          container.classList.add('chart-anim');
+      }
+
+      /**
+       * 2. #budgetUsageChart 预算页：各分类预算用量横向条形
+       */
+      function renderBudgetUsageChart(monthExpenses) {
+          var container = document.getElementById('budgetUsageChart');
+          if (!container) return;
+
+          var now = new Date();
+          var currentMonthExps = monthExpenses || getMonthExpenses(now);
+
+          var categories = [
+              { key: 'study', label: '学习成长' },
+              { key: 'fixed', label: '固定支出' },
+              { key: 'entertainment', label: '娱乐消费' },
+              { key: 'nonmeal', label: '非正餐' },
+              { key: 'unexpected', label: '应急支出' }
+          ];
+
+          var html = '<div class="chart2-budget-list">';
+          var hasAnyBudget = false;
+
+          for (var i = 0; i < categories.length; i++) {
+              var cat = categories[i];
+              var bData = getCategoryBudgetData(cat.label, Number(state.settings[cat.key]) || 0, currentMonthExps);
+        
+              var spent = bData.spent || 0;
+              var budget = bData.total || 0;
+              var hasBudget = bData.budgetSet;
+              var usageRate = bData.usageRate || 0;
+
+              if (hasBudget) {
+                  hasAnyBudget = true;
+              }
+
+              var barWidth = Math.min(usageRate, 100);
+              var isOver = usageRate > 100;
+              var overAmount = isOver ? spent - budget : 0;
+
+              html += '<div class="chart2-budget-item" data-category="' + escapeHtml(cat.key) + '" data-rate="' + usageRate.toFixed(1) + '">';
+              html += '<div class="chart2-budget-header">';
+              html += '<span class="chart2-budget-name">' + escapeHtml(cat.label) + '</span>';
+              if (hasBudget) {
+                  html += '<span class="chart2-budget-nums ' + (isOver ? 'is-over' : '') + '">' +
+                      escapeHtml(formatMoney(spent)) + ' / ' + escapeHtml(formatMoney(budget)) + 
+                      ' <small>(' + usageRate + '%)</small>' +
+                      '</span>';
+              } else {
+                  html += '<span class="chart2-budget-nums chart2-muted">未设预算</span>';
+              }
+              html += '</div>';
+
+              if (hasBudget) {
+                  html += '<div class="chart2-bar-track">';
+                  html += '<div class="chart2-bar-fill ' + (isOver ? 'is-over-fill' : '') + '" style="width: ' + barWidth + '%;"></div>';
+                  html += '</div>';
+                  if (isOver) {
+                      html += '<div class="chart2-budget-alert">已超支 ' + escapeHtml(formatMoney(overAmount)) + '</div>';
+                  }
+              } else {
+                  html += '<div class="chart2-bar-track"><div class="chart2-bar-fill chart2-empty-fill" style="width: 0%;"></div></div>';
+              }
+              html += '</div>';
+          }
+
+          html += '</div>';
+          if (!hasAnyBudget) {
+              html += '<div class="chart2-empty-tip">您尚未设置生活费预算，建议前往设置页配置。</div>';
+          }
+
+          container.innerHTML = html;
+          container.classList.add('chart-anim');
+      }
+
+      /**
+       * 3. #cumulativeChart 统计页：本月累计消费折线 vs 预算节奏线
+       */
+      function renderCumulativeChart(statistics) {
+          var container = document.getElementById('cumulativeChart');
+          if (!container) return;
+
+          var now = new Date();
+          var year = now.getFullYear();
+          var month = now.getMonth();
+          var daysInMonth = new Date(year, month + 1, 0).getDate();
+          var currentDay = now.getDate();
+
+          var monthlyBudget = Number(state.settings && state.settings.living) || 0;
+  
+          // 计算每天的实际消费与累计
+          var dailyTotals = [];
+          var runningSum = 0;
+          var i, d, key, daySum, dayList;
+
+          for (i = 1; i <= daysInMonth; i++) {
+              d = new Date(year, month, i);
+              if (i <= currentDay) {
+                  key = toDateKey(d);
+                  dayList = (state.expenses || []).filter(function(item) {
+                      return item.date === key && isCountableExpense(item);
+                  });
+                  daySum = sumExpenses(dayList);
+                  runningSum += daySum;
+                  dailyTotals.push(runningSum);
+              } else {
+                  dailyTotals.push(null); // 未来日期不计入当前累计
+              }
+          }
+
+          var currentCumulative = runningSum;
+          var expectedPace = (monthlyBudget / daysInMonth) * currentDay;
+          var diff = currentCumulative - expectedPace;
+          var diffStr = (diff >= 0 ? '超前 ' : '落后 ') + formatMoney(Math.abs(diff));
+
+          // SVG 渲染
+          var svgW = 320, svgH = 160;
+          var padLeft = 40, padRight = 15, padTop = 15, padBottom = 25;
+          var w = svgW - padLeft - padRight;
+          var h = svgH - padTop - padBottom;
+
+          // 确定纵轴最大值
+          var maxVal = monthlyBudget > 0 ? monthlyBudget : 1;
+          for (i = 0; i < dailyTotals.length; i++) {
+              if (dailyTotals[i] !== null && dailyTotals[i] > maxVal) {
+                  maxVal = dailyTotals[i];
+              }
+          }
+
+          var stepX = w / (daysInMonth - 1 || 1);
+    
+          // 生成预算节奏线坐标 (从 0,0 到 daysInMonth, monthlyBudget)
+  
+          // 生成实际累计消费折线坐标
+            var actualPointsList = [];
+          for (i = 0; i < dailyTotals.length; i++) {
+              if (dailyTotals[i] !== null) {
+                  var px = padLeft + i * stepX;
+                  var py = padTop + h - (dailyTotals[i] / maxVal) * h;
+                  actualPointsList.push({ x: px, y: py, val: dailyTotals[i] });
+                    }
+          }
+
+          var polylineHtml = '';
+          if (actualPointsList.length > 0) {
+              var pStr = '';
+              for (i = 0; i < actualPointsList.length; i++) {
+                  pStr += actualPointsList[i].x.toFixed(1) + ',' + actualPointsList[i].y.toFixed(1) + ' ';
+              }
+              polylineHtml = '<polyline points="' + escapeHtml(pStr.trim()) + '" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />';
+          }
+
+          var svgHtml = '<svg class="chart2-svg" viewBox="0 0 ' + svgW + ' ' + svgH + '" width="100%" height="100%">' +
+              // 网格与坐标轴
+              '<line x1="' + padLeft + '" y1="' + (padTop + h) + '" x2="' + (padLeft + w) + '" y2="' + (padTop + h) + '" stroke="var(--line)" stroke-width="1" />' +
+              '<line x1="' + padLeft + '" y1="' + padTop + '" x2="' + padLeft + '" y2="' + (padTop + h) + '" stroke="var(--line)" stroke-width="1" />' +
+              // 预算节奏参考线 (虚线)
+              '<line x1="' + padLeft + '" y1="' + (padTop + h) + '" x2="' + (padLeft + w) + '" y2="' + (padTop + h - (monthlyBudget / maxVal) * h).toFixed(1) + '" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4,4" />' +
+              // 实际折线
+              polylineHtml +
+              // 轴标签
+              '<text x="' + (padLeft - 5) + '" y="' + (padTop + 5) + '" text-anchor="end" font-size="10" fill="var(--muted)">' + escapeHtml(formatMoney(maxVal)) + '</text>' +
+              '<text x="' + (padLeft - 5) + '" y="' + (padTop + h) + '" text-anchor="end" font-size="10" fill="var(--muted)">¥0</text>' +
+              '<text x="' + padLeft + '" y="' + (padTop + h + 15) + '" text-anchor="start" font-size="10" fill="var(--muted)">1日</text>' +
+              '<text x="' + (padLeft + w) + '" y="' + (padTop + h + 15) + '" text-anchor="end" font-size="10" fill="var(--muted)">' + daysInMonth + '日</text>' +
+              '</svg>';
+
+          var html = '<div class="chart2-card" data-current="' + currentCumulative.toFixed(2) + '" data-diff="' + diff.toFixed(2) + '">' +
+              '<div class="chart2-legend-row">' +
+                  '<span class="chart2-legend-item"><i class="chart2-dot actual"></i>本月累计消费</span>' +
+                  '<span class="chart2-legend-item"><i class="chart2-dot pace"></i>预算匀速节奏</span>' +
+              '</div>' +
+              '<div class="chart2-chart-box">' + svgHtml + '</div>' +
+              '<div class="chart2-pace-summary">当前累计 <strong>' + escapeHtml(formatMoney(currentCumulative)) + '</strong>，较预算节奏 <span class="' + (diff >= 0 ? 'is-over' : 'is-safe') + '">' + escapeHtml(diffStr) + '</span></div>' +
+              '</div>';
+
+          container.innerHTML = html;
+          container.classList.add('chart-anim');
+      }
+
+      /**
+       * 4. #monthlyCompareChart 统计页：近6个月总消费柱状图 + 星期规律小图
+       */
+      function renderMonthlyCompareChart() {
+          var container = document.getElementById('monthlyCompareChart');
+          if (!container) return;
+
+          var now = new Date();
+          var monthsData = [];
+          var i, y, m, d, mExps, mSum;
+
+          // 1. 收集近6个月数据
+          for (i = 5; i >= 0; i--) {
+              d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+              y = d.getFullYear();
+              m = d.getMonth();
+        
+              // 计算该月消费
+              var monthPrefix = y + '-' + String(m + 1).padStart(2, '0');
+              mExps = (state.expenses || []).filter(function(item) {
+                  return String(item.date).slice(0, 7) === monthPrefix && isCountableExpense(item);
+              });
+              mSum = sumExpenses(mExps);
+              monthsData.push({
+                  year: y,
+                  month: m,
+                  label: (m + 1) + '月',
+                  amount: mSum,
+                  isCurrent: (i === 0)
+              });
+          }
+
+          // 2. 星期规律数据计算（基于全部历史数据）
+          // 星期 1~7 对应下标 1~6,0
+          var weekStats = { 1: {sum:0, count:0}, 2: {sum:0, count:0}, 3: {sum:0, count:0}, 4: {sum:0, count:0}, 5: {sum:0, count:0}, 6: {sum:0, count:0}, 0: {sum:0, count:0} };
+          var recordedDays = {}; // 记录有哪些具体日期有消费记录，避免重复计算天数
+    
+          if (state.expenses && state.expenses.length > 0) {
+              for (i = 0; i < state.expenses.length; i++) {
+                  var ex = state.expenses[i];
+                  if (isCountableExpense(ex)) {
+                      var dp = String(ex.date).split('-'); var exDate = new Date(Number(dp[0]), Number(dp[1]) - 1, Number(dp[2]));
+                      var dateKey = String(ex.date);
+                      var wk = exDate.getDay();
+                
+                      weekStats[wk].sum += Number(ex.amount) || 0;
+                      if (!recordedDays[dateKey + '_' + wk]) {
+                          recordedDays[dateKey + '_' + wk] = true;
+                          weekStats[wk].count += 1;
+                      }
+                  }
+              }
+          }
+
+          var weekLabels = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+          var weekOrder = [1, 2, 3, 4, 5, 6, 0]; // 周一到周日
+          var weekAvgs = [];
+          var maxWeekAvg = 1;
+
+          for (i = 0; i < weekOrder.length; i++) {
+              var wDay = weekOrder[i];
+              var stat = weekStats[wDay];
+              var avg = stat.count > 0 ? (stat.sum / stat.count) : 0;
+              if (avg > maxWeekAvg) maxWeekAvg = avg;
+              weekAvgs.push({ label: weekLabels[wDay], avg: avg });
+          }
+
+          // 3. 渲染每月柱状图 SVG
+          var svgW = 320, svgH = 130;
+          var padTop = 20, padBottom = 25, padX = 20;
+          var w = svgW - padX * 2;
+          var h = svgH - padTop - padBottom;
+          var maxMonthVal = 1;
+          for (i = 0; i < monthsData.length; i++) {
+              if (monthsData[i].amount > maxMonthVal) maxMonthVal = monthsData[i].amount;
+          }
+
+          var barWidth = w / monthsData.length - 10;
+          var monthSvgHtml = '<svg class="chart2-svg" viewBox="0 0 ' + svgW + ' ' + svgH + '" width="100%" height="100%">';
+    
+          for (i = 0; i < monthsData.length; i++) {
+              var mItem = monthsData[i];
+              var bH = (mItem.amount / maxMonthVal) * h;
+              var bx = padX + i * (w / monthsData.length) + 5;
+              var by = padTop + h - bH;
+              var fillClass = mItem.isCurrent ? 'var(--accent)' : 'var(--muted)';
+              var opacity = mItem.isCurrent ? '1' : '0.4';
+
+              monthSvgHtml += '<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + barWidth.toFixed(1) + '" height="' + bH.toFixed(1) + '" rx="4" fill="' + fillClass + '" opacity="' + opacity + '" data-month="' + mItem.label + '" data-amount="' + mItem.amount + '" />';
+              // 柱顶金额简写
+              if (mItem.amount > 0) {
+                  monthSvgHtml += '<text x="' + (bx + barWidth / 2).toFixed(1) + '" y="' + (by - 5).toFixed(1) + '" text-anchor="middle" font-size="9" fill="var(--muted)">' + Math.round(mItem.amount) + '</text>';
+              }
+              // 月份标签
+              monthSvgHtml += '<text x="' + (bx + barWidth / 2).toFixed(1) + '" y="' + (padTop + h + 15).toFixed(1) + '" text-anchor="middle" font-size="10" fill="var(--text)">' + escapeHtml(mItem.label) + '</text>';
+          }
+          monthSvgHtml += '</svg>';
+
+          // 4. 渲染星期规律小图 SVG
+          var wkSvgW = 320, wkSvgH = 100;
+          var wkPadTop = 15, wkPadBottom = 20, wkPadX = 20;
+          var wkW = wkSvgW - wkPadX * 2;
+          var wkH = wkSvgH - wkPadTop - wkPadBottom;
+          var wkBarWidth = wkW / weekAvgs.length - 8;
+
+          var weekSvgHtml = '<svg class="chart2-svg" viewBox="0 0 ' + wkSvgW + ' ' + wkSvgH + '" width="100%" height="100%">';
+          for (i = 0; i < weekAvgs.length; i++) {
+              var wItem = weekAvgs[i];
+              var wbH = (wItem.avg / maxWeekAvg) * wkH;
+              var wbx = wkPadX + i * (wkW / weekAvgs.length) + 4;
+              var wby = wkPadTop + wkH - wbH;
+
+              weekSvgHtml += '<rect x="' + wbx.toFixed(1) + '" y="' + wby.toFixed(1) + '" width="' + wkBarWidth.toFixed(1) + '" height="' + wbH.toFixed(1) + '" rx="3" fill="var(--accent)" opacity="0.7" />';
+              weekSvgHtml += '<text x="' + (wbx + wkBarWidth / 2).toFixed(1) + '" y="' + (wkPadTop + wkH + 14).toFixed(1) + '" text-anchor="middle" font-size="10" fill="var(--text)">' + escapeHtml(wItem.label) + '</text>';
+          }
+          weekSvgHtml += '</svg>';
+
+          // 5. 组装最终HTML
+          var html = '<div class="chart2-section">' +
+              '<div class="chart2-subtitle">近6个月总消费趋势</div>' +
+              '<div class="chart2-chart-box">' + monthSvgHtml + '</div>' +
+              '</div>' +
+              '<div class="chart2-section chart2-divider">' +
+              '<div class="chart2-subtitle">星期消费规律 <small class="chart2-muted">（历史总消费 / 有记录天数）</small></div>' +
+              '<div class="chart2-chart-box">' + weekSvgHtml + '</div>' +
+              '</div>';
+
+          container.innerHTML = html;
+          container.classList.add('chart-anim');
       }
 
       /* ---------- 渲染首页数据 ---------- */
@@ -1432,59 +1841,79 @@
           meta.setAttribute("content", "#101820");
           return;
         }
-        meta.setAttribute("content", resolved === "dark" ? "#101820" : "#f3f5f9");
-      }
-
-      function applyTheme(theme) {
-        state.theme = theme;
-        var resolved = theme;
-        if (theme === "system") {
-          resolved = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        }
-        document.documentElement.setAttribute("data-theme", resolved);
-        document.querySelectorAll("[data-theme]").forEach(function (button) {
-          button.classList.toggle("active", button.getAttribute("data-theme") === theme);
-        });
-        // 状态栏/地址栏跟随主题；启动层还在时保持品牌深色
-        syncThemeColor(resolved);
-        // 主题切换后重绘统计图表，保持图表与主题一致。
-        if (elements.statsPage && elements.statsPage.classList.contains("active")) {
-          renderStats();
+        if (resolved === "dark") {
+          meta.setAttribute("content",
+            themeSettings && themeSettings.black === "pure" ? "#000000" : "#101820");
+        } else {
+          meta.setAttribute("content", "#f3f5f9");
         }
       }
 
-      function loadThemeSetting() {
-        try {
-          var saved = window.localStorage.getItem(THEME_KEY);
-          return ["light", "dark", "system"].indexOf(saved) !== -1 ? saved : "system";
-        } catch (error) {
-          return "system";
-        }
-      }
-
-      function saveThemeSetting(theme) {
-        state.theme = theme;
-        var saved = storageSet(THEME_KEY, theme);
-        applyTheme(theme);
-        if (!saved) {
-          showToast("主题已切换，但保存失败，刷新后可能恢复为之前的主题");
-        }
-        return saved;
-      }
-
-      /* ---------- 液态玻璃自定义调节 ----------
-       * 强度/模糊/高光三项，默认 60/55/60（接近 V9 观感）。
-       * 调节即时生效；保存走统一安全路径，失败回滚到上次保存值并真实提示。
-       * 设置键在备份白名单内，导出/恢复会一并包含。 */
+      /* ---------- 主题系统 V57 ----------
+       * 统一设置存 collegeLifeThemeSettingsV2；同时同步旧键
+       * collegeLifeThemeV1（模式）与 collegeLifeGlassSettingsV1（玻璃滑杆），
+       * 老版本/旧备份/旧测试读到的仍是当前值。保存三键一起写，
+       * 任一失败全部回滚到写入前的值，视觉与控件同步回滚并真实提示。 */
+      var ACCENT_PRESETS = {
+        teal: { name: "青绿", base: "#0d9488", light: "#14b8a6", dark: "#0f766e" },
+        cyan: { name: "青蓝", base: "#0891b2", light: "#06b6d4", dark: "#0e7490" },
+        violet: { name: "紫色", base: "#6d28d9", light: "#8b5cf6", dark: "#5b21b6" },
+        lilac: { name: "浅紫", base: "#7c6bb3", light: "#a78bca", dark: "#5f4f96" },
+        blue: { name: "蓝色", base: "#2563eb", light: "#3b82f6", dark: "#1d4ed8" },
+        pink: { name: "粉色", base: "#db2777", light: "#ec4899", dark: "#be185d" },
+        red: { name: "红色", base: "#dc2626", light: "#ef4444", dark: "#b91c1c" },
+        orange: { name: "橙色", base: "#ea580c", light: "#f97316", dark: "#c2410c" },
+        yellow: { name: "黄色", base: "#a16207", light: "#ca8a04", dark: "#854d0e" },
+        green: { name: "绿色", base: "#16a34a", light: "#22c55e", dark: "#15803d" },
+        gray: { name: "灰色", base: "#4b5563", light: "#6b7280", dark: "#374151" }
+      };
+      var GLASS_PRESETS = {
+        none: { intensity: 0, blur: 0, highlight: 0 },
+        standard: { intensity: 60, blur: 55, highlight: 60 },
+        extreme: { intensity: 100, blur: 90, highlight: 100 }
+      };
       var DEFAULT_GLASS_SETTINGS = { intensity: 60, blur: 55, highlight: 60 };
+      var DEFAULT_THEME_SETTINGS = {
+        mode: "system", black: "standard", accent: "violet", customColor: "#8b5cf6",
+        style: "vivid", dock: "fixed", tabAnim: "fade", glassPreset: "standard",
+        font: "default", textScaleMode: "system", textScale: 100
+      };
+      var themeSettings = Object.assign({}, DEFAULT_THEME_SETTINGS);
+      var lastSavedThemeSettings = Object.assign({}, DEFAULT_THEME_SETTINGS);
       var glassSettings = Object.assign({}, DEFAULT_GLASS_SETTINGS);
       var lastSavedGlassSettings = Object.assign({}, DEFAULT_GLASS_SETTINGS);
-      var glassSaveTimer = null;
+      var themeSaveTimer = null;
 
       function clampGlassValue(value, fallback) {
         var number = Number(value);
         if (!Number.isFinite(number)) return fallback;
         return Math.max(0, Math.min(100, Math.round(number)));
+      }
+
+      function sanitizeThemeSettings(raw) {
+        var out = Object.assign({}, DEFAULT_THEME_SETTINGS);
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+        if (["system", "light", "dark"].indexOf(raw.mode) !== -1) out.mode = raw.mode;
+        if (["standard", "pure"].indexOf(raw.black) !== -1) out.black = raw.black;
+        if (ACCENT_PRESETS[raw.accent] || raw.accent === "custom") out.accent = raw.accent;
+        if (typeof raw.customColor === "string" && /^#[0-9a-fA-F]{6}$/.test(raw.customColor)) {
+          out.customColor = raw.customColor.toLowerCase();
+        }
+        if (["vivid", "soft", "restrained"].indexOf(raw.style) !== -1) out.style = raw.style;
+        if (["fixed", "float"].indexOf(raw.dock) !== -1) out.dock = raw.dock;
+        if (["slide", "fade"].indexOf(raw.tabAnim) !== -1) out.tabAnim = raw.tabAnim;
+        if (GLASS_PRESETS[raw.glassPreset] || raw.glassPreset === "custom") {
+          out.glassPreset = raw.glassPreset;
+        }
+        if (["default", "rounded", "mono"].indexOf(raw.font) !== -1) out.font = raw.font;
+        if (["system", "custom"].indexOf(raw.textScaleMode) !== -1) {
+          out.textScaleMode = raw.textScaleMode;
+        }
+        var scale = Number(raw.textScale);
+        if (Number.isFinite(scale)) {
+          out.textScale = Math.max(90, Math.min(120, Math.round(scale / 5) * 5));
+        }
+        return out;
       }
 
       function loadGlassSettings() {
@@ -1507,6 +1936,100 @@
         }
       }
 
+      function deriveGlassPreset(glass) {
+        var keys = Object.keys(GLASS_PRESETS);
+        for (var i = 0; i < keys.length; i += 1) {
+          var preset = GLASS_PRESETS[keys[i]];
+          if (preset.intensity === glass.intensity && preset.blur === glass.blur &&
+              preset.highlight === glass.highlight) {
+            return keys[i];
+          }
+        }
+        return "custom";
+      }
+
+      function loadThemeSettings() {
+        var result = storageGet(THEME_SETTINGS_KEY);
+        if (result.ok && result.value !== null) {
+          try {
+            return sanitizeThemeSettings(JSON.parse(result.value));
+          } catch (error) { /* 损坏则走旧键迁移，不覆盖原文 */ }
+        }
+        /* 旧用户迁移：模式读旧键，玻璃档位按旧滑杆值推导，外观不变。 */
+        var migrated = Object.assign({}, DEFAULT_THEME_SETTINGS);
+        migrated.mode = loadThemeSetting();
+        migrated.glassPreset = deriveGlassPreset(loadGlassSettings());
+        return migrated;
+      }
+
+      function hexToRgb(hex) {
+        var n = parseInt(hex.slice(1), 16);
+        return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+      }
+      function rgbToHex(rgb) {
+        function part(v) {
+          return Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+        }
+        return "#" + part(rgb.r) + part(rgb.g) + part(rgb.b);
+      }
+      /* 配色风格：鲜明=原色，柔和=降饱和提亮，克制=再降一档并压暗。 */
+      function adjustColor(hex, style) {
+        if (style === "vivid") return hex;
+        var rgb = hexToRgb(hex);
+        var max = Math.max(rgb.r, rgb.g, rgb.b);
+        var min = Math.min(rgb.r, rgb.g, rgb.b);
+        var l = (max + min) / 2 / 255;
+        var d = max - min;
+        var s = d === 0 ? 0 : d / (255 - Math.abs(max + min - 255));
+        var h = 0;
+        if (d !== 0) {
+          if (max === rgb.r) h = ((rgb.g - rgb.b) / d) % 6;
+          else if (max === rgb.g) h = (rgb.b - rgb.r) / d + 2;
+          else h = (rgb.r - rgb.g) / d + 4;
+          h *= 60;
+          if (h < 0) h += 360;
+        }
+        if (style === "soft") { s *= 0.62; l = Math.min(0.72, l + 0.06); }
+        else { s *= 0.38; l = Math.max(0.24, Math.min(0.6, l)); }
+        var c = (1 - Math.abs(2 * l - 1)) * s;
+        var x = c * (1 - Math.abs((h / 60) % 2 - 1));
+        var m = l - c / 2;
+        var parts = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]];
+        var seg = parts[Math.floor(h / 60) % 6];
+        return rgbToHex({
+          r: (seg[0] + m) * 255, g: (seg[1] + m) * 255, b: (seg[2] + m) * 255
+        });
+      }
+
+      function accentColors(settings) {
+        if (settings.accent === "custom") {
+          var base = settings.customColor;
+          /* 自定义浅色（如纯黄/白）作按钮底时白字不可读：压暗到可读范围 */
+          var rgb0 = hexToRgb(base);
+          var lum = (0.299 * rgb0.r + 0.587 * rgb0.g + 0.114 * rgb0.b) / 255;
+          if (lum > 0.55) base = adjustColor(base, "restrained");
+          return {
+            base: adjustColor(base, settings.style),
+            light: adjustColor(base, settings.style === "vivid" ? "soft" : settings.style),
+            dark: adjustColor(base, "restrained")
+          };
+        }
+        var preset = ACCENT_PRESETS[settings.accent] || ACCENT_PRESETS.violet;
+        return {
+          base: adjustColor(preset.base, settings.style),
+          light: adjustColor(preset.light, settings.style),
+          dark: adjustColor(preset.dark, settings.style)
+        };
+      }
+
+      function resolveMode(mode) {
+        if (mode === "system") {
+          return window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        return mode;
+      }
+
       function applyGlassSettings(settings, forceSliders) {
         glassSettings = {
           intensity: clampGlassValue(settings.intensity, DEFAULT_GLASS_SETTINGS.intensity),
@@ -1527,49 +2050,264 @@
         });
       }
 
-      function saveGlassSettings() {
-        if (storageSet(GLASS_SETTINGS_KEY, JSON.stringify(glassSettings))) {
-          lastSavedGlassSettings = Object.assign({}, glassSettings);
-          return true;
-        }
-        applyGlassSettings(lastSavedGlassSettings, true);
-        showToast("玻璃设置保存失败，已恢复为上次保存的效果");
-        return false;
+      function themeSummaryText(settings) {
+        var modeName = { system: "跟随系统", light: "浅色", dark: "深色" }[settings.mode];
+        var accentName = settings.accent === "custom" ? "自定义色"
+          : (ACCENT_PRESETS[settings.accent] || ACCENT_PRESETS.violet).name;
+        var glassName = { none: "无玻璃", standard: "标准玻璃", extreme: "极致玻璃", custom: "自定义玻璃" }[settings.glassPreset];
+        return modeName + " · " + accentName + " · " + glassName +
+          (settings.black === "pure" ? " · 纯黑" : "");
       }
 
-      function scheduleGlassSave() {
-        if (glassSaveTimer) window.clearTimeout(glassSaveTimer);
-        glassSaveTimer = window.setTimeout(function () {
-          glassSaveTimer = null;
-          saveGlassSettings();
+      function syncThemeControls() {
+        document.querySelectorAll("[data-theme-setting]").forEach(function (button) {
+          var key = button.getAttribute("data-theme-setting");
+          var selected = themeSettings[key] === button.getAttribute("data-value");
+          button.classList.toggle("selected", selected);
+          button.setAttribute("aria-pressed", selected ? "true" : "false");
+        });
+        document.querySelectorAll("[data-accent]").forEach(function (button) {
+          var selected = themeSettings.accent === button.getAttribute("data-accent");
+          button.classList.toggle("selected", selected);
+          button.setAttribute("aria-pressed", selected ? "true" : "false");
+        });
+        var customInput = document.getElementById("accentCustomInput");
+        if (customInput && document.activeElement !== customInput) {
+          customInput.value = themeSettings.customColor;
+        }
+        var customSwatch = document.querySelector(".accent-custom");
+        if (customSwatch) {
+          customSwatch.classList.toggle("selected", themeSettings.accent === "custom");
+          customSwatch.style.setProperty("--swatch", themeSettings.customColor);
+        }
+        var styleSelect = document.getElementById("accentStyleSelect");
+        if (styleSelect) styleSelect.value = themeSettings.style;
+        var scaleSlider = document.getElementById("textScaleSlider");
+        if (scaleSlider && document.activeElement !== scaleSlider) {
+          scaleSlider.value = String(themeSettings.textScale);
+        }
+        var scaleValue = document.getElementById("textScaleValue");
+        if (scaleValue) {
+          scaleValue.textContent = themeSettings.textScaleMode === "custom"
+            ? themeSettings.textScale + "%" : "100%";
+        }
+        var caption = document.getElementById("glassPresetCaption");
+        if (caption) {
+          caption.textContent = "当前：" + {
+            none: "无", standard: "标准", extreme: "极致", custom: "自定义（滑杆微调）"
+          }[themeSettings.glassPreset];
+        }
+        var summary = document.getElementById("themeEntrySummary");
+        if (summary) summary.textContent = themeSummaryText(themeSettings);
+      }
+
+      function applyThemeSettings(settings) {
+        themeSettings = sanitizeThemeSettings(settings);
+        state.theme = themeSettings.mode;
+        var resolved = resolveMode(themeSettings.mode);
+        var root = document.documentElement;
+        root.setAttribute("data-theme", resolved);
+        root.setAttribute("data-black", themeSettings.black);
+        root.setAttribute("data-dock", themeSettings.dock);
+        root.setAttribute("data-tab-anim", themeSettings.tabAnim);
+        root.setAttribute("data-font", themeSettings.font);
+        root.setAttribute("data-glass", themeSettings.glassPreset);
+        root.style.setProperty("--text-scale",
+          String(themeSettings.textScaleMode === "custom" ? themeSettings.textScale / 100 : 1));
+        var colors = accentColors(themeSettings);
+        var lightRgb = hexToRgb(colors.light);
+        var darkRgb = hexToRgb(colors.dark);
+        root.style.setProperty("--accent", colors.base);
+        root.style.setProperty("--accent-light", colors.light);
+        root.style.setProperty("--accent-dark", colors.dark);
+        root.style.setProperty("--accent-rgb", lightRgb.r + ", " + lightRgb.g + ", " + lightRgb.b);
+        root.style.setProperty("--accent-dark-rgb", darkRgb.r + ", " + darkRgb.g + ", " + darkRgb.b);
+        root.style.setProperty("--accent-soft", "rgba(" + lightRgb.r + ", " + lightRgb.g + ", " + lightRgb.b + ", 0.16)");
+        syncThemeColor(resolved);
+        syncThemeControls();
+        if (elements.statsPage && elements.statsPage.classList.contains("active")) {
+          renderStats();
+        }
+        /* 底栏悬浮/固定切换后导航胶囊位置需重测 */
+        navMetrics = null;
+        if (typeof moveNavIndicator === "function") moveNavIndicator();
+      }
+
+      function applyTheme(theme) {
+        var next = Object.assign({}, themeSettings, { mode: theme });
+        applyThemeSettings(next);
+      }
+
+      function loadThemeSetting() {
+        try {
+          var saved = window.localStorage.getItem(THEME_KEY);
+          return ["light", "dark", "system"].indexOf(saved) !== -1 ? saved : "system";
+        } catch (error) {
+          return "system";
+        }
+      }
+
+      /* 三键一起保存；任一失败按写入前快照回滚并恢复视觉。 */
+      function persistThemeSettings() {
+        var writes = [
+          [THEME_SETTINGS_KEY, JSON.stringify(themeSettings)],
+          [THEME_KEY, themeSettings.mode],
+          [GLASS_SETTINGS_KEY, JSON.stringify(glassSettings)]
+        ];
+        var before = writes.map(function (pair) {
+          var result = storageGet(pair[0]);
+          return result.ok ? result.value : null;
+        });
+        for (var i = 0; i < writes.length; i += 1) {
+          if (!storageSet(writes[i][0], writes[i][1])) {
+            writes.forEach(function (pair, index) {
+              if (before[index] === null) storageRemove(pair[0]);
+              else storageSet(pair[0], before[index]);
+            });
+            applyGlassSettings(lastSavedGlassSettings, true);
+            applyThemeSettings(lastSavedThemeSettings);
+            showToast("主题设置保存失败，已恢复为上次保存的效果");
+            return false;
+          }
+        }
+        lastSavedThemeSettings = Object.assign({}, themeSettings);
+        lastSavedGlassSettings = Object.assign({}, glassSettings);
+        return true;
+      }
+
+      function scheduleThemeSave() {
+        if (themeSaveTimer) window.clearTimeout(themeSaveTimer);
+        themeSaveTimer = window.setTimeout(function () {
+          themeSaveTimer = null;
+          persistThemeSettings();
         }, 300);
+      }
+
+      function updateThemeSettings(patch, immediate) {
+        var next = Object.assign({}, themeSettings, patch);
+        if (patch.glassPreset && GLASS_PRESETS[patch.glassPreset]) {
+          applyGlassSettings(GLASS_PRESETS[patch.glassPreset], true);
+        }
+        applyThemeSettings(next);
+        if (patch.tabAnim) {
+          var phone = document.querySelector(".theme-phone");
+          if (phone) {
+            phone.classList.remove("tp-demo-slide", "tp-demo-fade");
+            void phone.offsetWidth;
+            phone.classList.add(patch.tabAnim === "slide" ? "tp-demo-slide" : "tp-demo-fade");
+          }
+        }
+        if (immediate === false) scheduleThemeSave();
+        else persistThemeSettings();
+      }
+
+      function saveThemeSetting(theme) {
+        updateThemeSettings({ mode: theme });
+        return lastSavedThemeSettings.mode === theme;
       }
 
       function setupGlassSettings() {
         lastSavedGlassSettings = loadGlassSettings();
         applyGlassSettings(lastSavedGlassSettings);
+        lastSavedThemeSettings = loadThemeSettings();
+        applyThemeSettings(lastSavedThemeSettings);
+
+        document.querySelectorAll("[data-theme-setting]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            var patch = {};
+            patch[button.getAttribute("data-theme-setting")] = button.getAttribute("data-value");
+            updateThemeSettings(patch);
+          });
+        });
+        document.querySelectorAll("[data-accent]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            updateThemeSettings({ accent: button.getAttribute("data-accent") });
+          });
+        });
+        var customInput = document.getElementById("accentCustomInput");
+        if (customInput) {
+          customInput.addEventListener("input", function () {
+            updateThemeSettings({ accent: "custom", customColor: customInput.value }, false);
+          });
+          customInput.addEventListener("change", function () {
+            if (themeSaveTimer) { window.clearTimeout(themeSaveTimer); themeSaveTimer = null; }
+            persistThemeSettings();
+          });
+        }
+        var accentReset = document.getElementById("accentResetButton");
+        if (accentReset) {
+          accentReset.addEventListener("click", function () {
+            updateThemeSettings({ accent: "violet", style: "vivid", customColor: "#8b5cf6" });
+            showToast("主题色彩已恢复默认");
+          });
+        }
+        var styleSelect = document.getElementById("accentStyleSelect");
+        if (styleSelect) {
+          styleSelect.addEventListener("change", function () {
+            updateThemeSettings({ style: styleSelect.value });
+          });
+        }
+        var scaleSlider = document.getElementById("textScaleSlider");
+        if (scaleSlider) {
+          scaleSlider.addEventListener("input", function () {
+            updateThemeSettings({
+              textScaleMode: "custom",
+              textScale: Number(scaleSlider.value)
+            }, false);
+          });
+          scaleSlider.addEventListener("change", function () {
+            if (themeSaveTimer) { window.clearTimeout(themeSaveTimer); themeSaveTimer = null; }
+            persistThemeSettings();
+          });
+        }
         document.querySelectorAll("[data-glass-setting]").forEach(function (slider) {
           slider.addEventListener("input", function () {
             var key = slider.getAttribute("data-glass-setting");
             var next = Object.assign({}, glassSettings);
             next[key] = clampGlassValue(slider.value, DEFAULT_GLASS_SETTINGS[key]);
             applyGlassSettings(next);
-            scheduleGlassSave();
+            themeSettings = Object.assign({}, themeSettings, {
+              glassPreset: deriveGlassPreset(glassSettings)
+            });
+            syncThemeControls();
+            scheduleThemeSave();
           });
           slider.addEventListener("change", function () {
-            if (glassSaveTimer) {
-              window.clearTimeout(glassSaveTimer);
-              glassSaveTimer = null;
+            if (themeSaveTimer) {
+              window.clearTimeout(themeSaveTimer);
+              themeSaveTimer = null;
             }
-            saveGlassSettings();
+            persistThemeSettings();
           });
         });
         var resetButton = document.getElementById("glassResetButton");
         if (resetButton) {
           resetButton.addEventListener("click", function () {
-            applyGlassSettings(DEFAULT_GLASS_SETTINGS);
-            if (saveGlassSettings()) {
+            updateThemeSettings({ glassPreset: "standard" });
+            if (lastSavedThemeSettings.glassPreset === "standard") {
               showToast("已恢复默认玻璃效果");
+            }
+          });
+        }
+        var themeToggle = document.getElementById("themeToggle");
+        var themeBody = document.getElementById("themeCollapseBody");
+        if (themeToggle && themeBody) {
+          themeToggle.addEventListener("click", function () {
+            var expanded = themeToggle.getAttribute("aria-expanded") === "true";
+            themeToggle.setAttribute("aria-expanded", expanded ? "false" : "true");
+            if (expanded) {
+              themeBody.classList.add("collapsing");
+              window.setTimeout(function () {
+                themeBody.hidden = true;
+                themeBody.classList.remove("collapsing");
+              }, 180);
+            } else {
+              themeBody.hidden = false;
+              themeBody.classList.remove("collapsing");
+              themeBody.classList.add("expanding");
+              window.setTimeout(function () {
+                themeBody.classList.remove("expanding");
+              }, 320);
             }
           });
         }
@@ -1757,6 +2495,7 @@
       BACKUP_KEY_TYPES["collegeLifeForecastHistoryV1"] = "objectArray";
       BACKUP_KEY_TYPES[LAST_BACKUP_KEY] = "timestamp";
       BACKUP_KEY_TYPES[GLASS_SETTINGS_KEY] = "glassSettings";
+      BACKUP_KEY_TYPES[THEME_SETTINGS_KEY] = "themeSettings";
       BACKUP_KEY_TYPES[FUND_LEDGER_KEY] = "fundLedger";
       BACKUP_KEY_TYPES[FUND_LEDGER_RESERVE_BACKUP_KEY] = "jsonObject";
       BACKUP_KEY_TYPES[RESERVE_REMOVAL_KEY] = "jsonObject";
@@ -1880,6 +2619,10 @@
             }
           }
           return { ok: true, value: raw };
+        }
+        if (type === "themeSettings") {
+          if (!isPlainObject(parsed)) return { ok: false };
+          return { ok: true, value: JSON.stringify(sanitizeThemeSettings(parsed)) };
         }
         if (type === "fundLedger") {
           if (!isPlainObject(parsed) || !Array.isArray(parsed.entries)) return { ok: false };
@@ -2556,6 +3299,8 @@
           { name: "固定支出", total: fixedBudget.total, spent: fixedBudget.spent }
         ]);
         renderHomeOverview();
+        renderHomeTrendChart(data, monthExpenses);
+        renderBudgetUsageChart(monthExpenses);
         renderDailyDiningAlert();
         renderSmartReminder();
       }
@@ -4606,6 +5351,8 @@ function setupLast20DaysSection() {
         elements.regretAmount.textContent = evaluatedExpenses.length > 0 ? "¥" + formatMoney(regretAmount) : "暂无评价";
         elements.regretPercent.textContent = evaluatedExpenses.length > 0 ? formatPercent(regretPercent) : "暂无评价";
         elements.regretCount.textContent = regretExpenses.length + " 笔";
+        renderCumulativeChart(statistics);
+        renderMonthlyCompareChart();
         renderPeriodAnalysis();
         renderLast20Days();
         renderMonthForecast();
@@ -4723,7 +5470,15 @@ function setupLast20DaysSection() {
       }
 
       /* ---------- 页面切换 ---------- */
+      var pageAnimTimer = null;
       function openPage(pageId) {
+        document.documentElement.classList.add("page-animating");
+        if (pageAnimTimer) window.clearTimeout(pageAnimTimer);
+        pageAnimTimer = window.setTimeout(function () {
+          document.documentElement.classList.remove("page-animating");
+          var home = document.getElementById("homePage");
+          if (home && pageId === "homePage") home.classList.add("home-animated");
+        }, 220);
         elements.pages.forEach(function (page) {
           page.classList.toggle("active", page.id === pageId);
         });
@@ -5384,7 +6139,30 @@ function setupLast20DaysSection() {
           render();
         }
       });
-      window.addEventListener("pagehide", flushPendingBudget);
+      window.addEventListener("pagehide", function () {
+        flushPendingBudget();
+        if (themeSaveTimer) {
+          window.clearTimeout(themeSaveTimer);
+          themeSaveTimer = null;
+          persistThemeSettings();
+        }
+      });
+      /* 低端设备降级：核少/内存小/省流量时减少模糊与背景动画，保帧率 */
+      try {
+        if ((navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ||
+            (navigator.deviceMemory && navigator.deviceMemory <= 4) ||
+            (navigator.connection && navigator.connection.saveData)) {
+          document.documentElement.classList.add("low-end");
+        }
+      } catch (error) {}
+      var scrollIdleTimer = null;
+      window.addEventListener("scroll", function () {
+        document.documentElement.classList.add("is-scrolling");
+        if (scrollIdleTimer) window.clearTimeout(scrollIdleTimer);
+        scrollIdleTimer = window.setTimeout(function () {
+          document.documentElement.classList.remove("is-scrolling");
+        }, 160);
+      }, { passive: true });
 
       // 每分钟对比日期，仅在跨天时重载数据并渲染，避免无效的全量刷新。
       var lastRenderDayKey = toDateKey(new Date());
@@ -5402,8 +6180,12 @@ function setupLast20DaysSection() {
       // 如果同一浏览器打开了多个页面，保持数据同步。
       window.addEventListener("storage", function (event) {
         var key = event ? event.key : null;
-        if (key === THEME_KEY) {
-          applyTheme(loadThemeSetting());
+        if (key === THEME_KEY || key === THEME_SETTINGS_KEY || key === GLASS_SETTINGS_KEY) {
+          if (themeSaveTimer) { window.clearTimeout(themeSaveTimer); themeSaveTimer = null; }
+          lastSavedGlassSettings = loadGlassSettings();
+          applyGlassSettings(lastSavedGlassSettings, true);
+          lastSavedThemeSettings = loadThemeSettings();
+          applyThemeSettings(lastSavedThemeSettings);
           return;
         }
         if (key !== null && key !== EXPENSES_KEY && key !== BUDGET_SETTINGS_KEY &&
@@ -5443,7 +6225,6 @@ function setupLast20DaysSection() {
       setupStatsAnalysis();
 
       setupGlassSettings();
-      applyTheme(loadThemeSetting());
       if (window.matchMedia) {
         window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
           if (state.theme === "system") {
