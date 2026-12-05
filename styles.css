@@ -4844,7 +4844,7 @@ html[data-splash="zoom"] .splash-screen:not(.splash-preview-overlay) .splash-hal
   margin-top: 12px;
   font-size: 15px; font-weight: 600; letter-spacing: 0.55em;
   text-indent: 0.55em;
-  color: var(--text);
+  color: var(--splash-life, var(--text));
   opacity: 0;
   will-change: opacity;
 }
@@ -4955,6 +4955,57 @@ html[data-bg-color="custom"] .app-header {
 html[data-bg-color="custom"] .splash-bg { background-color: var(--bg-c1); }
 html[data-theme="light"] .splash-logo { content: url("./icons/splash-lockup-light-512.png"); }
 html[data-theme="dark"] .splash-logo { content: url("./icons/splash-lockup-dark-512.png"); }
+
+/* ---- Z·灵动轨迹淡色配色（v2.1.2，桥反馈「颜色再淡一点」）----
+   改颜色本身变淡，不靠降不透明度：Z 渐变饱和度由约 90% 降到
+   深色底约 48%–59% / 浅色底约 34%–44%，明度提高，浅紫→浅蓝→
+   浅青粉彩感，去荧光刺眼；LIFE 由近白/近黑改为柔和灰紫；
+   背景光晕只在灵动轨迹下减弱（zoom 专属覆盖，不动光晕扩散的
+   共用背景与经典淡入）。按开屏底色明暗自适应：data-splash-tone
+   由首帧脚本与 syncThemeColor 按底色亮度（阈值 0.62）设定，
+   自选浅色背景配深色主题时自动用相对深一点的淡色版，保证看得清；
+   无 tone 属性时按 data-theme 兜底。时序/形状/渐变方向不变。 */
+html {
+  --splash-z-1: #b8a6e8;
+  --splash-z-2: #a5b8e8;
+  --splash-z-3: #9fd3dd;
+  --splash-life: #d9d4ea;
+  --splash-zoom-glow-a: 0.15;
+  --splash-zoom-glow-b: 0.07;
+}
+html[data-theme="light"] {
+  --splash-z-1: #8471bd;
+  --splash-z-2: #6485c2;
+  --splash-z-3: #549eab;
+  --splash-life: #6a6785;
+  --splash-zoom-glow-a: 0.1;
+  --splash-zoom-glow-b: 0.05;
+}
+html[data-splash-tone="dark"] {
+  --splash-z-1: #b8a6e8;
+  --splash-z-2: #a5b8e8;
+  --splash-z-3: #9fd3dd;
+  --splash-life: #d9d4ea;
+  --splash-zoom-glow-a: 0.15;
+  --splash-zoom-glow-b: 0.07;
+}
+html[data-splash-tone="light"] {
+  --splash-z-1: #8471bd;
+  --splash-z-2: #6485c2;
+  --splash-z-3: #549eab;
+  --splash-life: #6a6785;
+  --splash-zoom-glow-a: 0.1;
+  --splash-zoom-glow-b: 0.05;
+}
+.splash-z-stop-1 { stop-color: var(--splash-z-1); }
+.splash-z-stop-2 { stop-color: var(--splash-z-2); }
+.splash-z-stop-3 { stop-color: var(--splash-z-3); }
+html[data-splash="zoom"] .splash-screen:not(.splash-preview-overlay) .splash-bg,
+.splash-screen.splash-style-zoom .splash-bg {
+  background-image:
+    radial-gradient(circle 64vmin at 50% 42%, rgba(var(--accent-rgb), var(--splash-zoom-glow-a)), rgba(var(--accent-rgb), 0) 70%),
+    radial-gradient(circle 50vmin at 50% 64%, rgba(159, 211, 221, var(--splash-zoom-glow-b)), rgba(159, 211, 221, 0) 70%);
+}
 
 /* ---- Z·灵动轨迹 1150ms（冷启动 = 预览）：X 式冲屏 ----
    0-30% Z 笔画绘出；24-46% LIFE 浮现停留；46-58% LIFE
@@ -5240,3 +5291,248 @@ html[data-bg-color="custom"][data-bg="stars"] body {
 /* 冷启动开屏不拦截操作：点任意处跳过，底下按钮同帧可点 */
 #splashScreen { pointer-events: none; }
 .splash-preview-overlay { pointer-events: auto; }
+
+/* ============================================================
+   v2.1.2：开屏选项圆角矩形 + 主题先预览后确认
+   开屏四选项不再用胶囊段：2×2 圆角矩形卡片，容器普通圆角
+   矩形；只覆盖 .splash-options，其他 theme-segment 不变。
+   ============================================================ */
+.theme-segment.splash-options {
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
+  gap: 10px;
+  margin: 12px 16px 4px;
+  padding: 0;
+  border-radius: 18px;
+  background: transparent;
+}
+.theme-segment.splash-options button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 96px;
+  padding: 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(var(--accent-rgb), 0.06);
+  color: var(--text);
+  text-align: center;
+}
+.theme-segment.splash-options button.selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(var(--accent-rgb), 0.32);
+}
+.theme-segment.splash-options button.selected::after {
+  content: "✓";
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+.splash-options .splash-option-name {
+  font-size: calc(15px * var(--text-scale, 1));
+  font-weight: 700;
+  line-height: 1.25;
+}
+.splash-options .splash-option-desc {
+  padding: 0;
+  font-size: calc(11.5px * var(--text-scale, 1));
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.splash-options .splash-option-icon { margin: 0 auto 4px; }
+
+/* 确定更改吸底条：展开区底部，吸在底栏上方不被遮挡；
+   在文档流末尾，滚到底时位于预览开屏按钮下方不覆盖它。 */
+.theme-confirm-bar {
+  position: sticky;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: 0 14px 34px rgba(10, 14, 22, 0.2);
+}
+.theme-confirm-status {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: calc(13px * var(--text-scale, 1));
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.theme-confirm-bar.has-pending .theme-confirm-status { color: var(--text); }
+.theme-cancel-button {
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text);
+  font-size: calc(14px * var(--text-scale, 1));
+  font-weight: 600;
+  cursor: pointer;
+}
+.theme-confirm-button {
+  min-height: 46px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--accent);
+  color: #fff;
+  font-size: calc(15px * var(--text-scale, 1));
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(var(--accent-rgb), 0.34);
+}
+.theme-cancel-button:disabled,
+.theme-confirm-button:disabled {
+  opacity: 0.42;
+  cursor: default;
+  box-shadow: none;
+}
+.theme-cancel-button:not(:disabled):active,
+.theme-confirm-button:not(:disabled):active { transform: scale(0.97); }
+@media (prefers-reduced-transparency: reduce) {
+  .theme-confirm-bar {
+    background: var(--card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* 预览手机模型作用域：待确认设置只反映在预览区（data-pv-* +
+   内联作用域变量由 syncThemePreview 写入），全站仍是已保存主题。
+   特异性高于 html[data-*] 全局规则，避免已保存值串进预览。 */
+.theme-preview[data-pv-bg="gradient"] {
+  background:
+    radial-gradient(90% 80% at 12% 0%, rgba(var(--accent-rgb), calc(0.42 * var(--glow-i, 1))), transparent 62%),
+    linear-gradient(165deg, rgba(var(--accent-rgb), 0.18), rgba(56, 189, 248, 0.12)),
+    var(--card);
+}
+.theme-preview[data-pv-bg="stars"] {
+  background-image:
+    radial-gradient(circle, rgba(var(--accent-rgb), 0.8) 1.1px, transparent 1.6px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.6) 0.9px, transparent 1.4px),
+    linear-gradient(160deg, rgba(var(--accent-rgb), 0.16), transparent 65%);
+  background-size: 74px 74px, 47px 47px, auto;
+  background-color: var(--card);
+}
+.theme-preview[data-pv-bg="pure"] { background: var(--card); }
+.theme-preview[data-pv-bg="wave"] {
+  background:
+    radial-gradient(125% 70% at 50% 122%, rgba(var(--accent-rgb), calc(0.45 * var(--glow-i, 1))), transparent 64%),
+    radial-gradient(100% 55% at 88% 116%, rgba(56, 189, 248, 0.3), transparent 60%),
+    var(--card);
+}
+.theme-preview[data-pv-bg="glow"] {
+  background:
+    radial-gradient(90% 70% at 15% 0%, rgba(var(--accent-rgb), calc(0.3 * var(--glow-i, 1))), transparent 60%),
+    var(--preview-bg, rgba(127, 140, 160, 0.12));
+}
+.theme-preview[data-pv-bg-color="custom"] {
+  background:
+    radial-gradient(90% 70% at 15% 0%, rgba(var(--accent-rgb), calc(0.3 * var(--glow-i, 1))), transparent 60%),
+    linear-gradient(165deg, var(--bg-c1), var(--bg-c2));
+}
+.theme-preview[data-pv-bg-color="custom"][data-pv-bg="stars"] {
+  background-image:
+    radial-gradient(circle, rgba(var(--accent-rgb), 0.8) 1.1px, transparent 1.6px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.6) 0.9px, transparent 1.4px),
+    linear-gradient(165deg, var(--bg-c1), var(--bg-c2));
+  background-size: 74px 74px, 47px 47px, auto;
+}
+.theme-preview[data-pv-theme="dark"] .tp-hero strong { color: var(--accent-light); }
+.theme-preview[data-pv-theme="light"] .tp-hero strong { color: var(--accent); }
+.theme-preview[data-pv-hero="dark"] .tp-hero {
+  background: linear-gradient(158deg, #232f3e, #141c26);
+  color: #fff;
+}
+.theme-preview[data-pv-hero="theme"] .tp-hero {
+  background: linear-gradient(158deg, var(--accent), var(--accent-dark));
+  color: #fff;
+}
+.theme-preview[data-pv-hero="status"] .tp-hero {
+  background-color: color-mix(in srgb, rgb(var(--accent-rgb)) calc(4% + var(--lg-i) * 14%), transparent);
+  background-image: none;
+  color: var(--text);
+}
+.theme-preview[data-pv-card="solid"] .tp-card { background: var(--card); }
+.theme-preview[data-pv-card="outline"] .tp-card {
+  background: transparent;
+  border: 2px solid rgba(var(--accent-rgb), 0.5);
+}
+.theme-preview[data-pv-card="glass"] .tp-card {
+  background-color: color-mix(in srgb, rgb(var(--accent-rgb)) calc(4% + var(--lg-i) * 14%), transparent);
+  border: 1px solid var(--line);
+}
+.theme-preview[data-pv-dock="float"] .tp-nav {
+  margin: 2px 10px 6px; padding: 9px 8px;
+  border: 1px solid rgba(var(--accent-rgb), 0.4);
+  border-radius: 99px; background: rgba(var(--accent-rgb), 0.12);
+  box-shadow: 0 10px 22px rgba(10, 14, 22, 0.22);
+}
+.theme-preview[data-pv-dock="fixed"] .tp-nav {
+  margin: 0; padding: 8px 4px 2px;
+  border: 0; border-top: 1px solid var(--line);
+  border-radius: 0; background: transparent; box-shadow: none;
+}
+.theme-preview[data-pv-nav-shape="rounded"] .tp-nav { border-radius: 14px; }
+.theme-preview[data-pv-nav-shape="square"] .tp-nav { border-radius: 7px; }
+.theme-preview[data-pv-nav-shape="capsule"][data-pv-dock="float"] .tp-nav { border-radius: 99px; }
+.theme-preview[data-pv-nav-shape="capsule"][data-pv-dock="fixed"] .tp-nav { border-radius: 0; }
+.theme-preview[data-pv-edge-glow="soft"] .tp-card {
+  box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.35), 0 8px 22px rgba(var(--accent-rgb), 0.22);
+}
+.theme-preview[data-pv-edge-glow="strong"] .tp-card {
+  box-shadow: 0 0 0 1.5px rgba(var(--accent-rgb), 0.6), 0 10px 30px rgba(var(--accent-rgb), 0.4);
+}
+.theme-preview[data-pv-edge-glow="off"] .tp-card {
+  box-shadow: inset 0 1px 0 color-mix(in srgb, rgb(255,255,255) calc(var(--lg-h) * 55%), transparent);
+}
+.theme-preview[data-pv-hero-layout="center"] .tp-hero { text-align: center; }
+.theme-preview[data-pv-hero-layout="standard"] .tp-hero,
+.theme-preview[data-pv-hero-layout="large"] .tp-hero { text-align: left; }
+.theme-preview[data-pv-hero-layout="large"] .tp-hero strong {
+  font-size: calc(24px * var(--text-scale, 1));
+}
+.theme-preview[data-pv-hero-layout="standard"] .tp-hero strong,
+.theme-preview[data-pv-hero-layout="center"] .tp-hero strong {
+  font-size: calc(19px * var(--text-scale, 1));
+}
+.theme-preview[data-pv-accent-gradient="on"] .tp-play,
+.theme-preview[data-pv-accent-gradient="on"] .tp-fill,
+.theme-preview[data-pv-accent-gradient="on"] .tp-toggle {
+  background-image: linear-gradient(135deg, var(--accent-light),
+    color-mix(in srgb, var(--accent-dark) 55%, #0284c7));
+}
+.theme-preview[data-pv-accent-gradient="off"] .tp-play,
+.theme-preview[data-pv-accent-gradient="off"] .tp-fill,
+.theme-preview[data-pv-accent-gradient="off"] .tp-toggle {
+  background-image: none;
+  background-color: var(--accent);
+}
+.theme-preview[data-pv-font-weight="light"] .tp-hero strong { font-weight: 600; }
+.theme-preview[data-pv-font-weight="bold"] .tp-hero strong { font-weight: 850; }
+.theme-preview[data-pv-font-weight="standard"] .tp-hero strong { font-weight: 700; }
