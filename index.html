@@ -27,6 +27,11 @@
             if (ts.black === "pure") root.setAttribute("data-black", "pure");
             if (ts.dock === "float" || ts.dock === "fixed") root.setAttribute("data-dock", ts.dock);
             if (ts.font) root.setAttribute("data-font", ts.font);
+            if (ts.splashStyle) root.setAttribute("data-splash", ts.splashStyle);
+            if (ts.bgStyle) root.setAttribute("data-bg", ts.bgStyle);
+            if (ts.bgColorMode) root.setAttribute("data-bg-color", ts.bgColorMode);
+            if (ts.bgColor1) root.style.setProperty("--bg-c1", ts.bgColor1);
+            if (ts.bgColor2) root.style.setProperty("--bg-c2", ts.bgColor2);
             if (ts.textScaleMode === "custom" && ts.textScale) {
               root.style.setProperty("--text-scale", String(Math.max(90, Math.min(120, ts.textScale)) / 100));
             }
@@ -48,6 +53,18 @@
        中央只有一枚透明字标 + 一层柔光，没有卡片、没有方框、没有硬边。 -->
   <div class="splash-screen" id="splashScreen" aria-hidden="true">
     <span class="splash-glow"></span>
+    <svg class="splash-z" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="splashZGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#8b5cf6"></stop>
+          <stop offset="52%" stop-color="#3b82f6"></stop>
+          <stop offset="100%" stop-color="#06b6d4"></stop>
+        </linearGradient>
+      </defs>
+      <path class="splash-z-path" d="M 22 28 H 78 L 28 72 H 78" stroke="url(#splashZGradient)"
+        stroke-width="14" stroke-linecap="round" stroke-linejoin="round"
+        stroke-dasharray="260" stroke-dashoffset="260"></path>
+    </svg>
     <img class="splash-logo" id="splashLogo" src="./icons/splash-lockup-dark-512.png" width="132" height="132" alt="">
   </div>
   <div class="app">
@@ -447,6 +464,94 @@
           </div>
         </div>
 
+
+          <h3 class="theme-group-title"><span aria-hidden="true">🎨</span> 主题预设</h3>
+          <div class="theme-group preset-group">
+            <div class="preset-row" role="group" aria-label="主题预设，一键套用">
+              <button class="preset-card" type="button" data-theme-preset="campus-morning" aria-pressed="false" aria-label="套用主题预设 早八薄荷">
+                <span class="preset-mini" style="--preset-bg:#f4fbfb;--preset-card:#ffffff;--preset-accent:#0d9488" aria-hidden="true">
+                  <span class="preset-mini-hero"></span>
+                  <span class="preset-mini-bar"></span>
+                  <span class="preset-mini-bar short"></span>
+                  <span class="preset-mini-dot"></span>
+                </span>
+                <span class="preset-name">早八薄荷</span>
+                <span class="preset-check" aria-hidden="true">✓</span>
+              </button>
+              <button class="preset-card" type="button" data-theme-preset="taro-boba" aria-pressed="false" aria-label="套用主题预设 芋泥波波">
+                <span class="preset-mini" style="--preset-bg:#1a1528;--preset-card:#2d2342;--preset-accent:#8b5cf6" aria-hidden="true">
+                  <span class="preset-mini-hero"></span>
+                  <span class="preset-mini-bar"></span>
+                  <span class="preset-mini-bar short"></span>
+                  <span class="preset-mini-dot"></span>
+                </span>
+                <span class="preset-name">芋泥波波</span>
+                <span class="preset-check" aria-hidden="true">✓</span>
+              </button>
+              <button class="preset-card" type="button" data-theme-preset="midnight-cyber" aria-pressed="false" aria-label="套用主题预设 赛博深夜">
+                <span class="preset-mini" style="--preset-bg:#000000;--preset-card:#16161a;--preset-accent:#06b6d4" aria-hidden="true">
+                  <span class="preset-mini-hero"></span>
+                  <span class="preset-mini-bar"></span>
+                  <span class="preset-mini-bar short"></span>
+                  <span class="preset-mini-dot"></span>
+                </span>
+                <span class="preset-name">赛博深夜</span>
+                <span class="preset-check" aria-hidden="true">✓</span>
+              </button>
+              <button class="preset-card" type="button" data-theme-preset="sunset-campus" aria-pressed="false" aria-label="套用主题预设 夕阳操场">
+                <span class="preset-mini" style="--preset-bg:#fffbf5;--preset-card:#ffffff;--preset-accent:#f97316" aria-hidden="true">
+                  <span class="preset-mini-hero"></span>
+                  <span class="preset-mini-bar"></span>
+                  <span class="preset-mini-bar short"></span>
+                  <span class="preset-mini-dot"></span>
+                </span>
+                <span class="preset-name">夕阳操场</span>
+                <span class="preset-check" aria-hidden="true">✓</span>
+              </button>
+              <button class="preset-card" type="button" data-theme-preset="sakura-mousse" aria-pressed="false" aria-label="套用主题预设 樱花慕斯">
+                <span class="preset-mini" style="--preset-bg:#fdf4f6;--preset-card:#ffffff;--preset-accent:#ec4899" aria-hidden="true">
+                  <span class="preset-mini-hero"></span>
+                  <span class="preset-mini-bar"></span>
+                  <span class="preset-mini-bar short"></span>
+                  <span class="preset-mini-dot"></span>
+                </span>
+                <span class="preset-name">樱花慕斯</span>
+                <span class="preset-check" aria-hidden="true">✓</span>
+              </button>
+              <button class="preset-card" type="button" data-theme-preset="matcha-latte" aria-pressed="false" aria-label="套用主题预设 抹茶拿铁">
+                <span class="preset-mini" style="--preset-bg:#f2f7f4;--preset-card:#ffffff;--preset-accent:#10b981" aria-hidden="true">
+                  <span class="preset-mini-hero"></span>
+                  <span class="preset-mini-bar"></span>
+                  <span class="preset-mini-bar short"></span>
+                  <span class="preset-mini-dot"></span>
+                </span>
+                <span class="preset-name">抹茶拿铁</span>
+                <span class="preset-check" aria-hidden="true">✓</span>
+              </button>
+              <button class="preset-card" type="button" data-theme-preset="minimal-mono" aria-pressed="false" aria-label="套用主题预设 极简黑白">
+                <span class="preset-mini" style="--preset-bg:#fafafa;--preset-card:#ffffff;--preset-accent:#18181b" aria-hidden="true">
+                  <span class="preset-mini-hero"></span>
+                  <span class="preset-mini-bar"></span>
+                  <span class="preset-mini-bar short"></span>
+                  <span class="preset-mini-dot"></span>
+                </span>
+                <span class="preset-name">极简黑白</span>
+                <span class="preset-check" aria-hidden="true">✓</span>
+              </button>
+              <button class="preset-card" type="button" data-theme-preset="cyber-z" aria-pressed="false" aria-label="套用主题预设 Z·极客荧光">
+                <span class="preset-mini" style="--preset-bg:#000000;--preset-card:#17122b;--preset-accent:#8b5cf6" aria-hidden="true">
+                  <span class="preset-mini-hero"></span>
+                  <span class="preset-mini-bar"></span>
+                  <span class="preset-mini-bar short"></span>
+                  <span class="preset-mini-dot"></span>
+                </span>
+                <span class="preset-name">Z·极客荧光</span>
+                <span class="preset-check" aria-hidden="true">✓</span>
+              </button>
+            </div>
+            <p class="theme-caption" id="themePresetCaption">当前：自定义（手动调整）</p>
+          </div>
+
           <h3 class="theme-group-title"><span aria-hidden="true">◐</span> 主题模式</h3>
           <div class="theme-group">
             <button class="theme-option" type="button" data-theme-setting="mode" data-value="system" data-theme="system" aria-pressed="false">
@@ -630,6 +735,51 @@
               <button type="button" data-theme-setting="heroStyle" data-value="status" aria-pressed="false">状态色</button>
               <button type="button" data-theme-setting="heroStyle" data-value="theme" aria-pressed="false">跟随主题</button>
               <button type="button" data-theme-setting="heroStyle" data-value="dark" aria-pressed="false">深色玻璃</button>
+            </div>
+            <p class="theme-caption">背景氛围</p>
+            <div class="theme-segment" role="group" aria-label="背景氛围">
+              <button type="button" data-theme-setting="bgStyle" data-value="glow" aria-pressed="false">光晕</button>
+              <button type="button" data-theme-setting="bgStyle" data-value="gradient" aria-pressed="false">流光</button>
+              <button type="button" data-theme-setting="bgStyle" data-value="stars" aria-pressed="false">星点</button>
+              <button type="button" data-theme-setting="bgStyle" data-value="wave" aria-pressed="false">波浪</button>
+              <button type="button" data-theme-setting="bgStyle" data-value="pure" aria-pressed="false">纯净</button>
+            </div>
+            <p class="theme-caption">卡片风格</p>
+            <div class="theme-segment" role="group" aria-label="卡片风格">
+              <button type="button" data-theme-setting="cardStyle" data-value="glass" aria-pressed="false">玻璃</button>
+              <button type="button" data-theme-setting="cardStyle" data-value="solid" aria-pressed="false">实色</button>
+              <button type="button" data-theme-setting="cardStyle" data-value="outline" aria-pressed="false">描边</button>
+            </div>
+            <p class="theme-caption">强调色渐变</p>
+            <div class="theme-segment" role="group" aria-label="强调色渐变">
+              <button type="button" data-theme-setting="accentGradient" data-value="off" aria-pressed="false">单色</button>
+              <button type="button" data-theme-setting="accentGradient" data-value="on" aria-pressed="false">双色渐变</button>
+            </div>
+            <p class="theme-caption">背景颜色</p>
+            <div class="theme-segment" role="group" aria-label="背景颜色来源">
+              <button type="button" data-theme-setting="bgColorMode" data-value="theme" aria-pressed="false">跟随主题</button>
+              <button type="button" data-theme-setting="bgColorMode" data-value="custom" aria-pressed="false">自选颜色</button>
+            </div>
+            <div class="bg-color-row">
+              <label class="bg-color-item">底色
+                <input type="color" id="bgColor1Input" value="#101820" aria-label="背景底色">
+              </label>
+              <label class="bg-color-item">渐变色
+                <input type="color" id="bgColor2Input" value="#1f2937" aria-label="背景渐变色">
+              </label>
+            </div>
+          </div>
+          <h3 class="theme-group-title"><span aria-hidden="true">✦</span> 开屏动画</h3>
+          <div class="theme-group">
+            <div class="theme-segment" role="group" aria-label="开屏动画样式">
+              <button type="button" data-theme-setting="splashStyle" data-value="zoom" aria-pressed="false">Z·灵动轨迹</button>
+              <button type="button" data-theme-setting="splashStyle" data-value="glow" aria-pressed="false">光晕扩散</button>
+              <button type="button" data-theme-setting="splashStyle" data-value="fade" aria-pressed="false">经典淡入</button>
+              <button type="button" data-theme-setting="splashStyle" data-value="none" aria-pressed="false">无开屏</button>
+            </div>
+            <p class="theme-caption">冷启动时播放，点击屏幕可跳过</p>
+            <div class="splash-preview-row">
+              <button class="secondary-button" type="button" id="splashPreviewButton">预览开屏</button>
             </div>
           </div>
           </div>

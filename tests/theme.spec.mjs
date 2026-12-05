@@ -323,3 +323,191 @@ test('预览样机实时联动全部设置', async ({ page }) => {
     parseFloat(getComputedStyle(document.querySelector('.tp-hero strong')).fontSize));
   expect(heroSize).toBeGreaterThan(21);
 });
+
+test('主题预设：一键套用整套、持久化、手动改单项变自定义', async ({ page }) => {
+  await openApp(page, baseSeed());
+  await openTheme(page);
+  await expect(page.locator('[data-theme-preset]')).toHaveCount(8);
+  await expect(page.locator('#themePresetCaption')).toContainText('自定义');
+  await page.locator('[data-theme-preset="taro-boba"]').click();
+  await expect(page.locator('[data-theme-preset="taro-boba"]')).toHaveClass(/selected/);
+  await expect(page.locator('#themePresetCaption')).toContainText('芋泥波波');
+  await expect(page.locator('#themeEntrySummary')).toContainText('芋泥波波');
+  let saved = await themeSettings(page);
+  expect(saved.mode).toBe('dark');
+  expect(saved.accent).toBe('violet');
+  expect(saved.dock).toBe('float');
+  expect(saved.bgStyle).toBe('gradient');
+  expect(saved.accentGradient).toBe('on');
+  expect(await rootAttr(page, 'data-theme')).toBe('dark');
+  expect(await rootAttr(page, 'data-bg')).toBe('gradient');
+  await page.reload();
+  await page.evaluate(() => document.getElementById('splashScreen')?.remove());
+  await openTheme(page);
+  await expect(page.locator('[data-theme-preset="taro-boba"]')).toHaveClass(/selected/);
+  await page.locator('[data-accent="teal"]').click();
+  await expect(page.locator('#themePresetCaption')).toContainText('自定义');
+  await expect(page.locator('[data-theme-preset="taro-boba"]')).not.toHaveClass(/selected/);
+  saved = await themeSettings(page);
+  expect(saved.accent).toBe('teal');
+  /* 调字号不参与比对，不丢预设 */
+  await page.locator('[data-theme-preset="matcha-latte"]').click();
+  const slider = page.locator('#textScaleSlider');
+  await slider.fill('110');
+  await slider.dispatchEvent('change');
+  await expect(page.locator('#themePresetCaption')).toContainText('抹茶拿铁');
+});
+
+test('每套预设都能套用且不横向溢出、语义色保留', async ({ page }) => {
+  await openApp(page, baseSeed());
+  await openTheme(page);
+  const ids = await page.locator('[data-theme-preset]').evaluateAll(
+    (cards) => cards.map((card) => card.getAttribute('data-theme-preset')));
+  expect(ids).toHaveLength(8);
+  for (const id of ids) {
+    await page.locator(`[data-theme-preset="${id}"]`).click();
+    await expect(page.locator(`[data-theme-preset="${id}"]`)).toHaveClass(/selected/);
+    const overflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+    const saved = await themeSettings(page);
+    expect(saved.bgStyle).toBeTruthy();
+    expect(saved.cardStyle).toBeTruthy();
+  }
+  /* 极简黑白：纯净背景 + 描边卡片 + 无玻璃 */
+  await page.locator('[data-theme-preset="minimal-mono"]').click();
+  expect(await rootAttr(page, 'data-bg')).toBe('pure');
+  expect(await rootAttr(page, 'data-card')).toBe('outline');
+  expect(await rootAttr(page, 'data-glass')).toBe('none');
+  /* 赛博深夜：纯黑 + 星点 + 极致玻璃 */
+  await page.locator('[data-theme-preset="midnight-cyber"]').click();
+  expect(await rootAttr(page, 'data-black')).toBe('pure');
+  expect(await rootAttr(page, 'data-bg')).toBe('stars');
+  expect(await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('collegeLifeGlassSettingsV1')).intensity)).toBe(100);
+});
+
+test('背景氛围/卡片风格/强调渐变：生效、预览联动、备份含新设置', async ({ page }) => {
+  await openApp(page, baseSeed({ collegeLifeThemeV1: 'dark' }));
+  await openTheme(page);
+  await page.locator('[data-theme-setting="bgStyle"][data-value="stars"]').click();
+  expect(await rootAttr(page, 'data-bg')).toBe('stars');
+  const starBg = await page.evaluate(() =>
+    getComputedStyle(document.body, '::before').backgroundImage);
+  expect(starBg).toContain('radial-gradient');
+  await page.locator('[data-theme-setting="bgStyle"][data-value="pure"]').click();
+  const pureOpacity = await page.evaluate(() =>
+    getComputedStyle(document.body, '::before').opacity);
+  expect(pureOpacity).toBe('0');
+  await page.locator('[data-theme-setting="cardStyle"][data-value="outline"]').click();
+  expect(await rootAttr(page, 'data-card')).toBe('outline');
+  const tpBorder = await page.evaluate(() =>
+    getComputedStyle(document.querySelector('.tp-card')).borderTopWidth);
+  expect(tpBorder).toBe('2px');
+  await page.locator('[data-theme-setting="cardStyle"][data-value="solid"]').click();
+  const cardImage = await page.evaluate(() =>
+    getComputedStyle(document.querySelector('#budgetPage .card')).backgroundImage);
+  expect(cardImage).toBe('none');
+  await page.locator('[data-theme-setting="accentGradient"][data-value="on"]').click();
+  expect(await rootAttr(page, 'data-accent-gradient')).toBe('on');
+  const playBg = await page.evaluate(() =>
+    getComputedStyle(document.querySelector('.tp-play')).backgroundImage);
+  expect(playBg).toContain('linear-gradient');
+  const saved = await themeSettings(page);
+  expect(saved.bgStyle).toBe('pure');
+  expect(saved.cardStyle).toBe('solid');
+  expect(saved.accentGradient).toBe('on');
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#exportBackupButton').click();
+  const download = await downloadPromise;
+  const backup = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
+  const backed = JSON.parse(backup.data.collegeLifeThemeSettingsV2);
+  expect(backed.bgStyle).toBe('pure');
+  expect(backed.cardStyle).toBe('solid');
+  expect(backed.accentGradient).toBe('on');
+  await page.reload();
+  await page.evaluate(() => document.getElementById('splashScreen')?.remove());
+  expect(await rootAttr(page, 'data-bg')).toBe('pure');
+  expect(await rootAttr(page, 'data-card')).toBe('solid');
+});
+
+test('预设套用保存失败回滚', async ({ page }) => {
+  await openApp(page, baseSeed({ collegeLifeThemeV1: 'light' }));
+  await openTheme(page);
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'collegeLifeThemeSettingsV2') {
+        throw new DOMException('Quota exceeded', 'QuotaExceededError');
+      }
+      return original.call(this, key, value);
+    };
+  });
+  await page.locator('[data-theme-preset="midnight-cyber"]').click();
+  await expect.poll(() => page.evaluate(() =>
+    document.getElementById('toast')?.textContent || '')).toContain('保存失败');
+  expect(await rootAttr(page, 'data-theme')).toBe('light');
+  await expect(page.locator('[data-theme-preset="midnight-cyber"]')).not.toHaveClass(/selected/);
+});
+
+test('开屏动画可选：标志放大冷启动播放、点击跳过、无开屏直接进', async ({ page }) => {
+  await openApp(page, baseSeed({
+    collegeLifeThemeSettingsV2: JSON.stringify({ mode: 'dark', splashStyle: 'zoom' })
+  }));
+  /* 冷启动开屏最终消失、首页可操作 */
+  await expect(page.locator('#splashScreen')).toHaveCount(0, { timeout: 4000 });
+  await page.locator('.nav-button[data-page="budgetPage"]').click();
+  await expect(page.locator('#budgetPage')).toHaveClass(/active/);
+  await openTheme(page);
+  await expect(page.locator('[data-theme-setting="splashStyle"][data-value="zoom"]'))
+    .toHaveClass(/selected/);
+  /* 预览重播：覆盖层出现，点击关闭 */
+  await page.locator('#splashPreviewButton').click();
+  await expect(page.locator('.splash-preview-overlay')).toBeVisible();
+  await page.locator('.splash-preview-overlay').click();
+  await expect(page.locator('.splash-preview-overlay')).toHaveCount(0);
+  /* 选无开屏并持久化，刷新后无开屏层 */
+  await page.locator('[data-theme-setting="splashStyle"][data-value="none"]').click();
+  expect((await themeSettings(page)).splashStyle).toBe('none');
+  await page.reload();
+  await page.waitForSelector('.page.active');
+  await expect(page.locator('#splashScreen')).toBeHidden();
+  /* 光晕扩散预览自动结束 */
+  await openTheme(page);
+  await page.locator('[data-theme-setting="splashStyle"][data-value="glow"]').click();
+  await page.locator('#splashPreviewButton').click();
+  await expect(page.locator('.splash-preview-overlay.splash-style-glow')).toBeVisible();
+  await expect(page.locator('.splash-preview-overlay')).toHaveCount(0, { timeout: 3000 });
+});
+
+test('背景波浪与自选颜色：生效、持久化、备份含新字段', async ({ page }) => {
+  await openApp(page, baseSeed({ collegeLifeThemeV1: 'dark' }));
+  await openTheme(page);
+  await page.locator('[data-theme-setting="bgStyle"][data-value="wave"]').click();
+  expect(await rootAttr(page, 'data-bg')).toBe('wave');
+  const waveBg = await page.evaluate(() => getComputedStyle(document.body).backgroundImage);
+  expect(waveBg).toContain('radial-gradient');
+  await page.evaluate(() => {
+    const input = document.getElementById('bgColor1Input');
+    input.value = '#123456';
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    input.dispatchEvent(new window.Event('change', { bubbles: true }));
+  });
+  await expect.poll(async () => (await themeSettings(page))?.bgColorMode).toBe('custom');
+  expect((await themeSettings(page)).bgColor1).toBe('#123456');
+  expect(await rootAttr(page, 'data-bg-color')).toBe('custom');
+  const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundImage);
+  expect(bodyBg).toContain('18, 52, 86');
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#exportBackupButton').click();
+  const download = await downloadPromise;
+  const backup = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
+  const backed = JSON.parse(backup.data.collegeLifeThemeSettingsV2);
+  expect(backed.bgStyle).toBe('wave');
+  expect(backed.bgColor1).toBe('#123456');
+  expect(backed.splashStyle).toBeTruthy();
+  await page.reload();
+  await page.evaluate(() => document.getElementById('splashScreen')?.remove());
+  expect(await rootAttr(page, 'data-bg')).toBe('wave');
+  expect(await rootAttr(page, 'data-bg-color')).toBe('custom');
+});
