@@ -131,7 +131,11 @@
         theme: "system",
         pendingExpense: null,
         impulseTimer: null,
-        budgetEditStart: null
+        budgetEditStart: null,
+        /* 本地数据中结构异常、无法参与统计的旧条目：不显示、不统计，
+         * 但保存时原样写回，绝不因一次保存把历史数据清掉。 */
+        preservedExpenses: [],
+        expensesRawCorrupt: false
       };
 
       /* ---------- 启动品牌展示配置：替换正式图标时只需改 HTML/CSS 占位内容与此处停留时长 ---------- */
@@ -218,6 +222,74 @@
         }, 2200);
       }
 
+      /* 动态文本进入 innerHTML 前统一转义，防止备注/分类/导入数据注入 HTML。 */
+      function escapeHtml(value) {
+        return String(value === null || value === undefined ? "" : value)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      /* ---------- localStorage 安全读写 ----------
+       * 所有持久化操作都必须拿到明确的成功/失败结果，调用方据此回滚或提示，
+       * 不允许吞掉关键保存异常后假报成功。 */
+      function storageGet(key) {
+        try {
+          return { ok: true, value: window.localStorage.getItem(key) };
+        } catch (error) {
+          return { ok: false, value: null, error: error };
+        }
+      }
+
+      function storageSet(key, value) {
+        try {
+          window.localStorage.setItem(key, value);
+          return true;
+        } catch (error) {
+          return false;
+        }
+      }
+
+      function storageRemove(key) {
+        try {
+          window.localStorage.removeItem(key);
+          return true;
+        } catch (error) {
+          return false;
+        }
+      }
+
+      /* 读取 JSON 数组型历史数据。status 区分：ok / missing（无数据）/
+       * corrupt（原文损坏或结构不对，调用方不得覆盖原文）/ unavailable。 */
+      function readJsonArray(key) {
+        var result = storageGet(key);
+        if (!result.ok) {
+          return { status: "unavailable", list: [] };
+        }
+        if (result.value === null) {
+          return { status: "missing", list: [] };
+        }
+        try {
+          var parsed = JSON.parse(result.value);
+          if (!Array.isArray(parsed)) {
+            return { status: "corrupt", list: [] };
+          }
+          return { status: "ok", list: parsed };
+        } catch (error) {
+          return { status: "corrupt", list: [] };
+        }
+      }
+
+      /* 写入 JSON 数组型历史数据；原文损坏时拒绝覆盖，保留原始数据供导出排查。 */
+      function writeJsonArray(key, list) {
+        if (readJsonArray(key).status === "corrupt") {
+          return false;
+        }
+        return storageSet(key, JSON.stringify(list));
+      }
+
       /* ---------- localStorage 读取和保存 ---------- */
       function parseBudgetSettings(raw) {
         var parsed = {};
@@ -261,7 +333,9 @@
         try {
           var raw = window.localStorage.getItem(BUDGET_SETTINGS_KEY);
           if (raw !== null) {
-            return parseBudgetSettings(raw);
+            settings = parseBudgetSettings(raw);
+            lastSavedSettings = Object.assign({}, settings);
+            return settings;
           }
 
           // 兼容旧版本只有一个“月预算”的存储数据。
@@ -274,21 +348,26 @@
             );
           }
         } catch (error) {
+          lastSavedSettings = Object.assign({}, settings);
           return settings;
         }
 
+        lastSavedSettings = Object.assign({}, settings);
         return settings;
       }
 
+      /* 最近一次成功持久化的预算快照，保存失败时回滚到这里，
+       * 保证输入框、内存设置、持久化设置三者一致。 */
+      var lastSavedSettings = null;
+
       function saveBudgetSettings() {
         clearStatsCache();
-        try {
-          window.localStorage.setItem(BUDGET_SETTINGS_KEY, JSON.stringify(state.settings));
+        if (storageSet(BUDGET_SETTINGS_KEY, JSON.stringify(state.settings))) {
+          lastSavedSettings = Object.assign({}, state.settings);
           return true;
-        } catch (error) {
-          showToast("浏览器存储不可用，本次修改只在当前页面有效");
-          return false;
         }
+        showToast("浏览器存储不可用，预算未保存，已恢复为上次保存的值");
+        return false;
       }
 
       function isValidDateKey(value) {
@@ -328,48 +407,115 @@
         elements.expenseDateSummary.setAttribute("datetime", value);
       }
 
-      function loadExpenses() {
-        try {
-          var parsed = JSON.parse(window.localStorage.getItem(EXPENSES_KEY) || "[]");
-          if (!Array.isArray(parsed)) {
-            return [];
-          }
+      function normalizeExpense(item) {
+        return {
+          id: item.id || createId(),
+          amount: roundMoney(Number(item.amount)),
+          category: item.category,
+          subcategory: typeof item.subcategory === "string" ? item.subcategory : "",
+          satisfaction: typeof item.satisfaction === "string" ? item.satisfaction : "",
+          date: item.date,
+          note: typeof item.note === "string" ? item.note : "",
+          createdAt: item.createdAt || ""
+        };
+      }
 
-          // 对本地数据做一次清理，避免错误数据影响计算。
-          return parsed
-            .filter(function (item) {
-              return item &&
-                Number.isFinite(Number(item.amount)) &&
-                Number(item.amount) > 0 &&
-                typeof item.category === "string" &&
-                isValidDateKey(item.date);
-            })
-            .map(function (item) {
-              return {
-                id: item.id || createId(),
-                amount: roundMoney(Number(item.amount)),
-                category: item.category,
-                subcategory: typeof item.subcategory === "string" ? item.subcategory : "",
-                satisfaction: typeof item.satisfaction === "string" ? item.satisfaction : "",
-                date: item.date,
-                note: typeof item.note === "string" ? item.note : "",
-                createdAt: item.createdAt || ""
-              };
-            });
-        } catch (error) {
+      function isLoadableExpense(item) {
+        return Boolean(item) && typeof item === "object" && !Array.isArray(item) &&
+          Number.isFinite(Number(item.amount)) &&
+          Number(item.amount) > 0 &&
+          typeof item.category === "string" && item.category !== "" &&
+          isRealDateKey(item.date);
+      }
+
+      function loadExpenses() {
+        state.preservedExpenses = [];
+        var result = storageGet(EXPENSES_KEY);
+        if (!result.ok || result.value === null) {
           return [];
         }
+        var parsed;
+        try {
+          parsed = JSON.parse(result.value);
+        } catch (error) {
+          /* 原文损坏：不清空、不覆盖。保留原文在存储中，保存时拒绝覆盖
+           * （见 saveExpenses），用户可先导出备份排查。 */
+          state.expensesRawCorrupt = true;
+          return [];
+        }
+        if (!Array.isArray(parsed)) {
+          state.expensesRawCorrupt = true;
+          return [];
+        }
+        state.expensesRawCorrupt = false;
+        var seenIds = {};
+        var expenses = [];
+        parsed.forEach(function (item) {
+          if (!isLoadableExpense(item)) {
+            /* 结构异常的旧条目原样保留，保存时写回，不静默删除历史数据。 */
+            state.preservedExpenses.push(item);
+            return;
+          }
+          var normalized = normalizeExpense(item);
+          if (seenIds[normalized.id]) {
+            /* 重复 ID 会导致删一笔删全部：给后续重复条目换新 ID，数据本身保留。 */
+            normalized.id = createId();
+          }
+          seenIds[normalized.id] = true;
+          /* 保留 funding 等旧字段，避免保存时丢失历史信息。 */
+          if (typeof item.funding === "string") {
+            normalized.funding = item.funding;
+          }
+          expenses.push(normalized);
+        });
+        return expenses;
       }
 
       function saveExpenses() {
         clearStatsCache();
-        try {
-          window.localStorage.setItem(EXPENSES_KEY, JSON.stringify(state.expenses));
-          return true;
-        } catch (error) {
-          showToast("浏览器存储不可用，本次记录只在当前页面有效");
+        if (state.expensesRawCorrupt) {
+          showToast("本地消费数据异常，已保留原始数据，本次未保存。请先导出备份排查");
           return false;
         }
+        var all = state.expenses.concat(state.preservedExpenses || []);
+        if (storageSet(EXPENSES_KEY, JSON.stringify(all))) {
+          return true;
+        }
+        showToast("浏览器存储不可用，本次记录未保存");
+        return false;
+      }
+
+      /* 多标签页同时记账时，后保存者可能覆盖先保存者。新增前先把存储中
+       * 本页还没有的记录合并进来，缩小竞态窗口（storage 事件负责事后同步）。 */
+      function mergeStoredExpenses() {
+        var result = storageGet(EXPENSES_KEY);
+        if (!result.ok || result.value === null) {
+          return;
+        }
+        var parsed;
+        try {
+          parsed = JSON.parse(result.value);
+        } catch (error) {
+          return;
+        }
+        if (!Array.isArray(parsed)) {
+          return;
+        }
+        var known = {};
+        state.expenses.forEach(function (item) { known[item.id] = true; });
+        (state.preservedExpenses || []).forEach(function (item) {
+          if (item && item.id) known[item.id] = true;
+        });
+        parsed.forEach(function (item) {
+          if (isLoadableExpense(item) && item.id && !known[item.id]) {
+            known[item.id] = true;
+            var normalized = normalizeExpense(item);
+            if (typeof item.funding === "string") {
+              normalized.funding = item.funding;
+            }
+            state.expenses.push(normalized);
+          }
+        });
       }
 
       /* ---------- 应急储备业务删除后的一次性数据迁移 ----------
@@ -681,7 +827,7 @@
         if (statusElement) { statusElement.textContent = status.text; statusElement.className = "budget-card-status " + status.key; }
         if (progressElement) { progressElement.className = "budget-progress-fill " + status.key; progressElement.style.width = score + "%"; }
         if (details) details.innerHTML = parts.map(function (item) {
-          return "<div><span>" + item.label + "</span><strong>" + Math.round(item.score * 100) + "</strong></div>";
+          return "<div><span>" + escapeHtml(item.label) + "</span><strong>" + Math.round(item.score * 100) + "</strong></div>";
         }).join("") + "<div><span>综合得分</span><strong>" + score + "/100</strong></div>";
       }
 
@@ -828,20 +974,11 @@
       }
 
       function getReviewHistory() {
-        try {
-          var parsed = JSON.parse(window.localStorage.getItem(REVIEW_KEY) || "[]");
-          return Array.isArray(parsed) ? parsed : [];
-        } catch (error) {
-          return [];
-        }
+        return readJsonArray(REVIEW_KEY).list;
       }
 
       function saveReviewHistory(history) {
-        try {
-          window.localStorage.setItem(REVIEW_KEY, JSON.stringify(history));
-        } catch (error) {
-          // 复盘记录写入失败时忽略，不影响主流程。
-        }
+        return writeJsonArray(REVIEW_KEY, history);
       }
 
       /* ---------- 月度与周度复盘 ---------- */
@@ -889,7 +1026,7 @@
           "<div><span>记账笔数</span><strong>" + monthExpenses.length + " 笔</strong></div>" +
           "<div><span>有记账日期</span><strong>" + statistics.recordedDayCount + " 天</strong></div>" +
           "<div><span>日均（按已过自然日）</span><strong>" + (statistics.monthExpenseCount > 0 ? "¥" + formatMoney(statistics.monthSpent / now.getDate()) : "暂无记录") + "</strong></div>" +
-          "<div><span>最高分类</span><strong>" + (statistics.highestCategory ? statistics.highestCategory.category : "暂无") + "</strong></div>";
+          "<div><span>最高分类</span><strong>" + escapeHtml(statistics.highestCategory ? statistics.highestCategory.category : "暂无") + "</strong></div>";
         var keywordElement = document.getElementById("reviewKeyword");
         if (keyword) {
           keywordElement.textContent = "本月关键词：" + keyword;
@@ -914,7 +1051,10 @@
         });
         if (!alreadyReviewed) {
           history.push({ month: monthKey, reviewedAt: new Date().toISOString() });
-          saveReviewHistory(history);
+          if (!saveReviewHistory(history)) {
+            showToast("复盘记录保存失败，未标记完成。请检查浏览器存储后重试");
+            return;
+          }
           showToast("本月复盘已完成");
         } else {
           showToast("本月已完成复盘");
@@ -976,7 +1116,10 @@
         var history = getReviewHistory();
         if (!hasWeekReview()) {
           history.push({ week: getCurrentWeekKey(), reviewedAt: new Date().toISOString() });
-          saveReviewHistory(history);
+          if (!saveReviewHistory(history)) {
+            showToast("复盘记录保存失败，未标记完成。请检查浏览器存储后重试");
+            return;
+          }
           showToast("本周复盘已完成");
         } else {
           showToast("本周已完成复盘");
@@ -1321,12 +1464,115 @@
 
       function saveThemeSetting(theme) {
         state.theme = theme;
-        try {
-          window.localStorage.setItem(THEME_KEY, theme);
-        } catch (error) {
-          // 主题保存失败时不阻断使用。
-        }
+        var saved = storageSet(THEME_KEY, theme);
         applyTheme(theme);
+        if (!saved) {
+          showToast("主题已切换，但保存失败，刷新后可能恢复为之前的主题");
+        }
+        return saved;
+      }
+
+      /* ---------- 液态玻璃自定义调节 ----------
+       * 强度/模糊/高光三项，默认 60/55/60（接近 V9 观感）。
+       * 调节即时生效；保存走统一安全路径，失败回滚到上次保存值并真实提示。
+       * 设置键在备份白名单内，导出/恢复会一并包含。 */
+      var DEFAULT_GLASS_SETTINGS = { intensity: 60, blur: 55, highlight: 60 };
+      var glassSettings = Object.assign({}, DEFAULT_GLASS_SETTINGS);
+      var lastSavedGlassSettings = Object.assign({}, DEFAULT_GLASS_SETTINGS);
+      var glassSaveTimer = null;
+
+      function clampGlassValue(value, fallback) {
+        var number = Number(value);
+        if (!Number.isFinite(number)) return fallback;
+        return Math.max(0, Math.min(100, Math.round(number)));
+      }
+
+      function loadGlassSettings() {
+        var result = storageGet(GLASS_SETTINGS_KEY);
+        if (!result.ok || result.value === null) {
+          return Object.assign({}, DEFAULT_GLASS_SETTINGS);
+        }
+        try {
+          var parsed = JSON.parse(result.value);
+          if (!parsed || typeof parsed !== "object") {
+            return Object.assign({}, DEFAULT_GLASS_SETTINGS);
+          }
+          return {
+            intensity: clampGlassValue(parsed.intensity, DEFAULT_GLASS_SETTINGS.intensity),
+            blur: clampGlassValue(parsed.blur, DEFAULT_GLASS_SETTINGS.blur),
+            highlight: clampGlassValue(parsed.highlight, DEFAULT_GLASS_SETTINGS.highlight)
+          };
+        } catch (error) {
+          return Object.assign({}, DEFAULT_GLASS_SETTINGS);
+        }
+      }
+
+      function applyGlassSettings(settings, forceSliders) {
+        glassSettings = {
+          intensity: clampGlassValue(settings.intensity, DEFAULT_GLASS_SETTINGS.intensity),
+          blur: clampGlassValue(settings.blur, DEFAULT_GLASS_SETTINGS.blur),
+          highlight: clampGlassValue(settings.highlight, DEFAULT_GLASS_SETTINGS.highlight)
+        };
+        var rootStyle = document.documentElement.style;
+        rootStyle.setProperty("--lg-i", String(glassSettings.intensity / 100));
+        rootStyle.setProperty("--lg-b", String(glassSettings.blur / 100));
+        rootStyle.setProperty("--lg-h", String(glassSettings.highlight / 100));
+        document.querySelectorAll("[data-glass-setting]").forEach(function (slider) {
+          var key = slider.getAttribute("data-glass-setting");
+          if (forceSliders || document.activeElement !== slider) {
+            slider.value = String(glassSettings[key]);
+          }
+          var label = document.getElementById(slider.id + "Value");
+          if (label) label.textContent = String(glassSettings[key]);
+        });
+      }
+
+      function saveGlassSettings() {
+        if (storageSet(GLASS_SETTINGS_KEY, JSON.stringify(glassSettings))) {
+          lastSavedGlassSettings = Object.assign({}, glassSettings);
+          return true;
+        }
+        applyGlassSettings(lastSavedGlassSettings, true);
+        showToast("玻璃设置保存失败，已恢复为上次保存的效果");
+        return false;
+      }
+
+      function scheduleGlassSave() {
+        if (glassSaveTimer) window.clearTimeout(glassSaveTimer);
+        glassSaveTimer = window.setTimeout(function () {
+          glassSaveTimer = null;
+          saveGlassSettings();
+        }, 300);
+      }
+
+      function setupGlassSettings() {
+        lastSavedGlassSettings = loadGlassSettings();
+        applyGlassSettings(lastSavedGlassSettings);
+        document.querySelectorAll("[data-glass-setting]").forEach(function (slider) {
+          slider.addEventListener("input", function () {
+            var key = slider.getAttribute("data-glass-setting");
+            var next = Object.assign({}, glassSettings);
+            next[key] = clampGlassValue(slider.value, DEFAULT_GLASS_SETTINGS[key]);
+            applyGlassSettings(next);
+            scheduleGlassSave();
+          });
+          slider.addEventListener("change", function () {
+            if (glassSaveTimer) {
+              window.clearTimeout(glassSaveTimer);
+              glassSaveTimer = null;
+            }
+            saveGlassSettings();
+          });
+        });
+        var resetButton = document.getElementById("glassResetButton");
+        if (resetButton) {
+          resetButton.addEventListener("click", function () {
+            applyGlassSettings(DEFAULT_GLASS_SETTINGS);
+            if (saveGlassSettings()) {
+              showToast("已恢复默认玻璃效果");
+            }
+          });
+        }
       }
 
       function shouldAskSatisfaction(expense) {
@@ -1347,6 +1593,7 @@
       }
 
       function saveExpenseRecord(expense) {
+        mergeStoredExpenses();
         state.expenses.push(expense);
         if (!saveExpenses()) {
           state.expenses.pop();
@@ -1456,11 +1703,21 @@
         if (!state.pendingExpense) {
           return;
         }
+        var currentExpense = state.expenses.filter(function (item) {
+          return item.id === state.pendingExpense.id;
+        })[0];
+        if (!currentExpense) {
+          closeExpenseDetail();
+          render();
+          showToast("这条记录已不存在，备注未保存");
+          return;
+        }
+        state.pendingExpense = currentExpense;
         var previousNote = state.pendingExpense.note || "";
         state.pendingExpense.note = document.getElementById("detailNoteInput").value.trim().slice(0, 50);
         if (!saveExpenses()) {
+          /* 回滚内存值，但保留用户刚输入的内容和弹窗，方便重试。 */
           state.pendingExpense.note = previousNote;
-          document.getElementById("detailNoteInput").value = previousNote;
           return;
         }
         closeExpenseDetail();
@@ -1468,16 +1725,332 @@
         showToast("备注已保存");
       }
 
-      function getStorageBackupData() {
-        var data = {};
+      /* ---------- 备份与恢复 ----------
+       * 安全原则：
+       * 1. 导出时任一关键数据读取失败就中止，绝不生成不完整备份假装成功。
+       * 2. 恢复前先完整校验：应用标识、版本、data 结构、键白名单、每键数据结构。
+       *    白名单以外的键一律不写入（未知键跳过并告知），不能覆盖其他应用数据。
+       * 3. localStorage 无事务：先快照当前白名单数据，再逐项写入并读回校验，
+       *    最后才删除备份中不存在的白名单键；任一步失败按“先删新增键、
+       *    再按体积膨胀从大到小恢复”的顺序回滚，避免回滚时再次配额溢出。
+       * 4. 绝不先清空再写入，恢复失败不清空任何用户数据。 */
+      var LAST_BACKUP_KEY = "collegeLifeLastBackupV1";
+      var GLASS_SETTINGS_KEY = "collegeLifeGlassSettingsV1";
+      var BACKUP_APP_NAME = "大学生生活费管家";
+      var BACKUP_SUPPORTED_VERSION = 1;
+      var BACKUP_MAX_FILE_BYTES = 10 * 1024 * 1024;
+      var BACKUP_MAX_DATA_CHARS = 6000000;
+      var BACKUP_MAX_VALUE_CHARS = 4000000;
+
+      /* 允许恢复的键及其校验类型。旧版成就等遗留数据按 opaque 原样保留，
+       * 保证旧备份恢复后不丢历史数据；LEGACY_SUMMARY_KEY 已下线，恢复时跳过。
+       * 注意：以后新增 localStorage 键时必须同步加进此白名单并写校验类型，
+       * 否则该键导出会包含、恢复时会被跳过（不会误删现有数据）。 */
+      var BACKUP_KEY_TYPES = {};
+      BACKUP_KEY_TYPES[EXPENSES_KEY] = "expenses";
+      BACKUP_KEY_TYPES[BUDGET_SETTINGS_KEY] = "budgetSettings";
+      BACKUP_KEY_TYPES[LEGACY_BUDGET_KEY] = "legacyBudget";
+      BACKUP_KEY_TYPES[THEME_KEY] = "theme";
+      BACKUP_KEY_TYPES[REVIEW_KEY] = "objectArray";
+      BACKUP_KEY_TYPES["collegeLifeBudgetHistoryV1"] = "objectArray";
+      BACKUP_KEY_TYPES["collegeLifeBudgetAnalysisV1"] = "budgetAnalysis";
+      BACKUP_KEY_TYPES["collegeLifeForecastHistoryV1"] = "objectArray";
+      BACKUP_KEY_TYPES[LAST_BACKUP_KEY] = "timestamp";
+      BACKUP_KEY_TYPES[GLASS_SETTINGS_KEY] = "glassSettings";
+      BACKUP_KEY_TYPES[FUND_LEDGER_KEY] = "fundLedger";
+      BACKUP_KEY_TYPES[FUND_LEDGER_RESERVE_BACKUP_KEY] = "jsonObject";
+      BACKUP_KEY_TYPES[RESERVE_REMOVAL_KEY] = "jsonObject";
+      BACKUP_KEY_TYPES["collegeLifeAchievementsV1"] = "opaque";
+      BACKUP_KEY_TYPES["collegeLifeLevelV1"] = "opaque";
+      BACKUP_KEY_TYPES["collegeLifeTimelineV1"] = "opaque";
+      BACKUP_KEY_TYPES["collegeLifeChallengesV1"] = "opaque";
+      BACKUP_KEY_TYPES["collegeLifeAchievementPrefsV1"] = "opaque";
+
+      function hasDangerousKey(value) {
+        if (!value || typeof value !== "object") return false;
+        return Object.keys(value).some(function (key) {
+          return key === "__proto__" || key === "constructor" || key === "prototype";
+        });
+      }
+
+      function isPlainObject(value) {
+        return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+      }
+
+      function validateBackupValue(type, raw) {
+        /* 返回 { ok, value }，value 为规范化后要写入的字符串。 */
+        if (typeof raw !== "string" || raw.length > BACKUP_MAX_VALUE_CHARS) {
+          return { ok: false };
+        }
+        if (type === "opaque" || type === "timestamp") {
+          return { ok: true, value: raw };
+        }
+        if (type === "theme") {
+          return ["light", "dark", "system"].indexOf(raw) !== -1
+            ? { ok: true, value: raw } : { ok: false };
+        }
+        if (type === "legacyBudget") {
+          return Number.isFinite(Number(raw)) && Number(raw) > 0
+            ? { ok: true, value: raw } : { ok: false };
+        }
+        var parsed;
         try {
-          Object.keys(window.localStorage).forEach(function (key) {
-            if (key.indexOf("collegeLife") === 0) {
-              data[key] = window.localStorage.getItem(key);
-            }
-          });
+          parsed = JSON.parse(raw);
         } catch (error) {
-          // 忽略读取失败，导出已读取内容。
+          return { ok: false };
+        }
+        if (hasDangerousKey(parsed)) {
+          return { ok: false };
+        }
+        if (type === "expenses") {
+          if (!Array.isArray(parsed) || parsed.length > 100000) return { ok: false };
+          var seenIds = {};
+          var fixedDuplicates = 0;
+          for (var i = 0; i < parsed.length; i += 1) {
+            var item = parsed[i];
+            if (!isPlainObject(item) || hasDangerousKey(item)) return { ok: false };
+            var fields = Object.keys(item);
+            for (var j = 0; j < fields.length; j += 1) {
+              var fieldValue = item[fields[j]];
+              if (fieldValue !== null &&
+                  typeof fieldValue !== "string" &&
+                  typeof fieldValue !== "number" &&
+                  typeof fieldValue !== "boolean") {
+                return { ok: false };
+              }
+              if (typeof fieldValue === "string" && fieldValue.length > 2000) {
+                return { ok: false };
+              }
+            }
+            if (item.amount !== undefined &&
+                typeof item.amount !== "number" && typeof item.amount !== "string") {
+              return { ok: false };
+            }
+            if (item.id !== undefined && item.id !== null && item.id !== "") {
+              var idKey = String(item.id);
+              if (seenIds[idKey]) {
+                item.id = createId();
+                fixedDuplicates += 1;
+              }
+              seenIds[String(item.id)] = true;
+            }
+          }
+          return {
+            ok: true,
+            value: fixedDuplicates > 0 ? JSON.stringify(parsed) : raw,
+            expenseCount: parsed.length,
+            fixedDuplicates: fixedDuplicates
+          };
+        }
+        if (type === "budgetSettings") {
+          if (!isPlainObject(parsed)) return { ok: false };
+          var settingKeys = Object.keys(DEFAULT_BUDGET_SETTINGS);
+          for (var k = 0; k < settingKeys.length; k += 1) {
+            var settingValue = parsed[settingKeys[k]];
+            if (settingValue !== undefined &&
+                (!Number.isFinite(Number(settingValue)) || Number(settingValue) < 0)) {
+              return { ok: false };
+            }
+          }
+          return { ok: true, value: raw };
+        }
+        if (type === "objectArray") {
+          if (!Array.isArray(parsed) || parsed.length > 100000) return { ok: false };
+          for (var m = 0; m < parsed.length; m += 1) {
+            if (!isPlainObject(parsed[m]) || hasDangerousKey(parsed[m])) return { ok: false };
+          }
+          return { ok: true, value: raw };
+        }
+        if (type === "budgetAnalysis") {
+          if (!isPlainObject(parsed)) return { ok: false };
+          if (parsed.suggestions !== undefined && !Array.isArray(parsed.suggestions)) {
+            return { ok: false };
+          }
+          return { ok: true, value: raw };
+        }
+        if (type === "glassSettings") {
+          if (!isPlainObject(parsed)) return { ok: false };
+          var glassFields = ["intensity", "blur", "highlight"];
+          for (var g = 0; g < glassFields.length; g += 1) {
+            var glassValue = parsed[glassFields[g]];
+            if (glassValue !== undefined &&
+                (!Number.isFinite(Number(glassValue)) ||
+                 Number(glassValue) < 0 || Number(glassValue) > 100)) {
+              return { ok: false };
+            }
+          }
+          return { ok: true, value: raw };
+        }
+        if (type === "fundLedger") {
+          if (!isPlainObject(parsed) || !Array.isArray(parsed.entries)) return { ok: false };
+          return { ok: true, value: raw };
+        }
+        if (type === "jsonObject") {
+          return isPlainObject(parsed) ? { ok: true, value: raw } : { ok: false };
+        }
+        return { ok: false };
+      }
+
+      function validateBackup(backup) {
+        /* 返回 { ok, message, entries, skippedKeys, expenseCount, fixedDuplicates } */
+        if (!isPlainObject(backup) || hasDangerousKey(backup)) {
+          return { ok: false, message: "备份文件结构无效，无法恢复" };
+        }
+        if (backup.app !== BACKUP_APP_NAME) {
+          return { ok: false, message: "这不是大学生生活费管家的备份文件，无法恢复" };
+        }
+        if (backup.version !== BACKUP_SUPPORTED_VERSION) {
+          return { ok: false, message: "备份版本不受支持（版本 " + String(backup.version) + "），无法恢复" };
+        }
+        if (!isPlainObject(backup.data) || hasDangerousKey(backup.data)) {
+          return { ok: false, message: "备份数据结构无效，无法恢复" };
+        }
+        var entries = {};
+        var skippedKeys = [];
+        var totalChars = 0;
+        var expenseCount = null;
+        var fixedDuplicates = 0;
+        var keys = Object.keys(backup.data);
+        for (var i = 0; i < keys.length; i += 1) {
+          var key = keys[i];
+          if (key === LEGACY_SUMMARY_KEY) {
+            skippedKeys.push(key);
+            continue;
+          }
+          var type = BACKUP_KEY_TYPES[key];
+          if (!type) {
+            /* 白名单以外一律不写：跳过并告知，不让备份覆盖其他数据。 */
+            skippedKeys.push(key);
+            continue;
+          }
+          var raw = backup.data[key];
+          if (typeof raw === "string") totalChars += raw.length;
+          if (totalChars > BACKUP_MAX_DATA_CHARS) {
+            return { ok: false, message: "备份数据过大，超出浏览器存储容量，无法恢复" };
+          }
+          var checked = validateBackupValue(type, raw);
+          if (!checked.ok) {
+            return { ok: false, message: "备份中的数据项「" + key + "」结构异常，无法恢复。当前数据未改动" };
+          }
+          entries[key] = checked.value;
+          if (type === "expenses") {
+            expenseCount = checked.expenseCount;
+            fixedDuplicates = checked.fixedDuplicates || 0;
+          }
+        }
+        if (Object.keys(entries).length === 0) {
+          return { ok: false, message: "备份中没有可恢复的数据，无法恢复" };
+        }
+        return {
+          ok: true,
+          entries: entries,
+          skippedKeys: skippedKeys,
+          expenseCount: expenseCount,
+          fixedDuplicates: fixedDuplicates
+        };
+      }
+
+      function snapshotWhitelistedData() {
+        var snapshot = {};
+        var keys = Object.keys(BACKUP_KEY_TYPES);
+        for (var i = 0; i < keys.length; i += 1) {
+          var result = storageGet(keys[i]);
+          if (!result.ok) return null;
+          snapshot[keys[i]] = result.value;
+        }
+        return snapshot;
+      }
+
+      function rollbackRestore(snapshot, writtenKeys) {
+        var ok = true;
+        /* 先删除恢复前不存在的键，腾出空间；再按体积膨胀从大到小恢复，
+         * 避免回滚本身因配额不足再次失败。 */
+        var added = writtenKeys.filter(function (key) { return snapshot[key] === null; });
+        var changed = writtenKeys.filter(function (key) { return snapshot[key] !== null; });
+        added.forEach(function (key) {
+          if (!storageRemove(key)) ok = false;
+        });
+        changed.sort(function (a, b) {
+          var growthA = (storageGet(a).value || "").length - (snapshot[a] || "").length;
+          var growthB = (storageGet(b).value || "").length - (snapshot[b] || "").length;
+          return growthB - growthA;
+        });
+        changed.forEach(function (key) {
+          if (!storageSet(key, snapshot[key])) ok = false;
+        });
+        /* 校验回滚结果与快照一致。 */
+        writtenKeys.forEach(function (key) {
+          if (storageGet(key).value !== snapshot[key]) ok = false;
+        });
+        return ok;
+      }
+
+      function applyRestore(entries) {
+        var snapshot = snapshotWhitelistedData();
+        if (!snapshot) {
+          return { ok: false, message: "浏览器存储不可用，无法恢复。当前数据未改动" };
+        }
+        var writeKeys = Object.keys(entries).sort(function (a, b) {
+          return entries[a].length - entries[b].length;
+        });
+        var writtenKeys = [];
+        var failed = false;
+        for (var i = 0; i < writeKeys.length && !failed; i += 1) {
+          var key = writeKeys[i];
+          if (!storageSet(key, entries[key]) ||
+              storageGet(key).value !== entries[key]) {
+            failed = true;
+            break;
+          }
+          writtenKeys.push(key);
+        }
+        if (!failed) {
+          /* 全部写入并校验成功后，才删除备份中不存在的白名单键，
+           * 使恢复结果与备份一致；白名单以外的键一律不动。 */
+          var absentKeys = Object.keys(BACKUP_KEY_TYPES).filter(function (candidate) {
+            return !Object.prototype.hasOwnProperty.call(entries, candidate) &&
+              snapshot[candidate] !== null;
+          });
+          for (var j = 0; j < absentKeys.length; j += 1) {
+            if (!storageRemove(absentKeys[j])) {
+              failed = true;
+              break;
+            }
+            writtenKeys.push(absentKeys[j]);
+          }
+        }
+        if (failed) {
+          var rolledBack = rollbackRestore(snapshot, writtenKeys.concat(
+            writeKeys.filter(function (candidate) {
+              return writtenKeys.indexOf(candidate) === -1 &&
+                storageGet(candidate).value !== snapshot[candidate];
+            })
+          ));
+          return {
+            ok: false,
+            message: rolledBack
+              ? "恢复失败，已恢复为恢复前的数据。当前数据未丢失"
+              : "恢复失败且回滚未完全成功，请立即导出备份并检查数据"
+          };
+        }
+        return { ok: true };
+      }
+
+      function getStorageBackupData() {
+        /* 任一读取失败返回 null，调用方中止导出，不生成不完整备份。 */
+        var data = {};
+        var keys;
+        try {
+          keys = Object.keys(window.localStorage);
+        } catch (error) {
+          return null;
+        }
+        for (var i = 0; i < keys.length; i += 1) {
+          var key = keys[i];
+          if (key.indexOf("collegeLife") !== 0) continue;
+          var result = storageGet(key);
+          if (!result.ok) return null;
+          if (result.value !== null) data[key] = result.value;
         }
         return data;
       }
@@ -1495,20 +2068,23 @@
         if (!element) {
           return;
         }
-        try {
-          element.textContent = "最近备份时间：" + formatBackupTime(window.localStorage.getItem("collegeLifeLastBackupV1"));
-        } catch (error) {
-          element.textContent = "最近备份时间：暂无";
-        }
+        var result = storageGet(LAST_BACKUP_KEY);
+        element.textContent = "最近备份时间：" +
+          formatBackupTime(result.ok ? result.value : null);
       }
 
       function exportBackup() {
+        var data = getStorageBackupData();
+        if (!data) {
+          showToast("读取本地数据失败，未生成备份。请检查浏览器存储后重试");
+          return;
+        }
         var exportedAt = new Date().toISOString();
         var backup = {
-          app: "大学生生活费管家",
-          version: 1,
+          app: BACKUP_APP_NAME,
+          version: BACKUP_SUPPORTED_VERSION,
           exportedAt: exportedAt,
-          data: getStorageBackupData(),
+          data: data,
           derived: {
             monthlyKeyword: getMonthlyKeyword(),
             monthlySummary: getMonthlySummary(),
@@ -1516,7 +2092,14 @@
             date: exportedAt
           }
         };
-        var blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+        var text;
+        try {
+          text = JSON.stringify(backup, null, 2);
+        } catch (error) {
+          showToast("备份生成失败，未导出任何文件");
+          return;
+        }
+        var blob = new Blob([text], { type: "application/json" });
         var url = URL.createObjectURL(blob);
         var link = document.createElement("a");
         link.href = url;
@@ -1524,45 +2107,79 @@
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-        try {
-          window.localStorage.setItem("collegeLifeLastBackupV1", exportedAt);
-        } catch (error) {
-          // 文件名已生成，时间记录失败不阻断。
+        /* 延迟释放 Blob URL，避免部分浏览器在下载开始前就取消。 */
+        window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        if (storageSet(LAST_BACKUP_KEY, exportedAt)) {
+          renderLastBackupTime();
+          showToast("备份文件已生成");
+        } else {
+          showToast("备份文件已生成，但备份时间记录失败");
         }
-        renderLastBackupTime();
-        showToast("备份文件已生成");
       }
+
+      var restoreInProgress = false;
 
       function restoreBackupFile(file) {
         if (!file) {
           return;
         }
+        if (restoreInProgress) {
+          showToast("正在恢复备份，请稍候");
+          return;
+        }
+        if (file.size === 0) {
+          showToast("备份文件为空，无法恢复。当前数据未改动");
+          return;
+        }
+        if (file.size > BACKUP_MAX_FILE_BYTES) {
+          showToast("备份文件过大（超过 10MB），无法恢复。当前数据未改动");
+          return;
+        }
+        var fileName = String(file.name || "").toLowerCase();
+        if (fileName && fileName.slice(-5) !== ".json" &&
+            file.type && file.type !== "application/json" && file.type !== "text/plain") {
+          showToast("请选择 JSON 格式的备份文件。当前数据未改动");
+          return;
+        }
+        restoreInProgress = true;
         var reader = new FileReader();
+        reader.onerror = function () {
+          restoreInProgress = false;
+          showToast("备份文件读取失败，无法恢复。当前数据未改动");
+        };
+        reader.onabort = reader.onerror;
         reader.onload = function () {
+          restoreInProgress = false;
+          var backup;
           try {
-            var backup = JSON.parse(reader.result);
-            if (!backup || !backup.data || typeof backup.data !== "object") {
-              throw new Error("invalid backup");
-            }
-            if (!window.confirm("恢复备份将覆盖当前数据\n是否继续？")) {
-              return;
-            }
-            Object.keys(window.localStorage).forEach(function (key) {
-              if (key.indexOf("collegeLife") === 0) {
-                window.localStorage.removeItem(key);
-              }
-            });
-            Object.keys(backup.data).forEach(function (key) {
-              if (key !== LEGACY_SUMMARY_KEY && typeof backup.data[key] === "string") {
-                window.localStorage.setItem(key, backup.data[key]);
-              }
-            });
-            showToast("备份已恢复，正在刷新");
-            window.setTimeout(function () { window.location.reload(); }, 600);
+            backup = JSON.parse(reader.result);
           } catch (error) {
-            showToast("备份文件无效，无法恢复");
+            showToast("备份文件不是有效的 JSON，无法恢复。当前数据未改动");
+            return;
           }
+          var checked = validateBackup(backup);
+          if (!checked.ok) {
+            showToast(checked.message);
+            return;
+          }
+          var summary = "恢复备份将覆盖当前数据\n" +
+            (checked.expenseCount !== null
+              ? "备份中包含 " + checked.expenseCount + " 条消费记录。\n" : "") +
+            (checked.fixedDuplicates > 0
+              ? "其中 " + checked.fixedDuplicates + " 条重复编号记录将自动换新编号保留。\n" : "") +
+            (checked.skippedKeys.length > 0
+              ? "有 " + checked.skippedKeys.length + " 个不属于本应用的数据项将被跳过。\n" : "") +
+            "建议恢复前先导出一份当前备份。是否继续？";
+          if (!window.confirm(summary)) {
+            return;
+          }
+          var result = applyRestore(checked.entries);
+          if (!result.ok) {
+            showToast(result.message);
+            return;
+          }
+          showToast("备份已恢复，正在刷新");
+          window.setTimeout(function () { window.location.reload(); }, 600);
         };
         reader.readAsText(file, "utf-8");
       }
@@ -1680,26 +2297,37 @@
       }
 
       function saveBudgetAnalysis(analysis) {
-        try {
-          var value = Object.assign({}, analysis, {
-            version: 2,
-            monthKey: toMonthKey(new Date()),
-            generatedAt: new Date().toISOString()
-          });
-          window.localStorage.setItem(BUDGET_ANALYSIS_KEY, JSON.stringify(value));
-        } catch (error) {}
+        var value = Object.assign({}, analysis, {
+          version: 2,
+          monthKey: toMonthKey(new Date()),
+          generatedAt: new Date().toISOString()
+        });
+        return { ok: storageSet(BUDGET_ANALYSIS_KEY, JSON.stringify(value)), value: value };
       }
       function getBudgetAnalysis() {
+        var result = storageGet(BUDGET_ANALYSIS_KEY);
+        if (!result.ok || result.value === null) return null;
         try {
-          var parsed = JSON.parse(window.localStorage.getItem(BUDGET_ANALYSIS_KEY) || "null");
-          if (parsed && parsed.version === 2 && parsed.monthKey === toMonthKey(new Date()) && Array.isArray(parsed.suggestions)) return parsed;
+          var parsed = JSON.parse(result.value);
+          if (parsed && parsed.version === 2 && parsed.monthKey === toMonthKey(new Date()) && Array.isArray(parsed.suggestions)) {
+            /* 过滤结构异常的建议条目，避免导入的异常数据让页面报错。 */
+            parsed.suggestions = parsed.suggestions.filter(function (item) {
+              return item && typeof item === "object" &&
+                typeof item.key === "string" && typeof item.label === "string" &&
+                item.first && item.second &&
+                Number.isFinite(Number(item.current)) && Number.isFinite(Number(item.suggested));
+            });
+            return parsed;
+          }
         } catch (error) { return null; }
         return null;
       }
       function getBudgetHistory() {
-        try { var parsed = JSON.parse(window.localStorage.getItem(BUDGET_HISTORY_KEY) || "[]"); return Array.isArray(parsed) ? parsed : []; } catch (error) { return []; }
+        return readJsonArray(BUDGET_HISTORY_KEY).list;
       }
-      function saveBudgetHistory(history) { try { window.localStorage.setItem(BUDGET_HISTORY_KEY, JSON.stringify(history)); } catch (error) {} }
+      function saveBudgetHistory(history) {
+        return writeJsonArray(BUDGET_HISTORY_KEY, history);
+      }
 
       function renderBudgetAssistant() {
         var list = document.getElementById("budgetSuggestions");
@@ -1708,7 +2336,10 @@
         var basisElement = document.getElementById("budgetAssistantBasis");
         if (!list || !historyList) return;
         var analysis = getBudgetAnalysis();
-        if (!analysis) { saveBudgetAnalysis(generateBudgetSuggestions()); analysis = getBudgetAnalysis(); }
+        if (!analysis) {
+          /* 保存失败也展示本次生成结果，不让页面空白；下次进入会重新生成。 */
+          analysis = saveBudgetAnalysis(generateBudgetSuggestions()).value;
+        }
         if (!analysis) return;
         list.textContent = "";
         if (basisElement) {
@@ -1813,13 +2444,22 @@
           return;
         }
         state.settings[key] = suggestion.suggested;
-        saveBudgetSettings();
+        if (!saveBudgetSettings()) {
+          state.settings[key] = current;
+          render(); renderBudgetAssistant();
+          return;
+        }
         var history = getBudgetHistory();
         history.push({ time: new Date().toISOString(), key: key, label: suggestion.label, before: current, after: suggestion.suggested, reason: suggestion.reason });
-        saveBudgetHistory(history);
+        var historySaved = saveBudgetHistory(history);
         suggestion.applied = true;
-        saveBudgetAnalysis(analysis);
-        render(); renderBudgetAssistant(); showToast(suggestion.label + "已调整为 ¥" + formatMoney(suggestion.suggested));
+        var analysisSaved = saveBudgetAnalysis(analysis).ok;
+        render(); renderBudgetAssistant();
+        if (!historySaved || !analysisSaved) {
+          showToast(suggestion.label + "已调整为 ¥" + formatMoney(suggestion.suggested) + "，但调整记录保存失败");
+        } else {
+          showToast(suggestion.label + "已调整为 ¥" + formatMoney(suggestion.suggested));
+        }
       }
 
       function renderHome() {
@@ -1933,6 +2573,7 @@
 
       function getRecentExpenses(limit) {
         return state.expenses
+          .filter(isCountableExpense)
           .slice()
           .sort(function (first, second) {
             var dateCompare = String(second.date).localeCompare(String(first.date));
@@ -2762,7 +3403,6 @@
         var dailyAvg = calendarDays > 0 ? roundMoney(total / calendarDays) : 0;
         var count = currentItems.length;
 
-        var dailyMap = {};
         var recordedDaysSet = {};
         var maxExpense = null;
         var dayTotals = {};
@@ -2941,9 +3581,8 @@
         svg += '<polyline fill="none" stroke="' + strokeColor + '" stroke-width="2" points="' + polylinePoints + '"/>';
 
         points.forEach(function (p) {
-          var labelDate = p.data.date.slice(5);
-          svg += '<circle class="chart-point" cx="' + p.x + '" cy="' + p.y + '" r="3.5" fill="' + strokeColor + '" data-date="' + p.data.date + '" data-amount="' + p.data.amount + '" data-count="' + p.data.count + '">';
-          svg += '<title>' + p.data.date + ' ¥' + formatMoney(p.data.amount) + ' · ' + p.data.count + '笔</title>';
+          svg += '<circle class="chart-point" cx="' + p.x + '" cy="' + p.y + '" r="3.5" fill="' + strokeColor + '" data-date="' + escapeHtml(p.data.date) + '" data-amount="' + p.data.amount + '" data-count="' + p.data.count + '">';
+          svg += '<title>' + escapeHtml(p.data.date) + ' ¥' + formatMoney(p.data.amount) + ' · ' + p.data.count + '笔</title>';
           svg += '</circle>';
         });
 
@@ -2951,7 +3590,7 @@
         points.forEach(function (p, i) {
           if (i % stepX === 0 || i === n - 1) {
             var labelDate = p.data.date.slice(5);
-            svg += '<text x="' + p.x + '" y="' + (h - 5) + '" font-size="9" fill="' + textColor + '" text-anchor="middle">' + labelDate + '</text>';
+            svg += '<text x="' + p.x + '" y="' + (h - 5) + '" font-size="9" fill="' + textColor + '" text-anchor="middle">' + escapeHtml(labelDate) + '</text>';
           }
         });
 
@@ -3004,7 +3643,7 @@
         var legendHtml = '<div class="period-metrics">';
         active.forEach(function (c) {
           var col = catColors[c.category] || "#8b7cf6";
-          legendHtml += '<div style="border-left: 4px solid ' + col + ';"><span>' + c.category + ' (' + formatPercent(c.percent) + ')</span><strong>¥' + formatMoney(c.amount) + ' (' + c.count + '笔)</strong></div>';
+          legendHtml += '<div style="border-left: 4px solid ' + col + ';"><span>' + escapeHtml(c.category) + ' (' + formatPercent(c.percent) + ')</span><strong>¥' + formatMoney(c.amount) + ' (' + c.count + '笔)</strong></div>';
         });
         legendHtml += '</div>';
 
@@ -3016,7 +3655,7 @@
         var series = stats.dailySeries.slice().reverse();
         var html = '<div class="stat-table-wrap"><table class="stat-table"><thead><tr><th>日期</th><th>笔数</th><th>金额</th><th>主要分类</th></tr></thead><tbody>';
         series.forEach(function (row) {
-          html += '<tr><td>' + row.date + '</td><td>' + row.count + '</td><td>¥' + formatMoney(row.amount) + '</td><td>' + row.topCategory + '</td></tr>';
+          html += '<tr><td>' + escapeHtml(row.date) + '</td><td>' + row.count + '</td><td>¥' + formatMoney(row.amount) + '</td><td>' + escapeHtml(row.topCategory) + '</td></tr>';
         });
         html += '</tbody></table></div>';
         container.innerHTML = html;
@@ -3070,7 +3709,6 @@
 // LAST20 JS
 function summarizeDayRange(startKey, endKey, dayCount) {
   var days = [];
-  var total = 0;
   var recordedDays = 0;
   var categoryTotals = {};
   STATS_CATEGORY_NAMES.forEach(function (cat) {
@@ -3112,7 +3750,6 @@ function summarizeDayRange(startKey, endKey, dayCount) {
 
   var highestDay = null;
   var totalSpent = 0;
-  var recordedCount = 0;
 
   days.forEach(function (d) {
     var data = dayMap[d.date];
@@ -3122,7 +3759,6 @@ function summarizeDayRange(startKey, endKey, dayCount) {
     
     if (d.count > 0) {
       recordedDays += 1;
-      recordedCount += 1;
       totalSpent = roundMoney(totalSpent + d.amount);
       
       var bestCat = "无";
@@ -3238,7 +3874,7 @@ function renderLast20Days() {
   if (tableContainer) {
     var tableHtml = '<div class="stat-table-wrap"><table class="stat-table"><thead><tr><th>日期</th><th>笔数</th><th>金额</th><th>主要分类</th></tr></thead><tbody>';
     curr.days.forEach(function (d) {
-      tableHtml += '<tr><td>' + d.date + '</td><td>' + d.count + '</td><td>¥' + formatMoney(d.amount) + '</td><td>' + d.topCategory + '</td></tr>';
+      tableHtml += '<tr><td>' + escapeHtml(d.date) + '</td><td>' + d.count + '</td><td>¥' + formatMoney(d.amount) + '</td><td>' + escapeHtml(d.topCategory) + '</td></tr>';
     });
     tableHtml += '</tbody></table></div>';
     tableContainer.innerHTML = tableHtml;
@@ -3369,7 +4005,6 @@ function setupLast20DaysSection() {
         var remainingDaysAfterToday = Math.max(0, daysInMonth - elapsedDays);
         var livingBudget = state.settings.living;
 
-        var monthItems = getMonthExpenses(now);
         var monthSpent = books.monthSpent;
         var ordinarySpent = books.ordinarySpent;
 
@@ -3436,51 +4071,50 @@ function setupLast20DaysSection() {
         };
       }
 
+      var FORECAST_HISTORY_KEY = "collegeLifeForecastHistoryV1";
+
       function recordForecastSnapshot(forecast, now) {
-        try {
-          var historyKey = "collegeLifeForecastHistoryV1";
-          var raw = window.localStorage.getItem(historyKey);
-          var list = [];
-          try {
-            list = JSON.parse(raw);
-          } catch (e) {
-            list = [];
-          }
-          if (!Array.isArray(list)) {
-            list = [];
-          }
-          var todayKey = toDateKey(now);
-          var monthKey = toMonthKey(now);
-          var snapshot = {
-            date: todayKey,
-            monthKey: monthKey,
-            forecastOrdinaryTotal: forecast.forecastOrdinaryTotal,
-            blendedDaily: forecast.blendedDaily,
-            ordinarySpent: forecast.ordinarySpent,
-            ordinaryAvailable: forecast.ordinaryAvailable
-          };
-          var foundIndex = -1;
-          for (var i = 0; i < list.length; i++) {
-            if (list[i] && list[i].date === todayKey) {
-              foundIndex = i;
-              break;
-            }
-          }
-          if (foundIndex >= 0) {
-            list[foundIndex] = snapshot;
-          } else {
-            list.push(snapshot);
-          }
-          window.localStorage.setItem(historyKey, JSON.stringify(list));
-        } catch (err) {
-          // ignore storage failure
+        var existing = readJsonArray(FORECAST_HISTORY_KEY);
+        if (existing.status === "corrupt" || existing.status === "unavailable") {
+          /* 原文损坏或存储不可用：不覆盖，保留原始数据。 */
+          return false;
         }
+        var list = existing.list;
+        var todayKey = toDateKey(now);
+        var snapshot = {
+          date: todayKey,
+          monthKey: toMonthKey(now),
+          forecastOrdinaryTotal: forecast.forecastOrdinaryTotal,
+          blendedDaily: forecast.blendedDaily,
+          ordinarySpent: forecast.ordinarySpent,
+          ordinaryAvailable: forecast.ordinaryAvailable
+        };
+        var foundIndex = -1;
+        for (var i = 0; i < list.length; i++) {
+          if (list[i] && list[i].date === todayKey) {
+            foundIndex = i;
+            break;
+          }
+        }
+        if (foundIndex >= 0) {
+          var prev = list[foundIndex];
+          if (prev.monthKey === snapshot.monthKey &&
+              prev.forecastOrdinaryTotal === snapshot.forecastOrdinaryTotal &&
+              prev.blendedDaily === snapshot.blendedDaily &&
+              prev.ordinarySpent === snapshot.ordinarySpent &&
+              prev.ordinaryAvailable === snapshot.ordinaryAvailable) {
+            return true;
+          }
+          list[foundIndex] = snapshot;
+        } else {
+          list.push(snapshot);
+        }
+        return storageSet(FORECAST_HISTORY_KEY, JSON.stringify(list));
       }
 
       function evaluateLastMonthForecast(now) {
         try {
-          var historyKey = "collegeLifeForecastHistoryV1";
-          var raw = window.localStorage.getItem(historyKey);
+          var raw = window.localStorage.getItem(FORECAST_HISTORY_KEY);
           var list = [];
           try {
             list = JSON.parse(raw);
@@ -3633,7 +4267,7 @@ function setupLast20DaysSection() {
             tableHtml += '<thead><tr><th>月份</th><th>月底预测</th><th>实际消费</th><th>误差</th><th>误差率</th></tr></thead>';
             tableHtml += '<tbody>';
             tableHtml += '<tr>';
-            tableHtml += '<td>' + evalResult.monthKey + '</td>';
+            tableHtml += '<td>' + escapeHtml(evalResult.monthKey) + '</td>';
             tableHtml += '<td>¥' + formatMoney(evalResult.predicted) + '</td>';
             tableHtml += '<td>¥' + formatMoney(evalResult.actual) + '</td>';
             tableHtml += '<td>¥' + formatMoney(evalResult.error) + '</td>';
@@ -3711,7 +4345,6 @@ function setupLast20DaysSection() {
           }
         }
 
-        var coverage = stats.calendarDays > 0 ? Math.round(stats.recordedDays / stats.calendarDays * 1000) / 10 : 0;
         setAnalysisText("statsCoverage", "这个范围共 " + stats.calendarDays + " 个日历日期，其中 " + stats.recordedDays + " 天有记录；日均按 " + stats.calendarDays + " 个完整自然日计算，未记账日期按 ¥0。未记账 ≠ 当天没消费。");
 
         var chart = document.getElementById("statsPeriodChart");
@@ -4169,9 +4802,12 @@ function setupLast20DaysSection() {
 
       function handleExpenseSubmit(event) {
         event.preventDefault();
+        if (elements.impulseModal && !elements.impulseModal.hidden) {
+          return;
+        }
 
         var amount = Number(elements.amountInput.value);
-        if (!Number.isFinite(amount) || amount <= 0) {
+        if (!Number.isFinite(amount) || amount <= 0 || roundMoney(amount) <= 0) {
           showToast("请输入大于 0 的消费金额");
           elements.amountInput.focus();
           return;
@@ -4227,6 +4863,11 @@ function setupLast20DaysSection() {
           if (!recordExists || !window.confirm("确定删除该记录？")) {
             return;
           }
+          if (!state.expenses.some(function (item) { return item.id === expenseId; })) {
+            render();
+            showToast("这条记录已不存在");
+            return;
+          }
 
           var previousExpenses = state.expenses;
           state.expenses = state.expenses.filter(function (item) {
@@ -4256,11 +4897,29 @@ function setupLast20DaysSection() {
         var value = Number(input.value);
         var minimum = settingKey === "living" ? 0.01 : 0;
 
-        if (input.value.trim() === "" || !Number.isFinite(value) || value < minimum) {
+        if (input.value.trim() === "" || !Number.isFinite(value) || roundMoney(value) < minimum) {
           return null;
         }
 
         return roundMoney(value);
+      }
+
+      /* 防抖期间所有被改过但尚未持久化的预算键。保存失败时必须全部回滚，
+       * 否则快速连改两个输入框时，先改的那个会留在未保存状态。 */
+      var pendingBudgetValues = {};
+
+      function rollbackPendingBudget() {
+        var fallback = lastSavedSettings || DEFAULT_BUDGET_SETTINGS;
+        Object.keys(pendingBudgetValues).forEach(function (key) {
+          state.settings[key] = fallback[key];
+          elements.budgetInputs.forEach(function (input) {
+            if (input.getAttribute("data-setting") === key &&
+                Number(input.value) === pendingBudgetValues[key]) {
+              input.value = formatMoney(fallback[key]);
+            }
+          });
+        });
+        pendingBudgetValues = {};
       }
 
       function handleBudgetInput(event) {
@@ -4268,23 +4927,30 @@ function setupLast20DaysSection() {
         var settingKey = input.getAttribute("data-setting");
         var value = getBudgetInputValue(input);
 
-        if (!settingKey || value === null) {
+        if (!settingKey) {
+          return;
+        }
+        if (value === null) {
+          /* 输入变为空/无效时取消待保存，避免中间值在用户清空后仍落盘。 */
+          if (budgetSaveTimer) {
+            window.clearTimeout(budgetSaveTimer);
+            budgetSaveTimer = null;
+          }
           return;
         }
 
         state.settings[settingKey] = value;
+        pendingBudgetValues[settingKey] = value;
         if (budgetSaveTimer) {
           window.clearTimeout(budgetSaveTimer);
         }
         budgetSaveTimer = window.setTimeout(function () {
           budgetSaveTimer = null;
-          if (!saveBudgetSettings()) {
-            var originalValue = state.budgetEditStart && state.budgetEditStart[settingKey];
-            if (Number.isFinite(Number(originalValue))) {
-              state.settings[settingKey] = Number(originalValue);
-              input.value = formatMoney(originalValue);
-              renderHome();
-            }
+          if (saveBudgetSettings()) {
+            pendingBudgetValues = {};
+          } else {
+            rollbackPendingBudget();
+            renderHome();
           }
         }, 400);
         renderHome();
@@ -4300,8 +4966,16 @@ function setupLast20DaysSection() {
         }
 
         if (value === null) {
-          input.value = formatMoney(state.settings[settingKey]);
-          showToast("请输入有效的预算金额");
+          if (budgetSaveTimer) {
+            window.clearTimeout(budgetSaveTimer);
+            budgetSaveTimer = null;
+          }
+          delete pendingBudgetValues[settingKey];
+          var savedValue = lastSavedSettings ? lastSavedSettings[settingKey] : state.settings[settingKey];
+          state.settings[settingKey] = savedValue;
+          input.value = formatMoney(savedValue);
+          renderHome();
+          showToast("请输入有效的预算金额，已恢复为上次保存的值");
           return;
         }
 
@@ -4315,12 +4989,17 @@ function setupLast20DaysSection() {
           ? Number(startValue)
           : before;
         state.settings[settingKey] = value;
+        pendingBudgetValues[settingKey] = value;
         if (!saveBudgetSettings()) {
+          rollbackPendingBudget();
           state.settings[settingKey] = rollbackValue;
           input.value = formatMoney(rollbackValue);
           render();
           return;
         }
+        pendingBudgetValues = {};
+        if (!state.budgetEditStart) state.budgetEditStart = {};
+        state.budgetEditStart[settingKey] = value;
 
         if (startValue !== undefined && Number.isFinite(Number(startValue)) && Number(startValue) !== Number(value)) {
           var history = getBudgetHistory();
@@ -4332,7 +5011,11 @@ function setupLast20DaysSection() {
             after: Number(value),
             reason: "手动调整"
           });
-          saveBudgetHistory(history);
+          if (!saveBudgetHistory(history)) {
+            render();
+            showToast("预算已保存，但调整记录保存失败");
+            return;
+          }
         }
         render();
         showToast("预算已自动保存");
@@ -4400,9 +5083,37 @@ function setupLast20DaysSection() {
         }
 
         if (typeof navigator.serviceWorker.addEventListener === "function") {
+          /* 首次安装接管不刷新（页面已经是最新）；只有更新接管才刷新，
+           * 且用户有未保存输入时延迟到页面切后台再刷新，不丢表单内容。 */
+          var hadController = Boolean(navigator.serviceWorker.controller);
           var refreshing = false;
+          var reloadPending = false;
+          var hasUnsavedInput = function () {
+            if (elements.amountInput && elements.amountInput.value.trim() !== "") return true;
+            if (elements.expenseNote && elements.expenseNote.value.trim() !== "") return true;
+            if (Object.keys(pendingBudgetValues).length > 0) return true;
+            var detailModal = document.getElementById("detailModal");
+            if (detailModal && !detailModal.hidden) return true;
+            if (elements.impulseModal && !elements.impulseModal.hidden) return true;
+            return false;
+          };
+          document.addEventListener("visibilitychange", function () {
+            if (document.hidden && reloadPending && !refreshing) {
+              refreshing = true;
+              window.location.reload();
+            }
+          });
           navigator.serviceWorker.addEventListener("controllerchange", function () {
+            if (!hadController) {
+              hadController = true;
+              return;
+            }
             if (refreshing) {
+              return;
+            }
+            if (hasUnsavedInput()) {
+              reloadPending = true;
+              showToast("新版本已就绪，保存当前内容后切后台将自动更新");
               return;
             }
             refreshing = true;
@@ -4439,11 +5150,12 @@ function setupLast20DaysSection() {
 
         elements.installButton.addEventListener("click", function () {
           if (deferredInstallPrompt) {
-            deferredInstallPrompt.prompt();
-            deferredInstallPrompt.userChoice.then(function () {
-              deferredInstallPrompt = null;
+            var promptEvent = deferredInstallPrompt;
+            deferredInstallPrompt = null;
+            promptEvent.prompt();
+            promptEvent.userChoice.then(function () {
               elements.installButton.style.display = "none";
-            });
+            }).catch(function () {});
             return;
           }
 
@@ -4571,7 +5283,7 @@ function setupLast20DaysSection() {
 
       var analyzeBudgetButton = document.getElementById("analyzeBudgetButton");
       var budgetSuggestions = document.getElementById("budgetSuggestions");
-      if (analyzeBudgetButton) analyzeBudgetButton.addEventListener("click", function () { saveBudgetAnalysis(generateBudgetSuggestions()); renderBudgetAssistant(); showToast("预算分析已更新"); });
+      if (analyzeBudgetButton) analyzeBudgetButton.addEventListener("click", function () { var result = saveBudgetAnalysis(generateBudgetSuggestions()); renderBudgetAssistant(); showToast(result.ok ? "预算分析已更新" : "预算分析已生成，但保存失败"); });
       if (budgetSuggestions) budgetSuggestions.addEventListener("click", function (event) { var button = event.target.closest("[data-apply-key]"); if (button) applyBudgetSuggestion(button.getAttribute("data-apply-key")); });
 
       elements.satisfactionButtons.forEach(function (button) {
@@ -4582,13 +5294,17 @@ function setupLast20DaysSection() {
           var expense = state.expenses.filter(function (item) {
             return item.id === state.pendingExpense.id;
           })[0];
-          if (expense) {
-            var previousSatisfaction = expense.satisfaction || "";
-            expense.satisfaction = button.getAttribute("data-satisfaction");
-            if (!saveExpenses()) {
-              expense.satisfaction = previousSatisfaction;
-              return;
-            }
+          if (!expense) {
+            closeSatisfactionModal();
+            render();
+            showToast("这条记录已不存在，评价未保存");
+            return;
+          }
+          var previousSatisfaction = expense.satisfaction || "";
+          expense.satisfaction = button.getAttribute("data-satisfaction");
+          if (!saveExpenses()) {
+            expense.satisfaction = previousSatisfaction;
+            return;
           }
           closeSatisfactionModal();
           render();
@@ -4649,11 +5365,26 @@ function setupLast20DaysSection() {
       });
 
       // 页面重新获得焦点时刷新当前页（后台恢复不会重复播放启动动画）。
+      function flushPendingBudget() {
+        if (Object.keys(pendingBudgetValues).length === 0) return;
+        if (budgetSaveTimer) {
+          window.clearTimeout(budgetSaveTimer);
+          budgetSaveTimer = null;
+        }
+        if (saveBudgetSettings()) {
+          pendingBudgetValues = {};
+        }
+      }
+
       document.addEventListener("visibilitychange", function () {
-        if (!document.hidden) {
+        if (document.hidden) {
+          flushPendingBudget();
+        } else {
+          mergeStoredExpenses();
           render();
         }
       });
+      window.addEventListener("pagehide", flushPendingBudget);
 
       // 每分钟对比日期，仅在跨天时重载数据并渲染，避免无效的全量刷新。
       var lastRenderDayKey = toDateKey(new Date());
@@ -4669,8 +5400,22 @@ function setupLast20DaysSection() {
       }, 60000);
 
       // 如果同一浏览器打开了多个页面，保持数据同步。
-      window.addEventListener("storage", function () {
+      window.addEventListener("storage", function (event) {
+        var key = event ? event.key : null;
+        if (key === THEME_KEY) {
+          applyTheme(loadThemeSetting());
+          return;
+        }
+        if (key !== null && key !== EXPENSES_KEY && key !== BUDGET_SETTINGS_KEY &&
+            key !== LEGACY_BUDGET_KEY && key !== REVIEW_KEY) {
+          return;
+        }
         clearStatsCache();
+        if (budgetSaveTimer) {
+          window.clearTimeout(budgetSaveTimer);
+          budgetSaveTimer = null;
+        }
+        pendingBudgetValues = {};
         state.settings = loadBudgetSettings();
         state.expenses = loadExpenses();
         render();
@@ -4682,7 +5427,11 @@ function setupLast20DaysSection() {
         if (statsResizeTimer) {
           window.clearTimeout(statsResizeTimer);
         }
-        statsResizeTimer = window.setTimeout(renderStats, 120);
+        statsResizeTimer = window.setTimeout(function () {
+          if (elements.statsPage && elements.statsPage.classList.contains("active")) {
+            renderStats();
+          }
+        }, 120);
       });
 
       registerServiceWorker();
@@ -4693,6 +5442,7 @@ function setupLast20DaysSection() {
       setupNewCollapsibleSections();
       setupStatsAnalysis();
 
+      setupGlassSettings();
       applyTheme(loadThemeSetting());
       if (window.matchMedia) {
         window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
