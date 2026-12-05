@@ -1855,7 +1855,9 @@
           meta.setAttribute("content", "#101820");
           return;
         }
-        if (resolved === "dark") {
+        if (themeSettings && themeSettings.bgColorMode === "custom") {
+          meta.setAttribute("content", themeSettings.bgColor1);
+        } else if (resolved === "dark") {
           meta.setAttribute("content",
             themeSettings && themeSettings.black === "pure" ? "#000000" : "#101820");
         } else {
@@ -1891,8 +1893,71 @@
         mode: "system", black: "standard", accent: "violet", customColor: "#8b5cf6",
         style: "vivid", dock: "fixed", tabAnim: "fade", glassPreset: "standard",
         font: "default", textScaleMode: "system", textScale: 100,
-        glow: 60, radius: 22, animSpeed: "standard", heroStyle: "status"
+        glow: 60, radius: 22, animSpeed: "standard", heroStyle: "status",
+        bgStyle: "glow", cardStyle: "glass", accentGradient: "off",
+        splashStyle: "fade", bgColorMode: "theme",
+        bgColor1: "#101820", bgColor2: "#1f2937"
       };
+      /* 主题预设 V59（Gemini 设计）：一键打包整套设置；手动改任一参与
+       * 比对的单项后自动变「自定义」（由 matchThemePreset 推导，不存状态）。
+       * textScale/customColor 不参与比对，调字号不丢预设。 */
+      var THEME_PRESETS = [
+        { id: "campus-morning", name: "早八薄荷", settings: {
+          mode: "light", black: "standard", accent: "teal", style: "soft",
+          dock: "fixed", tabAnim: "slide", glassPreset: "standard", font: "rounded",
+          glow: 40, radius: 24, animSpeed: "standard", heroStyle: "status",
+          bgStyle: "glow", cardStyle: "glass", accentGradient: "off",
+          splashStyle: "fade", bgColorMode: "theme" } },
+        { id: "taro-boba", name: "芋泥波波", settings: {
+          mode: "dark", black: "standard", accent: "violet", style: "vivid",
+          dock: "float", tabAnim: "slide", glassPreset: "standard", font: "rounded",
+          glow: 70, radius: 28, animSpeed: "standard", heroStyle: "theme",
+          bgStyle: "gradient", cardStyle: "glass", accentGradient: "on", splashStyle: "zoom", bgColorMode: "theme" } },
+        { id: "midnight-cyber", name: "赛博深夜", settings: {
+          mode: "dark", black: "pure", accent: "cyan", style: "vivid",
+          dock: "float", tabAnim: "fade", glassPreset: "extreme", font: "mono",
+          glow: 90, radius: 16, animSpeed: "fast", heroStyle: "dark",
+          bgStyle: "stars", cardStyle: "glass", accentGradient: "on", splashStyle: "zoom", bgColorMode: "theme" } },
+        { id: "sunset-campus", name: "夕阳操场", settings: {
+          mode: "light", black: "standard", accent: "orange", style: "vivid",
+          dock: "fixed", tabAnim: "fade", glassPreset: "standard", font: "default",
+          glow: 50, radius: 22, animSpeed: "standard", heroStyle: "theme",
+          bgStyle: "gradient", cardStyle: "solid", accentGradient: "on", splashStyle: "glow", bgColorMode: "theme" } },
+        { id: "sakura-mousse", name: "樱花慕斯", settings: {
+          mode: "light", black: "standard", accent: "pink", style: "vivid",
+          dock: "float", tabAnim: "slide", glassPreset: "standard", font: "rounded",
+          glow: 60, radius: 30, animSpeed: "standard", heroStyle: "theme",
+          bgStyle: "gradient", cardStyle: "glass", accentGradient: "on", splashStyle: "glow", bgColorMode: "theme" } },
+        { id: "matcha-latte", name: "抹茶拿铁", settings: {
+          mode: "light", black: "standard", accent: "green", style: "soft",
+          dock: "float", tabAnim: "fade", glassPreset: "standard", font: "rounded",
+          glow: 30, radius: 26, animSpeed: "standard", heroStyle: "status",
+          bgStyle: "glow", cardStyle: "solid", accentGradient: "off", splashStyle: "fade", bgColorMode: "theme" } },
+        { id: "minimal-mono", name: "极简黑白", settings: {
+          mode: "light", black: "standard", accent: "gray", style: "restrained",
+          dock: "fixed", tabAnim: "slide", glassPreset: "none", font: "default",
+          glow: 0, radius: 12, animSpeed: "slow", heroStyle: "status",
+          bgStyle: "pure", cardStyle: "outline", accentGradient: "off", splashStyle: "none", bgColorMode: "theme" } },
+        { id: "cyber-z", name: "Z·极客荧光", settings: {
+          mode: "dark", black: "pure", accent: "violet", style: "vivid",
+          dock: "float", tabAnim: "slide", glassPreset: "extreme", font: "rounded",
+          glow: 90, radius: 20, animSpeed: "fast", heroStyle: "dark",
+          bgStyle: "stars", cardStyle: "glass", accentGradient: "on", splashStyle: "zoom", bgColorMode: "theme" } }
+      ];
+      var PRESET_COMPARE_KEYS = ["mode", "black", "accent", "style", "dock",
+        "tabAnim", "glassPreset", "font", "glow", "radius", "animSpeed",
+        "heroStyle", "bgStyle", "cardStyle", "accentGradient", "splashStyle",
+        "bgColorMode"];
+      function matchThemePreset(settings) {
+        for (var i = 0; i < THEME_PRESETS.length; i += 1) {
+          var preset = THEME_PRESETS[i].settings;
+          var matched = PRESET_COMPARE_KEYS.every(function (key) {
+            return settings[key] === preset[key];
+          });
+          if (matched) return THEME_PRESETS[i];
+        }
+        return null;
+      }
       var themeSettings = Object.assign({}, DEFAULT_THEME_SETTINGS);
       var lastSavedThemeSettings = Object.assign({}, DEFAULT_THEME_SETTINGS);
       var glassSettings = Object.assign({}, DEFAULT_GLASS_SETTINGS);
@@ -1934,6 +1999,18 @@
         if (Number.isFinite(radius)) out.radius = Math.max(12, Math.min(32, Math.round(radius)));
         if (["slow", "standard", "fast"].indexOf(raw.animSpeed) !== -1) out.animSpeed = raw.animSpeed;
         if (["status", "theme", "dark"].indexOf(raw.heroStyle) !== -1) out.heroStyle = raw.heroStyle;
+        if (["glow", "gradient", "stars", "pure"].indexOf(raw.bgStyle) !== -1) out.bgStyle = raw.bgStyle;
+        if (["glass", "solid", "outline"].indexOf(raw.cardStyle) !== -1) out.cardStyle = raw.cardStyle;
+        if (["off", "on"].indexOf(raw.accentGradient) !== -1) out.accentGradient = raw.accentGradient;
+        if (["none", "zoom", "fade", "glow"].indexOf(raw.splashStyle) !== -1) out.splashStyle = raw.splashStyle;
+        if (["theme", "custom"].indexOf(raw.bgColorMode) !== -1) out.bgColorMode = raw.bgColorMode;
+        if (typeof raw.bgColor1 === "string" && /^#[0-9a-fA-F]{6}$/.test(raw.bgColor1)) {
+          out.bgColor1 = raw.bgColor1.toLowerCase();
+        }
+        if (typeof raw.bgColor2 === "string" && /^#[0-9a-fA-F]{6}$/.test(raw.bgColor2)) {
+          out.bgColor2 = raw.bgColor2.toLowerCase();
+        }
+        if (["glow", "gradient", "stars", "wave", "pure"].indexOf(raw.bgStyle) !== -1) out.bgStyle = raw.bgStyle;
         return out;
       }
 
@@ -2061,17 +2138,6 @@
         rootStyle.setProperty("--lg-i", String(glassSettings.intensity / 100));
         rootStyle.setProperty("--lg-b", String(glassSettings.blur / 100));
         rootStyle.setProperty("--lg-h", String(glassSettings.highlight / 100));
-        document.querySelectorAll("[data-theme-slider]").forEach(function (slider) {
-          slider.addEventListener("input", function () {
-            var patch = {};
-            patch[slider.getAttribute("data-theme-slider")] = Number(slider.value);
-            updateThemeSettings(patch, false);
-          });
-          slider.addEventListener("change", function () {
-            if (themeSaveTimer) { window.clearTimeout(themeSaveTimer); themeSaveTimer = null; }
-            persistThemeSettings();
-          });
-        });
         document.querySelectorAll("[data-glass-setting]").forEach(function (slider) {
           var key = slider.getAttribute("data-glass-setting");
           if (forceSliders || document.activeElement !== slider) {
@@ -2087,8 +2153,9 @@
         var accentName = settings.accent === "custom" ? "自定义色"
           : (ACCENT_PRESETS[settings.accent] || ACCENT_PRESETS.violet).name;
         var glassName = { none: "无玻璃", standard: "标准玻璃", extreme: "极致玻璃", custom: "自定义玻璃" }[settings.glassPreset];
-        return modeName + " · " + accentName + " · " + glassName +
-          (settings.black === "pure" ? " · 纯黑" : "");
+        var preset = matchThemePreset(settings);
+        return (preset ? preset.name + " · " : "") + modeName + " · " + accentName +
+          " · " + glassName + (settings.black === "pure" ? " · 纯黑" : "");
       }
 
       function syncThemeControls() {
@@ -2135,6 +2202,24 @@
           var label = document.getElementById(slider.id + "Value");
           if (label) label.textContent = String(themeSettings[sliderKey]);
         });
+        var matchedPreset = matchThemePreset(themeSettings);
+        document.querySelectorAll("[data-theme-preset]").forEach(function (card) {
+          var selected = Boolean(matchedPreset) &&
+            matchedPreset.id === card.getAttribute("data-theme-preset");
+          card.classList.toggle("selected", selected);
+          card.setAttribute("aria-pressed", selected ? "true" : "false");
+        });
+        ["bgColor1Input", "bgColor2Input"].forEach(function (id, index) {
+          var input = document.getElementById(id);
+          if (input && document.activeElement !== input) {
+            input.value = index === 0 ? themeSettings.bgColor1 : themeSettings.bgColor2;
+          }
+        });
+        var presetCaption = document.getElementById("themePresetCaption");
+        if (presetCaption) {
+          presetCaption.textContent = matchedPreset
+            ? "当前：" + matchedPreset.name : "当前：自定义（手动调整）";
+        }
         var summary = document.getElementById("themeEntrySummary");
         if (summary) summary.textContent = themeSummaryText(themeSettings);
       }
@@ -2151,6 +2236,13 @@
         root.setAttribute("data-font", themeSettings.font);
         root.setAttribute("data-glass", themeSettings.glassPreset);
         root.setAttribute("data-hero", themeSettings.heroStyle);
+        root.setAttribute("data-bg", themeSettings.bgStyle);
+        root.setAttribute("data-card", themeSettings.cardStyle);
+        root.setAttribute("data-accent-gradient", themeSettings.accentGradient);
+        root.setAttribute("data-splash", themeSettings.splashStyle);
+        root.setAttribute("data-bg-color", themeSettings.bgColorMode);
+        root.style.setProperty("--bg-c1", themeSettings.bgColor1);
+        root.style.setProperty("--bg-c2", themeSettings.bgColor2);
         root.style.setProperty("--glow-i", String(themeSettings.glow / 60));
         root.style.setProperty("--lg-radius", themeSettings.radius + "px");
         root.style.setProperty("--anim-scale",
@@ -2250,6 +2342,70 @@
         return lastSavedThemeSettings.mode === theme;
       }
 
+      /* 开屏预览重播：克隆一层全屏开屏按当前样式播放，点击可关，
+       * 不影响真实数据与冷启动开屏。reduced-motion 时降级为短淡入。 */
+      function playSplashPreview() {
+        var style = themeSettings.splashStyle;
+        if (style === "none") {
+          showToast("当前是「无开屏」，冷启动直接进首页");
+          return;
+        }
+        var reduced = window.matchMedia &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var overlay = document.createElement("div");
+        overlay.className = "splash-screen splash-preview-overlay splash-style-" +
+          (reduced ? "fade" : style);
+        overlay.setAttribute("aria-hidden", "true");
+        var glow = document.createElement("span");
+        glow.className = "splash-glow";
+        var img = document.createElement("img");
+        img.className = "splash-logo";
+        img.src = "./icons/splash-lockup-dark-512.png";
+        img.alt = "";
+        overlay.appendChild(glow);
+        if (style === "zoom" && !reduced) {
+          var svgNS = "http://www.w3.org/2000/svg";
+          var zSvg = document.createElementNS(svgNS, "svg");
+          zSvg.setAttribute("class", "splash-z");
+          zSvg.setAttribute("viewBox", "0 0 100 100");
+          zSvg.setAttribute("fill", "none");
+          var defs = document.createElementNS(svgNS, "defs");
+          var grad = document.createElementNS(svgNS, "linearGradient");
+          grad.setAttribute("id", "splashZGradientPreview");
+          grad.setAttribute("x1", "0%"); grad.setAttribute("y1", "0%");
+          grad.setAttribute("x2", "100%"); grad.setAttribute("y2", "100%");
+          [["0%", "#8b5cf6"], ["52%", "#3b82f6"], ["100%", "#06b6d4"]].forEach(function (pair) {
+            var stop = document.createElementNS(svgNS, "stop");
+            stop.setAttribute("offset", pair[0]);
+            stop.setAttribute("stop-color", pair[1]);
+            grad.appendChild(stop);
+          });
+          defs.appendChild(grad);
+          zSvg.appendChild(defs);
+          var zPath = document.createElementNS(svgNS, "path");
+          zPath.setAttribute("class", "splash-z-path");
+          zPath.setAttribute("d", "M 22 28 H 78 L 28 72 H 78");
+          zPath.setAttribute("stroke", "url(#splashZGradientPreview)");
+          zPath.setAttribute("stroke-width", "14");
+          zPath.setAttribute("stroke-linecap", "round");
+          zPath.setAttribute("stroke-linejoin", "round");
+          zPath.setAttribute("stroke-dasharray", "260");
+          zPath.setAttribute("stroke-dashoffset", "260");
+          zSvg.appendChild(zPath);
+          overlay.appendChild(zSvg);
+        }
+        overlay.appendChild(img);
+        document.body.appendChild(overlay);
+        var removed = false;
+        function remove() {
+          if (removed) return;
+          removed = true;
+          if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        }
+        overlay.addEventListener("click", remove);
+        window.setTimeout(remove, reduced ? 450 : 1250);
+      }
+
       function setupGlassSettings() {
         lastSavedGlassSettings = loadGlassSettings();
         applyGlassSettings(lastSavedGlassSettings);
@@ -2268,6 +2424,18 @@
             updateThemeSettings({ accent: button.getAttribute("data-accent") });
           });
         });
+        document.querySelectorAll("[data-theme-preset]").forEach(function (card) {
+          card.addEventListener("click", function () {
+            var preset = THEME_PRESETS.filter(function (item) {
+              return item.id === card.getAttribute("data-theme-preset");
+            })[0];
+            if (!preset) return;
+            updateThemeSettings(Object.assign({}, preset.settings));
+            if (matchThemePreset(lastSavedThemeSettings)) {
+              showToast("已套用「" + preset.name + "」主题");
+            }
+          });
+        });
         var customInput = document.getElementById("accentCustomInput");
         if (customInput) {
           customInput.addEventListener("input", function () {
@@ -2276,6 +2444,25 @@
           customInput.addEventListener("change", function () {
             if (themeSaveTimer) { window.clearTimeout(themeSaveTimer); themeSaveTimer = null; }
             persistThemeSettings();
+          });
+        }
+        ["bgColor1Input", "bgColor2Input"].forEach(function (id, index) {
+          var input = document.getElementById(id);
+          if (!input) return;
+          input.addEventListener("input", function () {
+            var patch = { bgColorMode: "custom" };
+            patch[index === 0 ? "bgColor1" : "bgColor2"] = input.value;
+            updateThemeSettings(patch, false);
+          });
+          input.addEventListener("change", function () {
+            if (themeSaveTimer) { window.clearTimeout(themeSaveTimer); themeSaveTimer = null; }
+            persistThemeSettings();
+          });
+        });
+        var splashPreviewButton = document.getElementById("splashPreviewButton");
+        if (splashPreviewButton) {
+          splashPreviewButton.addEventListener("click", function () {
+            playSplashPreview();
           });
         }
         var accentReset = document.getElementById("accentResetButton");
@@ -6418,22 +6605,31 @@ function setupLast20DaysSection() {
       // 消除阶段错位造成的边缘割裂感；结束后同帧释放启动层。
       // 启动层退出：字标收拢淡出 + 首页同帧浮现 + 启动层整体淡出，
       // 三段由同一个 rAF 循环驱动，掉帧时各元素仍保持同相位。
+      var splashSkipRequested = false;
       function startSplashExit() {
         splashExitStarted = true;
         var splash = document.getElementById("splashScreen");
         var logo = document.getElementById("splashLogo");
         var home = document.getElementById("homePage");
-        if (!splash || !logo) {
-          finishSplash();
+        var splashStyle = (themeSettings && themeSettings.splashStyle) ||
+          document.documentElement.getAttribute("data-splash") || "fade";
+        if (!splash || !logo || splashStyle === "none" || splashSkipRequested) {
+          if (splash && splash.parentNode) splash.parentNode.removeChild(splash);
+          if (home) {
+            home.style.opacity = ""; home.style.transform = ""; home.style.willChange = "";
+          }
+          splashActive = false;
+          syncThemeColor(document.documentElement.getAttribute("data-theme") || "light");
           return;
         }
+        var glowEl = splash.querySelector(".splash-glow");
         splash.style.pointerEvents = "none";
         if (home) {
           home.style.opacity = String(SPLASH_CONFIG.homeStartOpacity);
           home.style.transform = "translateY(" + SPLASH_CONFIG.homeStartOffset + "px)";
           home.style.willChange = "transform, opacity";
         }
-        var totalMs = SPLASH_CONFIG.exitMs;
+        var totalMs = splashStyle === "fade" ? SPLASH_CONFIG.exitMs : (splashStyle === "zoom" ? 820 : 740);
         var startTime = null;
 
         function easeOut(t) {
@@ -6468,16 +6664,67 @@ function setupLast20DaysSection() {
         }
 
         function frame(now) {
+          if (splashSkipRequested) { finishSplash(); return; }
           if (startTime === null) startTime = now;
           var p = Math.min((now - startTime) / totalMs, 1);
           var e = easeOut(p);
-          logo.style.transform = "scale(" + (1 - 0.08 * e).toFixed(4) + ")";
-          logo.style.opacity = (1 - Math.min(e * 1.35, 1)).toFixed(4);
-          if (home) {
-            home.style.opacity = (SPLASH_CONFIG.homeStartOpacity + (1 - SPLASH_CONFIG.homeStartOpacity) * e).toFixed(4);
-            home.style.transform = "translateY(" + (SPLASH_CONFIG.homeStartOffset * (1 - e)).toFixed(2) + "px)";
+          if (splashStyle === "zoom") {
+            /* Z·灵动轨迹（自研，非照抄 X）：Z 笔画一笔绘出 → Logo 浮现
+             * 定格 → 整体放大形变融入首页。只动 transform/opacity/描边。 */
+            var zPathEl = splash.querySelector(".splash-z-path");
+            var zSvgEl = splash.querySelector(".splash-z");
+            if (zPathEl) {
+              var drawP = Math.min(p / 0.32, 1);
+              zPathEl.style.strokeDashoffset = String(260 * (1 - easeOut(drawP)));
+            }
+            if (p < 0.55) {
+              var settle = easeOut(Math.max(p - 0.28, 0) / 0.27);
+              logo.style.opacity = settle.toFixed(4);
+              logo.style.transform = "translateY(" + (6 * (1 - settle)).toFixed(2) +
+                "px) scale(" + (0.96 + 0.04 * settle).toFixed(4) + ")";
+              if (zSvgEl) {
+                zSvgEl.style.opacity = (1 - 0.65 * settle).toFixed(4);
+                zSvgEl.style.transform = "translate(-50%, -50%) scale(" + (0.9 + 0.1 * easeOut(Math.min(p / 0.32, 1))).toFixed(4) + ")";
+              }
+              splash.style.opacity = "1";
+              if (home) { home.style.opacity = "0"; }
+            } else {
+              var burst = (p - 0.55) / 0.45;
+              var burstScale = 1 + Math.pow(burst, 2.2) * 5.5;
+              logo.style.transform = "scale(" + burstScale.toFixed(4) + ")";
+              logo.style.opacity = (burst < 0.45 ? 1 : 1 - (burst - 0.45) / 0.55).toFixed(4);
+              if (zSvgEl) {
+                zSvgEl.style.transform = "translate(-50%, -50%) scale(" + burstScale.toFixed(4) + ")";
+                zSvgEl.style.opacity = (0.35 * (1 - burst)).toFixed(4);
+              }
+              splash.style.opacity = (burst < 0.25 ? 1 : 1 - (burst - 0.25) / 0.75).toFixed(4);
+              if (home) {
+                home.style.opacity = Math.min(burst * 1.7, 1).toFixed(4);
+                home.style.transform = "scale(" + (0.97 + 0.03 * easeOut(burst)).toFixed(4) + ")";
+              }
+            }
+          } else if (splashStyle === "glow") {
+            /* 光晕扩散：柔光放大漫开，标志轻浮淡出，首页上浮 */
+            if (glowEl) {
+              glowEl.style.transform = "scale(" + (1 + 2.6 * e).toFixed(4) + ")";
+              glowEl.style.opacity = (Math.min(p * 2.2, 1) * (1 - p)).toFixed(4);
+            }
+            logo.style.transform = "scale(" + (1 + 0.06 * Math.sin(p * Math.PI) - 0.1 * e).toFixed(4) + ")";
+            logo.style.opacity = (1 - Math.min(Math.max(p - 0.35, 0) * 1.8, 1)).toFixed(4);
+            splash.style.opacity = (1 - Math.min(Math.max(p - 0.25, 0) * 1.5, 1)).toFixed(4);
+            if (home) {
+              home.style.opacity = (SPLASH_CONFIG.homeStartOpacity + (1 - SPLASH_CONFIG.homeStartOpacity) * e).toFixed(4);
+              home.style.transform = "translateY(" + (SPLASH_CONFIG.homeStartOffset * (1 - e)).toFixed(2) + "px)";
+            }
+          } else {
+            logo.style.transform = "scale(" + (1 - 0.08 * e).toFixed(4) + ")";
+            logo.style.opacity = (1 - Math.min(e * 1.35, 1)).toFixed(4);
+            if (home) {
+              home.style.opacity = (SPLASH_CONFIG.homeStartOpacity + (1 - SPLASH_CONFIG.homeStartOpacity) * e).toFixed(4);
+              home.style.transform = "translateY(" + (SPLASH_CONFIG.homeStartOffset * (1 - e)).toFixed(2) + "px)";
+            }
+            splash.style.opacity = (1 - Math.min(p * 1.4, 1)).toFixed(4);
           }
-          splash.style.opacity = (1 - Math.min(p * 1.4, 1)).toFixed(4);
           if (p < 1) {
             window.requestAnimationFrame(frame);
           } else {
@@ -6489,8 +6736,21 @@ function setupLast20DaysSection() {
         window.requestAnimationFrame(frame);
       }
 
-      // 系统开启减少动态效果时，不播放过渡，直接移除启动层。
-      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      /* 点击开屏可跳过：退出前点击直接进首页，退出中点击立即收尾 */
+      var splashClickEl = document.getElementById("splashScreen");
+      if (splashClickEl) {
+        splashClickEl.addEventListener("click", function () {
+          splashSkipRequested = true;
+          if (!splashExitStarted) {
+            splashStableReached = true;
+            splashImageReady = true;
+            startSplashExit();
+          }
+        });
+      }
+      // 系统开启减少动态效果或选了「无开屏」时，不播放过渡，直接移除启动层。
+      if ((window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) ||
+          document.documentElement.getAttribute("data-splash") === "none") {
         var splashFast = document.getElementById("splashScreen");
         if (splashFast && splashFast.parentNode) {
           splashFast.parentNode.removeChild(splashFast);

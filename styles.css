@@ -4562,3 +4562,366 @@ html[data-theme="dark"][data-black="pure"] .app-header {
     backdrop-filter: none;
   }
 }
+
+/* ============================================================
+   主题丰富度 V59：预设一键套用 + 背景氛围/卡片风格/强调渐变
+   全部静态绘制（渐变/星点为背景图层），动画只动 transform/opacity，
+   守 120fps 预算。默认值 = V58 外观。
+   ============================================================ */
+/* 预设卡片横滑 */
+.preset-group { padding: 14px 0 6px; }
+.preset-row {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 104px;
+  gap: 12px; overflow-x: auto; padding: 4px 16px 10px;
+  scroll-snap-type: x proximity; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.preset-row::-webkit-scrollbar { display: none; }
+.preset-card {
+  position: relative; scroll-snap-align: start;
+  display: grid; gap: 8px; justify-items: center;
+  padding: 10px 8px 9px; border-radius: 18px; cursor: pointer;
+  border: 2px solid var(--line); background: transparent; color: var(--text);
+  transition: transform calc(190ms * var(--anim-scale, 1)) cubic-bezier(0.34, 1.45, 0.64, 1),
+    border-color 160ms ease;
+}
+.preset-card:active { transform: scale(0.96); }
+.preset-card.selected { border-color: var(--accent); transform: scale(1.03); }
+.preset-mini {
+  position: relative; display: block; width: 72px; height: 96px;
+  border-radius: 14px; overflow: hidden;
+  background: var(--preset-bg);
+  border: 1px solid rgba(127, 140, 160, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.preset-mini-hero {
+  position: absolute; left: 8px; right: 8px; top: 10px; height: 30px;
+  border-radius: 9px; background: var(--preset-accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.preset-mini-bar {
+  position: absolute; left: 8px; right: 8px; top: 48px; height: 16px;
+  border-radius: 6px; background: var(--preset-card);
+  border: 1px solid rgba(127, 140, 160, 0.3);
+}
+.preset-mini-bar.short { top: 69px; right: 26px; height: 10px; }
+.preset-mini-dot {
+  position: absolute; left: 50%; bottom: 6px; width: 8px; height: 8px;
+  border-radius: 50%; background: var(--preset-accent);
+  transform: translateX(-50%);
+  box-shadow: -16px 0 0 rgba(127, 140, 160, 0.55), 16px 0 0 rgba(127, 140, 160, 0.55);
+}
+.preset-name { font-size: calc(13px * var(--text-scale, 1)); font-weight: 700; }
+.preset-check {
+  position: absolute; top: 6px; right: 6px; width: 20px; height: 20px;
+  display: grid; place-items: center; border-radius: 50%;
+  background: var(--accent); color: #fff; font-size: 12px; font-weight: 800;
+  opacity: 0; transform: scale(0.6);
+  transition: opacity 160ms ease, transform 190ms cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+.preset-card.selected .preset-check { opacity: 1; transform: scale(1); }
+.preset-group .theme-caption { padding: 0 16px 6px; }
+
+/* 背景氛围：流光（静态渐变）/ 星点（平铺圆点）/ 纯净（无光晕） */
+html[data-bg="gradient"] body {
+  background:
+    radial-gradient(ellipse 90% 46% at 12% -10%, rgba(var(--accent-rgb), calc(0.34 * var(--glow-i, 1))), transparent 58%),
+    radial-gradient(ellipse 76% 42% at 104% 6%, rgba(56, 189, 248, calc(0.24 * var(--glow-i, 1))), transparent 54%),
+    linear-gradient(168deg, rgba(var(--accent-rgb), 0.13) 0%, transparent 42%,
+      rgba(56, 189, 248, 0.09) 100%),
+    var(--page);
+  background-attachment: fixed;
+}
+html[data-theme="dark"][data-black="pure"][data-bg="gradient"] body {
+  background:
+    radial-gradient(ellipse 90% 46% at 12% -10%, rgba(var(--accent-rgb), calc(0.3 * var(--glow-i, 1))), transparent 58%),
+    #000;
+  background-attachment: fixed;
+}
+html[data-bg="stars"] body::before,
+html[data-bg="stars"] body::after {
+  top: 0; left: 0; right: auto; bottom: auto;
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  border-radius: 0; animation: none; will-change: auto;
+}
+html[data-bg="stars"] body::before {
+  background-image:
+    radial-gradient(circle, rgba(var(--accent-rgb), 0.85) 1.1px, transparent 1.6px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.75) 0.9px, transparent 1.4px);
+  background-size: 92px 92px, 57px 57px;
+  background-position: 12px 20px, 34px 8px;
+  opacity: calc(0.5 * var(--glow-i, 1));
+}
+html[data-bg="stars"] body::after {
+  background-image:
+    radial-gradient(circle, rgba(56, 189, 248, 0.7) 1px, transparent 1.5px);
+  background-size: 131px 131px;
+  background-position: 58px 44px;
+  opacity: calc(0.42 * var(--glow-i, 1));
+}
+html[data-theme="light"][data-bg="stars"] body::before { opacity: calc(0.34 * var(--glow-i, 1)); }
+html[data-theme="light"][data-bg="stars"] body::after { opacity: calc(0.26 * var(--glow-i, 1)); }
+html[data-bg="pure"] body { background: var(--page); }
+html[data-bg="pure"] body::before,
+html[data-bg="pure"] body::after { opacity: 0; animation: none; }
+/* 预览样机同步背景氛围 */
+html[data-bg="gradient"] .theme-preview {
+  background:
+    radial-gradient(90% 80% at 12% 0%, rgba(var(--accent-rgb), calc(0.42 * var(--glow-i, 1))), transparent 62%),
+    linear-gradient(165deg, rgba(var(--accent-rgb), 0.18), rgba(56, 189, 248, 0.12)),
+    var(--card);
+}
+html[data-bg="stars"] .theme-preview {
+  background-image:
+    radial-gradient(circle, rgba(var(--accent-rgb), 0.8) 1.1px, transparent 1.6px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.6) 0.9px, transparent 1.4px),
+    linear-gradient(160deg, rgba(var(--accent-rgb), 0.16), transparent 65%);
+  background-size: 74px 74px, 47px 47px, auto;
+  background-color: var(--card);
+}
+html[data-bg="pure"] .theme-preview { background: var(--card); }
+
+/* 卡片风格：实色（高对比）/ 描边（透明底+主题描边） */
+html[data-card="solid"] .card,
+html[data-card="solid"] .budget-card,
+html[data-card="solid"] .stat-card {
+  background-color: var(--card);
+  background-image: none;
+}
+html[data-card="solid"] .tp-card { background: var(--card); }
+html[data-card="outline"] .card,
+html[data-card="outline"] .budget-card,
+html[data-card="outline"] .stat-card {
+  background-color: transparent;
+  background-image: none;
+  border: 2px solid rgba(var(--accent-rgb), 0.42);
+  box-shadow: none;
+}
+html[data-card="outline"] .tp-card {
+  background: transparent;
+  border: 2px solid rgba(var(--accent-rgb), 0.5);
+}
+
+/* 强调色双色渐变：主按钮/选中段/预览小件，静态渐变零逐帧成本 */
+html[data-accent-gradient="on"] .primary-button {
+  background-image: linear-gradient(135deg,
+    var(--accent-light) 0%, var(--accent) 46%,
+    color-mix(in srgb, var(--accent-dark) 55%, #0284c7) 100%);
+}
+html[data-accent-gradient="on"] .theme-segment button.selected {
+  background-image: linear-gradient(135deg, var(--accent-light), var(--accent-dark));
+}
+html[data-accent-gradient="on"] .tp-play,
+html[data-accent-gradient="on"] .tp-fill,
+html[data-accent-gradient="on"] .tp-toggle {
+  background-image: linear-gradient(135deg, var(--accent-light),
+    color-mix(in srgb, var(--accent-dark) 55%, #0284c7));
+}
+@media (prefers-reduced-motion: reduce) {
+  .preset-card, .preset-check { transition: none; }
+  .preset-card.selected { transform: none; }
+}
+/* 底栏指示器跟随主题色（原写死紫色，换主题时露馅） */
+.nav-indicator {
+  background: linear-gradient(150deg, rgba(var(--accent-rgb), 0.95),
+    rgba(var(--accent-dark-rgb), 0.95));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 6px 16px rgba(var(--accent-dark-rgb), 0.28);
+}
+html[data-accent-gradient="on"] .nav-indicator {
+  background: linear-gradient(135deg, var(--accent-light) 0%, var(--accent) 52%,
+    color-mix(in srgb, var(--accent-dark) 55%, #0284c7) 100%);
+}
+
+/* 背景波浪 + 自选背景色（静态渐变，零逐帧成本） */
+html[data-bg="wave"] body {
+  background:
+    radial-gradient(125% 58% at 50% 118%, rgba(var(--accent-rgb), calc(0.38 * var(--glow-i, 1))), transparent 62%),
+    radial-gradient(105% 48% at 88% 112%, rgba(56, 189, 248, calc(0.28 * var(--glow-i, 1))), transparent 58%),
+    radial-gradient(90% 40% at 6% 108%, rgba(50, 214, 160, calc(0.2 * var(--glow-i, 1))), transparent 56%),
+    var(--page);
+  background-attachment: fixed;
+}
+html[data-bg="wave"] .theme-preview {
+  background:
+    radial-gradient(125% 70% at 50% 122%, rgba(var(--accent-rgb), calc(0.45 * var(--glow-i, 1))), transparent 64%),
+    radial-gradient(100% 55% at 88% 116%, rgba(56, 189, 248, 0.3), transparent 60%),
+    var(--card);
+}
+html[data-bg-color="custom"] body { background: var(--bg-c1); }
+html[data-bg-color="custom"][data-bg="gradient"] body {
+  background:
+    radial-gradient(ellipse 90% 46% at 12% -10%, rgba(var(--accent-rgb), calc(0.3 * var(--glow-i, 1))), transparent 58%),
+    linear-gradient(168deg, var(--bg-c1) 0%, var(--bg-c2) 100%);
+  background-attachment: fixed;
+}
+html[data-bg-color="custom"][data-bg="glow"] body {
+  background:
+    radial-gradient(ellipse 86% 42% at 8% -12%, rgba(var(--accent-rgb), calc(0.22 * var(--glow-i, 1))), transparent 58%),
+    var(--bg-c1);
+  background-attachment: fixed;
+}
+html[data-bg-color="custom"][data-bg="wave"] body {
+  background:
+    radial-gradient(125% 58% at 50% 118%, rgba(var(--accent-rgb), calc(0.38 * var(--glow-i, 1))), transparent 62%),
+    linear-gradient(180deg, var(--bg-c1) 0%, var(--bg-c2) 130%);
+  background-attachment: fixed;
+}
+html[data-bg-color="custom"] .theme-preview {
+  background:
+    radial-gradient(90% 70% at 15% 0%, rgba(var(--accent-rgb), calc(0.3 * var(--glow-i, 1))), transparent 60%),
+    linear-gradient(165deg, var(--bg-c1), var(--bg-c2));
+}
+.bg-color-row {
+  display: flex; gap: 12px; margin: 12px 16px 8px;
+}
+.bg-color-item {
+  flex: 1; display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; min-height: 48px; padding: 6px 12px; border-radius: 14px;
+  border: 1px solid var(--line); background: rgba(var(--accent-rgb), 0.06);
+  font-size: calc(14px * var(--text-scale, 1)); font-weight: 600; cursor: pointer;
+}
+.bg-color-item input[type="color"] {
+  width: 44px; height: 36px; padding: 0; border: 0; border-radius: 10px;
+  background: transparent; cursor: pointer;
+}
+.splash-preview-row { margin: 12px 16px 14px; }
+.splash-preview-row .secondary-button { width: 100%; min-height: 48px; }
+
+/* 开屏样式：无开屏首帧即隐藏，避免闪现 */
+html[data-splash="none"] .splash-screen:not(.splash-preview-overlay) { display: none; }
+.splash-screen { cursor: pointer; }
+/* 预览重播覆盖层动画（只动 transform/opacity） */
+.splash-preview-overlay { animation: splash-overlay-out 1.15s ease both; }
+.splash-preview-overlay.splash-style-zoom .splash-logo {
+  animation: splash-logo-zoom 1.15s cubic-bezier(0.5, 0, 0.8, 0.4) both;
+}
+.splash-preview-overlay.splash-style-glow .splash-logo {
+  animation: splash-logo-glow 1.15s ease both;
+}
+.splash-preview-overlay.splash-style-glow .splash-glow {
+  animation: splash-glow-spread 1.15s ease both;
+}
+.splash-preview-overlay.splash-style-fade .splash-logo {
+  animation: splash-logo-fade 0.9s ease both;
+}
+@keyframes splash-overlay-out {
+  0%, 45% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes splash-logo-zoom {
+  0% { transform: scale(1); opacity: 1; }
+  35% { transform: scale(0.92); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: scale(14); opacity: 0; }
+}
+@keyframes splash-logo-glow {
+  0% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(0.94); opacity: 0; }
+}
+@keyframes splash-glow-spread {
+  0% { transform: scale(1); opacity: 0.6; }
+  100% { transform: scale(3.6); opacity: 0; }
+}
+@keyframes splash-logo-fade {
+  0% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.92); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .splash-preview-overlay, .splash-preview-overlay .splash-logo,
+  .splash-preview-overlay .splash-glow { animation-duration: 0.4s; }
+}
+
+/* Z·灵动轨迹开屏：Z 笔画绘制 → Logo 浮现 → 放大融入首页 */
+.splash-z {
+  position: absolute; left: 50%; top: 50%;
+  width: 104px; height: 104px; margin-top: -26px;
+  transform: translate(-50%, -50%);
+  transform-origin: center;
+  pointer-events: none; opacity: 0;
+  will-change: transform, opacity;
+}
+html[data-splash="zoom"] .splash-screen:not(.splash-preview-overlay) .splash-z {
+  opacity: 1; transform: translate(-50%, -50%) scale(0.9);
+}
+html[data-splash="zoom"] .splash-screen:not(.splash-preview-overlay) .splash-logo {
+  opacity: 0;
+}
+.splash-preview-overlay.splash-style-zoom .splash-z {
+  opacity: 1;
+  animation: splash-z-flow 1.15s ease both;
+}
+.splash-preview-overlay.splash-style-zoom .splash-z-path {
+  animation: splash-z-draw 1.15s ease both;
+}
+.splash-preview-overlay.splash-style-zoom .splash-logo {
+  animation: splash-logo-zflow 1.15s ease both;
+}
+@keyframes splash-z-draw {
+  0% { stroke-dashoffset: 260; }
+  32%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes splash-z-flow {
+  0% { transform: translate(-50%, -50%) scale(0.9); opacity: 1; }
+  32% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  55% { transform: translate(-50%, -50%) scale(1); opacity: 0.35; }
+  100% { transform: translate(-50%, -50%) scale(6.5); opacity: 0; }
+}
+@keyframes splash-logo-zflow {
+  0%, 28% { transform: translateY(6px) scale(0.96); opacity: 0; }
+  55% { transform: translateY(0) scale(1); opacity: 1; }
+  78% { opacity: 1; }
+  100% { transform: scale(6.5); opacity: 0; }
+}
+
+/* ============================================================
+   顶部融合 + 滚动流畅 V59（真机反馈：顶部仍突兀、滑动卡顿）
+   Gemini 审计：background-attachment:fixed 是滚动重绘主因，
+   底栏实时模糊次之；标题栏实色渐变盖住背景光晕形成色带。
+   改法：背景附件改 scroll（光晕伪元素仍 fixed 合成层）、
+   标题栏渐变更柔更长+文字投影、滚动中底栏模糊降档。
+   ============================================================ */
+body, html[data-theme="dark"] body,
+html[data-bg] body, html[data-bg-color] body {
+  background-attachment: scroll;
+}
+.app-header {
+  background-image: linear-gradient(180deg,
+    color-mix(in srgb, var(--page) 80%, transparent) 0%,
+    color-mix(in srgb, var(--page) 46%, transparent) 58%,
+    transparent 100%);
+  padding-bottom: 24px;
+  margin-bottom: 2px;
+}
+html[data-theme="dark"] .app-header,
+html[data-theme="dark"][data-black="pure"] .app-header {
+  background-image: linear-gradient(180deg,
+    color-mix(in srgb, var(--page) 80%, transparent) 0%,
+    color-mix(in srgb, var(--page) 46%, transparent) 58%,
+    transparent 100%);
+}
+html[data-bg-color="custom"] .app-header {
+  background-image: linear-gradient(180deg,
+    color-mix(in srgb, var(--bg-c1) 80%, transparent) 0%,
+    color-mix(in srgb, var(--bg-c1) 46%, transparent) 58%,
+    transparent 100%);
+}
+.app-header h1, .app-header .eyebrow {
+  text-shadow: 0 1px 14px color-mix(in srgb, var(--page) 72%, transparent);
+}
+/* 滚动中降档：底栏模糊封顶 8px、光晕动画暂停（已有），停稳恢复质感 */
+html.is-scrolling .bottom-nav {
+  -webkit-backdrop-filter: blur(8px) saturate(1.25);
+  backdrop-filter: blur(8px) saturate(1.25);
+}
+html.is-scrolling[data-glass="none"] .bottom-nav {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  html.is-scrolling .bottom-nav {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

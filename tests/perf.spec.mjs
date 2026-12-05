@@ -85,3 +85,17 @@ test('更多自定义：光晕/圆角/动画速度/大卡样式生效并持久�
   const after = await page.evaluate(() => document.documentElement.getAttribute('data-hero'));
   expect(after).toBe('dark');
 });
+
+test('顶部融合与滚动降档：背景附件不固定、滚动中底栏模糊降档', async ({ page }) => {
+  await openApp(page);
+  const attach = await page.evaluate(() => getComputedStyle(document.body).backgroundAttachment);
+  expect(attach).toBe('scroll');
+  const headerBg = await page.evaluate(() =>
+    getComputedStyle(document.querySelector('.app-header')).backgroundImage);
+  expect(headerBg).toContain('linear-gradient');
+  await page.evaluate(() => document.documentElement.classList.add('is-scrolling'));
+  const blur = await page.evaluate(() =>
+    getComputedStyle(document.querySelector('.bottom-nav')).backdropFilter);
+  expect(blur).toContain('blur(8px)');
+  await page.evaluate(() => document.documentElement.classList.remove('is-scrolling'));
+});
