@@ -12,6 +12,7 @@ const MIME = {
   '.json': 'application/json',
   '.js': 'text/javascript',
   '.png': 'image/png',
+  '.svg': 'image/svg+xml',
   '.css': 'text/css'
 };
 const results = [];
@@ -92,7 +93,7 @@ async function main() {
     const appSource = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const appScriptSource = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
     check('service_worker_updates_open_phone_pages', /service-worker\.js/.test(appScriptSource) && /updateViaCache:\s*"none"/.test(appScriptSource) && /controllerchange/.test(appScriptSource) && !/client\.navigate/.test(workerSource), 'SW must not force-navigate windows');
-    check('service_worker_v2_1_2_prefix_only_cleanup', /college-life-manager-v2\.1\.2/.test(workerSource) && /CACHE_PREFIX/.test(workerSource) && /indexOf\(CACHE_PREFIX\) === 0/.test(workerSource), '');
+    check('service_worker_v2_1_3_prefix_only_cleanup', /college-life-manager-v2\.1\.3/.test(workerSource) && /CACHE_PREFIX/.test(workerSource) && /indexOf\(CACHE_PREFIX\) === 0/.test(workerSource), '');
     check('static_assets_are_extracted_and_precached', /href="\.\/styles\.css"/.test(appSource) && /src="\.\/app\.js"/.test(appSource) && !/<style\b/.test(appSource) && /"\.\/styles\.css"/.test(workerSource) && /"\.\/app\.js"/.test(workerSource), '');
     const now = new Date();
     const recentDates = [];
@@ -204,6 +205,12 @@ async function main() {
         try {
           const response = await fetch(src);
           if (!response.ok) return { src, size, loaded: false };
+          if (src.endsWith('.svg')) {
+            const img = new Image();
+            img.src = src;
+            await img.decode();
+            return { src, size, loaded: img.naturalWidth === size && img.naturalHeight === size };
+          }
           const bitmap = await createImageBitmap(await response.blob());
           const result = { src, size, loaded: bitmap.width === size && bitmap.height === size };
           bitmap.close();
