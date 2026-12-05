@@ -841,77 +841,106 @@ test('Z 开屏逐帧连续：笔画绘出、LIFE 先淡出、Z 加速冲出屏�
   await expect(page.locator('.splash-preview-overlay')).toHaveCount(0, { timeout: 2000 });
 });
 
-test('灵动轨迹淡色：饱和度降低、按底色明暗自适应、光晕/淡入不变', async ({ page }) => {
-  const saturation = (rgb) => {
-    const [r, g, b] = rgb.match(/[\d.]+/g).map(Number).map((v) => v / 255);
-    const max = Math.max(r, g, b); const min = Math.min(r, g, b);
-    if (max === min) return 0;
-    const l = (max + min) / 2;
-    return (max - min) / (1 - Math.abs(2 * l - 1));
-  };
+test('开屏配色与图标一致：Z/LIFE/光晕原色、首帧图标底色平滑过渡到主题色', async ({ page }) => {
+  /* 图标实测色：底 #101820，Z 竖向 #9f61fb→#7c65f9→#5999d8→
+   * #3ebfc3→#2fcdb5，LIFE #c9cdff。三种开屏都用这套，不随强调色。 */
+  const ICON_STOPS = ['rgb(159, 97, 251)', 'rgb(124, 101, 249)', 'rgb(89, 153, 216)',
+    'rgb(62, 191, 195)', 'rgb(47, 205, 181)'];
   const sampleZoom = async () => {
     await page.locator('#splashPreviewButton').scrollIntoViewIfNeeded();
     await page.locator('#splashPreviewButton').click();
     await page.waitForSelector('.splash-preview-overlay.splash-playing');
     const info = await page.evaluate(() => {
       const ov = document.querySelector('.splash-preview-overlay');
+      const bg = ov.querySelector('.splash-bg');
+      const grad = ov.querySelector('linearGradient');
+      const at = (t) => {
+        ov.getAnimations({ subtree: true }).forEach((a) => { a.pause(); a.currentTime = t; });
+        return Number(getComputedStyle(bg, '::before').opacity);
+      };
       return {
-        tone: document.documentElement.getAttribute('data-splash-tone'),
-        stops: [1, 2, 3].map((i) =>
+        stops: [1, 2, 3, 4, 5].map((i) =>
           getComputedStyle(ov.querySelector('.splash-z-stop-' + i)).stopColor),
         life: getComputedStyle(ov.querySelector('.splash-life')).color,
-        bgImage: getComputedStyle(ov.querySelector('.splash-bg')).backgroundImage
+        gradDir: [grad.getAttribute('x2'), grad.getAttribute('y2')],
+        bgColor: getComputedStyle(bg).backgroundColor,
+        themeLayerColor: getComputedStyle(bg, '::before').backgroundColor,
+        glowImage: getComputedStyle(bg, '::after').backgroundImage,
+        themeAt300: at(300), themeAt800: at(800), themeAt1100: at(1100)
       };
     });
     await page.evaluate(() => document.querySelector('.splash-preview-overlay')?.remove());
     return info;
   };
 
-  /* 深色底：浅紫→浅蓝→浅青粉彩，饱和度远低于旧版约 90% */
+  /* 深色：Z 五色标=图标原色、竖向渐变、LIFE 图标色、首帧图标底色 */
   await openApp(page, baseSeed({
-    collegeLifeThemeSettingsV2: JSON.stringify({ mode: 'dark', splashStyle: 'zoom' })
+    collegeLifeThemeSettingsV2: JSON.stringify({ mode: 'dark', splashStyle: 'zoom', accent: 'pink' })
   }));
   await openTheme(page);
   const dark = await sampleZoom();
-  expect(dark.tone).toBe('dark');
-  expect(dark.stops).toEqual(['rgb(184, 166, 232)', 'rgb(165, 184, 232)', 'rgb(159, 211, 221)']);
-  expect(dark.life).toBe('rgb(217, 212, 234)');
-  dark.stops.forEach((c) => expect(saturation(c)).toBeLessThan(0.65));
-  expect(dark.bgImage).toContain('0.15');
+  expect(dark.stops).toEqual(ICON_STOPS);
+  expect(dark.life).toBe('rgb(201, 205, 255)');
+  expect(dark.gradDir).toEqual(['0%', '100%']);
+  expect(dark.bgColor).toBe('rgb(16, 24, 32)');
+  expect(dark.glowImage).toContain('124, 101, 249');
+  expect(dark.glowImage).toContain('0.15');
+  expect(dark.glowImage).not.toContain('236, 72, 153');
+  /* 背景过渡：LIFE 停留期仍图标底色，冲屏后段主题层淡入 */
+  expect(dark.themeAt300).toBe(0);
+  expect(dark.themeAt800).toBeGreaterThan(0.3);
+  expect(dark.themeAt800).toBeLessThan(0.95);
+  expect(dark.themeAt1100).toBe(1);
 
-  /* 光晕扩散共用背景光晕不变（仍 0.26），经典淡入仍无光晕 */
+  /* 光晕扩散：光圈固定图标紫→蓝→青，背景光晕 0.26；淡入无光晕、字标 dark 版 */
   await page.locator('[data-theme-setting="splashStyle"][data-value="glow"]').click();
   await page.locator('#splashPreviewButton').click();
   await page.waitForSelector('.splash-preview-overlay.splash-playing');
-  expect(await page.evaluate(() => getComputedStyle(
-    document.querySelector('.splash-preview-overlay .splash-bg')).backgroundImage))
-    .toContain('0.26');
+  const glow = await page.evaluate(() => {
+    const ov = document.querySelector('.splash-preview-overlay');
+    return {
+      bgGlow: getComputedStyle(ov.querySelector('.splash-bg'), '::after').backgroundImage,
+      core: getComputedStyle(ov.querySelector('.splash-halo-core')).backgroundImage,
+      ring: getComputedStyle(ov.querySelector('.splash-halo-ring')).backgroundImage,
+      outer: getComputedStyle(ov.querySelector('.splash-halo-outer')).backgroundImage,
+      logo: ov.querySelector('.splash-logo').getAttribute('src')
+    };
+  });
+  expect(glow.bgGlow).toContain('0.26');
+  expect(glow.core).toContain('124, 101, 249');
+  expect(glow.ring).toContain('89, 153, 216');
+  expect(glow.outer).toContain('47, 205, 181');
+  expect(glow.logo).toBe('./icons/splash-lockup.svg');
   await page.evaluate(() => document.querySelector('.splash-preview-overlay')?.remove());
   await page.locator('[data-theme-setting="splashStyle"][data-value="fade"]').click();
   await page.locator('#splashPreviewButton').click();
   await page.waitForSelector('.splash-preview-overlay.splash-playing');
   expect(await page.evaluate(() => getComputedStyle(
-    document.querySelector('.splash-preview-overlay .splash-bg')).backgroundImage))
+    document.querySelector('.splash-preview-overlay .splash-bg'), '::after').backgroundImage))
     .toBe('none');
   await page.evaluate(() => document.querySelector('.splash-preview-overlay')?.remove());
 
-  /* 深色主题 + 自选浅色背景：自动用相对深一点的淡色版，仍看得清。
-   * 同页第二次 openApp 的 seed 会被防重复标记挡掉，改手动写设置后刷新。 */
+  /* 浅色主题+自选浅色背景：Z/LIFE 仍图标原色，首帧图标底色，
+   * 主题层过渡目标为自选色；冷启动状态栏先图标色、结束后恢复。 */
   await page.evaluate(() => {
     localStorage.setItem('collegeLifeThemeSettingsV2', JSON.stringify({
-      mode: 'dark', splashStyle: 'zoom',
+      mode: 'light', splashStyle: 'zoom',
       bgColorMode: 'custom', bgColor1: '#f5f0e8', bgColor2: '#ece4d8'
     }));
   });
   await page.reload();
   await page.waitForSelector('.page.active');
-  await page.evaluate(() => document.getElementById('splashScreen')?.remove());
+  await expect(page.locator('#splashScreen')).toHaveCount(0, { timeout: 4000 });
+  expect(await page.evaluate(() =>
+    document.querySelector('meta[name="theme-color"]').content)).toBe('#f5f0e8');
   await openTheme(page);
   const lightBg = await sampleZoom();
-  expect(lightBg.tone).toBe('light');
-  expect(lightBg.stops).toEqual(['rgb(132, 113, 189)', 'rgb(100, 133, 194)', 'rgb(84, 158, 171)']);
-  expect(lightBg.life).toBe('rgb(106, 103, 133)');
-  lightBg.stops.forEach((c) => expect(saturation(c)).toBeLessThan(0.5));
+  expect(lightBg.stops).toEqual(ICON_STOPS);
+  expect(lightBg.life).toBe('rgb(201, 205, 255)');
+  expect(lightBg.bgColor).toBe('rgb(16, 24, 32)');
+  expect(lightBg.themeLayerColor).toBe('rgb(245, 240, 232)');
+  expect(lightBg.themeAt300).toBe(0);
+  expect(lightBg.themeAt1100).toBe(1);
 });
 
 test('确定更改：未确认只预览、取消恢复、确认生效、刷新丢弃未确认', async ({ page }) => {

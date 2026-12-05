@@ -10,10 +10,10 @@
  *   用户有未保存输入时延迟刷新，避免丢失表单内容。
  * - 只清理本应用前缀的旧缓存，不碰同源其他应用的缓存。
  *
- * 版本命名：当前 v2.1.2（v2.1.1 由原 v60 改名），以后按 v2.1.3、v2.1.4… 递进，
+ * 版本命名：当前 v2.1.3（v2.1.1 由原 v60 改名），以后按 v2.1.4、v2.1.5… 递进，
  * 功能大改升 v2.2.0；不要再用 v61 这类旧编号，每次发版同步改 CACHE_NAME 后缀。
  */
-var CACHE_NAME = "college-life-manager-v2.1.2";
+var CACHE_NAME = "college-life-manager-v2.1.3";
 var CACHE_PREFIX = "college-life-manager-";
 var APP_SHELL = [
   "./index.html",
@@ -22,8 +22,7 @@ var APP_SHELL = [
   "./manifest.json",
   "./icons/icon-192-violet.png",
   "./icons/icon-splash-violet-512.png",
-  "./icons/splash-lockup-dark-512.png",
-  "./icons/splash-lockup-light-512.png"
+  "./icons/splash-lockup.svg"
 ];
 var INDEX_URL = new URL("./index.html", self.location).href;
 var SCOPE_URL = self.registration && self.registration.scope

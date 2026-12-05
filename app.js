@@ -1865,24 +1865,18 @@
       function syncThemeColor(resolved) {
         var color = edgeColor(resolved);
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", color);
+        /* 开屏与图标同色（v2.1.3）：冷启动开屏还在时状态栏保持图标
+         * 底色 #101820，与桌面图标/系统启动画面/开屏底色一条线；
+         * 开屏移除后本函数被再次调用，恢复主题边缘色。无开屏或
+         * 减少动态效果时不保持，直接用边缘色。 */
+        var splashEl = document.getElementById("splashScreen");
+        var splashHolding = splashEl &&
+          document.documentElement.getAttribute("data-splash") !== "none" &&
+          !(window.matchMedia &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+        if (meta) meta.setAttribute("content", splashHolding ? "#101820" : color);
         document.documentElement.style.backgroundColor = color;
         document.documentElement.style.colorScheme = resolved;
-        /* 灵动轨迹淡色按开屏底色明暗自适应：与首帧脚本、splashLogoSrc
-         * 同一亮度口径（阈值 0.62），自选背景改色时同步切换深/浅版。 */
-        var n = parseInt(color.slice(1), 16);
-        var lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) +
-          0.114 * (n & 255)) / 255;
-        document.documentElement.setAttribute("data-splash-tone",
-          lum > 0.62 ? "light" : "dark");
-      }
-      function splashLogoSrc(resolved) {
-        var color = edgeColor(resolved || document.documentElement.getAttribute("data-theme"));
-        var n = parseInt(color.slice(1), 16);
-        var lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) +
-          0.114 * (n & 255)) / 255;
-        return lum > 0.62 ? "./icons/splash-lockup-light-512.png"
-          : "./icons/splash-lockup-dark-512.png";
       }
 
       /* ---------- 主题系统 V57 ----------
@@ -2400,7 +2394,7 @@
         root.setAttribute("data-motion-curve", applied.motionCurve);
         root.setAttribute("data-hero-layout", applied.heroLayout);
         var splashLogoEl = document.getElementById("splashLogo");
-        if (splashLogoEl) splashLogoEl.src = splashLogoSrc(resolved);
+        if (splashLogoEl) splashLogoEl.src = "./icons/splash-lockup.svg";
         root.style.setProperty("--bg-c1", applied.bgColor1);
         root.style.setProperty("--bg-c2", applied.bgColor2);
         root.style.setProperty("--glow-i", String(applied.glow / 60));
@@ -2527,26 +2521,13 @@
         var overlay = document.createElement("div");
         overlay.className = "splash-screen splash-preview-overlay splash-style-" + playStyle;
         overlay.setAttribute("aria-hidden", "true");
-        /* 开屏预览用待确认选择：底色/强调色/灵动轨迹色调按待确认
-         * 设置作用域写入覆盖层，不改变全站已保存主题。 */
+        /* 开屏预览用待确认选择：过渡目标底色按待确认设置作用域写入
+         * 覆盖层（::before 主题层），不改变全站已保存主题。开屏配色
+         * 本身固定为图标原色，不随待确认强调色变化。 */
         var pendingResolved = resolveMode(themeSettings.mode);
         var pendingEdge = edgeColorFor(themeSettings, pendingResolved);
-        var pendingColors = accentColors(themeSettings);
-        var pendingRgb = hexToRgb(pendingColors.light);
         overlay.style.setProperty("--page", pendingEdge);
-        overlay.style.setProperty("--bg-c1", themeSettings.bgColor1);
-        overlay.style.setProperty("--accent-rgb",
-          pendingRgb.r + ", " + pendingRgb.g + ", " + pendingRgb.b);
-        var edgeN = parseInt(pendingEdge.slice(1), 16);
-        var edgeLum = (0.299 * ((edgeN >> 16) & 255) + 0.587 * ((edgeN >> 8) & 255) +
-          0.114 * (edgeN & 255)) / 255;
-        var tonePalette = edgeLum > 0.62
-          ? ["#8471bd", "#6485c2", "#549eab", "#6a6785"]
-          : ["#b8a6e8", "#a5b8e8", "#9fd3dd", "#d9d4ea"];
-        overlay.style.setProperty("--splash-z-1", tonePalette[0]);
-        overlay.style.setProperty("--splash-z-2", tonePalette[1]);
-        overlay.style.setProperty("--splash-z-3", tonePalette[2]);
-        overlay.style.setProperty("--splash-life", tonePalette[3]);
+        overlay.style.setProperty("--bg-c1", pendingEdge);
         var bg = document.createElement("span");
         bg.className = "splash-bg";
         overlay.appendChild(bg);
@@ -2572,9 +2553,10 @@
         var grad = document.createElementNS(svgNS, "linearGradient");
         grad.setAttribute("id", "splashZGradientPreview");
         grad.setAttribute("x1", "0%"); grad.setAttribute("y1", "0%");
-        grad.setAttribute("x2", "100%"); grad.setAttribute("y2", "100%");
-        [["0%", "#b8a6e8", "splash-z-stop-1"], ["52%", "#a5b8e8", "splash-z-stop-2"],
-         ["100%", "#9fd3dd", "splash-z-stop-3"]].forEach(function (pair) {
+        grad.setAttribute("x2", "0%"); grad.setAttribute("y2", "100%");
+        [["0%", "#9f61fb", "splash-z-stop-1"], ["25%", "#7c65f9", "splash-z-stop-2"],
+         ["50%", "#5999d8", "splash-z-stop-3"], ["75%", "#3ebfc3", "splash-z-stop-4"],
+         ["100%", "#2fcdb5", "splash-z-stop-5"]].forEach(function (pair) {
           var stop = document.createElementNS(svgNS, "stop");
           stop.setAttribute("class", pair[2]);
           stop.setAttribute("offset", pair[0]);
@@ -2601,8 +2583,7 @@
         overlay.appendChild(lockup);
         var img = document.createElement("img");
         img.className = "splash-logo";
-        img.src = edgeLum > 0.62 ? "./icons/splash-lockup-light-512.png"
-          : "./icons/splash-lockup-dark-512.png";
+        img.src = "./icons/splash-lockup.svg";
         img.alt = "";
         overlay.appendChild(img);
         document.body.appendChild(overlay);
