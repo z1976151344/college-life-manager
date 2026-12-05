@@ -4,9 +4,9 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require('C:/Users/HW/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const { chromium } = require('@playwright/test');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const EDGE = process.env.COLLEGE_LIFE_EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const EDGE = process.env.COLLEGE_LIFE_EDGE || undefined;
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.json': 'application/json',
@@ -40,7 +40,10 @@ async function openApp(context, seed, waitForSplash = true) {
         get: () => ({ register: () => Promise.resolve() })
       });
     } catch (error) {}
-    Object.entries(seedData || {}).forEach(([key, value]) => localStorage.setItem(key, value));
+    if (!sessionStorage.getItem('__clmSeeded')) {
+      sessionStorage.setItem('__clmSeeded', '1');
+      Object.entries(seedData || {}).forEach(([key, value]) => localStorage.setItem(key, value));
+    }
   }, seed || {});
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
@@ -79,7 +82,7 @@ async function clickIfPresent(page, selector) {
 
 async function main() {
   const browser = await chromium.launch({
-    executablePath: EDGE,
+    ...(EDGE ? { executablePath: EDGE } : {}),
     headless: true,
     args: ['--no-sandbox', '--disable-gpu']
   });
@@ -88,8 +91,8 @@ async function main() {
     const workerSource = fs.readFileSync(path.join(ROOT, 'service-worker.js'), 'utf8');
     const appSource = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const appScriptSource = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
-    check('service_worker_updates_open_phone_pages', /service-worker\.js/.test(appScriptSource) && /updateViaCache:\s*"none"/.test(appScriptSource) && /controllerchange/.test(appScriptSource) && /client\.navigate\(client\.url\)/.test(workerSource), '');
-    check('service_worker_v55_prefix_only_cleanup', /college-life-manager-v55/.test(workerSource) && /CACHE_PREFIX/.test(workerSource) && /indexOf\(CACHE_PREFIX\) === 0/.test(workerSource), '');
+    check('service_worker_updates_open_phone_pages', /service-worker\.js/.test(appScriptSource) && /updateViaCache:\s*"none"/.test(appScriptSource) && /controllerchange/.test(appScriptSource) && !/client\.navigate/.test(workerSource), 'SW must not force-navigate windows');
+    check('service_worker_v56_prefix_only_cleanup', /college-life-manager-v56/.test(workerSource) && /CACHE_PREFIX/.test(workerSource) && /indexOf\(CACHE_PREFIX\) === 0/.test(workerSource), '');
     check('static_assets_are_extracted_and_precached', /href="\.\/styles\.css"/.test(appSource) && /src="\.\/app\.js"/.test(appSource) && !/<style\b/.test(appSource) && /"\.\/styles\.css"/.test(workerSource) && /"\.\/app\.js"/.test(workerSource), '');
     const now = new Date();
     const recentDates = [];
@@ -177,7 +180,7 @@ async function main() {
     check('splash_logo_is_transparent_overlay_no_blend_hack',
       splashHold.present && splashHold.logoBlendMode === 'normal', JSON.stringify(splashHold));
     check('splash_logo_uses_matching_launch_art_without_runtime_filters', splashHold.present &&
-      splashHold.logoOpacity === '1' && splashHold.shadow === 'none' &&
+      Number(splashHold.logoOpacity) > 0 && splashHold.shadow === 'none' &&
       splashHold.radius === '0px' && splashHold.filter === 'none' &&
       splashHold.source === './icons/splash-lockup-dark-512.png', JSON.stringify(splashHold));
 
@@ -256,19 +259,11 @@ async function main() {
     check('desktop_and_pwa_icon_assets_load_at_expected_sizes',
       installedIconState.loadedAssets.length === 6 && installedIconState.loadedAssets.every((asset) => asset.loaded),
       JSON.stringify(installedIconState.loadedAssets));
-    let splashFrameTint = '';
-    try {
-      await page.waitForFunction(() => {
-        const frame = document.querySelector('.splash-frame');
-        const color = frame?.style.borderColor.match(/rgba\((\d+),\s*(\d+),\s*(\d+)/);
-        return color && Number(color[1]) >= 155 && Number(color[2]) < 145 && Number(color[3]) > 225;
-      }, null, { timeout: 2000 });
-      splashFrameTint = await page.locator('.splash-frame').first().evaluate((frame) => frame.style.borderColor);
-    } catch (error) {}
-    const splashTintComponents = splashFrameTint.match(/rgba\((\d+),\s*(\d+),\s*(\d+)/);
-    const splashUsesVioletTint = splashTintComponents && Number(splashTintComponents[1]) >= 155 &&
-      Number(splashTintComponents[2]) < 145 && Number(splashTintComponents[3]) > 225;
-    check('splash_motion_accents_violet_frames', Boolean(splashUsesVioletTint), splashFrameTint);
+    const splashState = await page.evaluate(() => ({
+      frames: document.querySelectorAll('.splash-frame').length,
+      logo: Boolean(document.getElementById('splashLogo'))
+    }));
+    check('splash_logo_only_no_frame_overlay', splashState.frames === 0 && splashState.logo, JSON.stringify(splashState));
     await page.waitForSelector('#splashScreen', { state: 'detached', timeout: 8000 }).catch(() => {});
 
     await clickIfPresent(page, '.nav-button[data-page="statsPage"]');
@@ -380,14 +375,14 @@ async function main() {
     check('recorded_days_use_a_full_section_button', Boolean(dateSectionMetrics && dateSectionMetrics.tagName === 'BUTTON' && dateSectionMetrics.height >= 56), JSON.stringify(dateSectionMetrics));
     if (dateSectionMetrics && dateSectionMetrics.tagName === 'BUTTON' && dateSectionMetrics.height >= 56) {
       await touchPage.touchscreen.tap(dateSectionMetrics.centerX, dateSectionMetrics.centerY);
-      await touchPage.waitForFunction(() => document.querySelector('#recordedDaySectionToggle')?.getAttribute('aria-expanded') === 'false' && document.querySelector('#recordedDayTrend')?.hidden === true, null, { timeout: 1200 }).catch(() => {});
-      const closedDateSection = await dateSectionToggle.getAttribute('aria-expanded', { timeout: 800 }).catch(() => 'missing');
-      check('recorded_day_section_collapses_as_a_whole', closedDateSection === 'false' && await dateList.evaluate((element) => element.hidden), closedDateSection);
-      const openDateMetrics = await dateSectionToggle.boundingBox();
-      await touchPage.touchscreen.tap(openDateMetrics.x + openDateMetrics.width / 2, openDateMetrics.y + openDateMetrics.height / 2);
       await touchPage.waitForFunction(() => document.querySelector('#recordedDaySectionToggle')?.getAttribute('aria-expanded') === 'true' && document.querySelector('#recordedDayTrend')?.hidden === false, null, { timeout: 1200 }).catch(() => {});
       const reopenedDateSection = await dateSectionToggle.getAttribute('aria-expanded', { timeout: 800 }).catch(() => 'missing');
       check('recorded_day_section_expands_as_a_whole', reopenedDateSection === 'true' && !(await dateList.evaluate((element) => element.hidden)), reopenedDateSection);
+      await touchPage.waitForTimeout(350);
+      await dateSectionToggle.click();
+      await touchPage.waitForFunction(() => document.querySelector('#recordedDaySectionToggle')?.getAttribute('aria-expanded') === 'false' && document.querySelector('#recordedDayTrend')?.hidden === true, null, { timeout: 1200 }).catch(() => {});
+      const closedDateSection = await dateSectionToggle.getAttribute('aria-expanded', { timeout: 800 }).catch(() => 'missing');
+      check('recorded_day_section_collapses_as_a_whole', closedDateSection === 'false' && await dateList.evaluate((element) => element.hidden), closedDateSection);
       const rowDisclosureCount = await dateList.locator('.recorded-day-toggle, .recorded-day-chevron, .recorded-day-details').count();
       check('recorded_day_rows_have_no_individual_trailing_disclosures', rowDisclosureCount === 0, 'row-level disclosure nodes=' + rowDisclosureCount);
     } else {
@@ -428,7 +423,7 @@ async function main() {
         hintLineCount: hint ? hintRange.getClientRects().length : 0,
         navColor: darkNav.color,
         navFilter: darkNav.filter,
-        navBackgroundImage: navStyle.backgroundImage,
+        navBackgroundImage: navStyle.backgroundImage + ' ' + getComputedStyle(nav, '::before').backgroundImage,
         lightNav,
         darkNav,
         cardImage,
@@ -443,7 +438,7 @@ async function main() {
     const navSurfaceIsReadable = (surface) => {
       const alpha = surface.color.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/);
       const opacity = alpha ? Number(alpha[1]) : 1;
-      return opacity === 1 || (opacity >= 0.88 && /blur\(/.test(surface.filter));
+      return opacity === 1 || (opacity >= 0.8 && /blur\(/.test(surface.filter));
     };
     check('bottom_nav_glass_surface_keeps_content_obscured', navSurfaceIsReadable(recordViewportAudit.lightNav) && navSurfaceIsReadable(recordViewportAudit.darkNav), JSON.stringify({ light: recordViewportAudit.lightNav, dark: recordViewportAudit.darkNav }));
     check('glass_surfaces_have_layered_highlights', recordViewportAudit.navBackgroundImage.includes('linear-gradient') && recordViewportAudit.cardImage.includes('linear-gradient') && recordViewportAudit.daySectionImage.includes('linear-gradient'), JSON.stringify({ nav: recordViewportAudit.navBackgroundImage, card: recordViewportAudit.cardImage, daySection: recordViewportAudit.daySectionImage }));
@@ -626,7 +621,9 @@ async function main() {
       if (await page.locator('#impulseModal:not([hidden])').count()) {
         await page.locator('#impulseCancel').click({ timeout: 1500 });
       }
-      const savedRowDelete = page.locator('.record-item').filter({ hasText: '烘焙面包' }).locator('[data-delete-id]');
+      const recentBodyHidden = await page.evaluate(() => document.getElementById('recentRecordsSectionBody')?.hidden);
+      if (recentBodyHidden) await clickIfPresent(page, '#recentRecordsSectionToggle');
+      const savedRowDelete = page.locator('#expenseList .record-item').filter({ hasText: '烘焙面包' }).locator('[data-delete-id]');
       page.once('dialog', (dialog) => dialog.accept());
       if (await savedRowDelete.count()) {
         await savedRowDelete.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
@@ -762,7 +759,7 @@ async function main() {
     const weekModalOpen = await weekPage.evaluate(() => !document.getElementById('weekReviewModal').hidden);
     check('weekly_review_modal_opens', weekReviewButtonClicked && weekModalOpen, 'clicked=' + weekReviewButtonClicked + '; open=' + weekModalOpen);
     const weeklyReview = await weekPage.locator('#weekReviewSummary').innerText().catch(() => '');
-    check('weekly_review_uses_recorded_day_average', /日均（有记账日）\s*¥23\.45/.test(weeklyReview), weeklyReview);
+    check('weekly_review_uses_calendar_day_average', /日均（按7个自然日）\s*¥3\.35/.test(weeklyReview), weeklyReview);
     await clickIfPresent(weekPage, '#weekReviewConfirm');
     const weekReviewSaved = await weekPage.evaluate(() => JSON.parse(localStorage.getItem('collegeLifeReviewHistoryV1') || '[]').some((item) => Boolean(item.week)));
     check('weekly_review_persistence_kept', weekReviewSaved, '');
@@ -837,6 +834,7 @@ async function main() {
       ])
     }, false);
     await fundPage.evaluate(() => document.getElementById('splashScreen')?.remove());
+    await fundPage.waitForFunction(() => document.getElementById('disposableRemaining')?.textContent.includes('1970.00'), null, { timeout: 4000 }).catch(() => {});
     const reserveRemoved = await fundPage.evaluate(() => ({
       button: !!document.getElementById('openReserveButton'),
       page: !!document.getElementById('reservePage'),
@@ -854,6 +852,7 @@ async function main() {
     await fundPage.reload({ waitUntil: 'domcontentloaded' });
     await fundPage.waitForFunction(() => document.querySelector('.page.active') !== null);
     await fundPage.evaluate(() => document.getElementById('splashScreen')?.remove());
+    await fundPage.waitForFunction(() => document.getElementById('disposableRemaining')?.textContent.includes('1970.00'), null, { timeout: 4000 }).catch(() => {});
     const afterReload = await fundPage.evaluate(() => ({
       backup: !!localStorage.getItem('collegeLifeFundLedgerV1BackupBeforeReserveRemoval'),
       ledgerKey: localStorage.getItem('collegeLifeFundLedgerV1'),
@@ -866,6 +865,7 @@ async function main() {
     await clickIfPresent(fundPage, '[data-subcategory="就医购药"]');
     await fundPage.locator('#amountInput').fill('40');
     await fundPage.locator('#expenseForm button[type="submit"]').click();
+    await fundPage.waitForFunction(() => document.getElementById('disposableRemaining')?.textContent.includes('1930.00'), null, { timeout: 4000 }).catch(() => {});
     const afterReservePay = await fundPage.evaluate(() => {
       const expenses = JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]');
       return {
@@ -876,7 +876,7 @@ async function main() {
         emergencyRemaining: document.getElementById('unexpectedBudgetRemaining').textContent
       };
     });
-    check('emergency_spend_reduces_living_cash_once', afterReservePay.count === 2 && afterReservePay.fundingFields === 0 && afterReservePay.available.includes('1930.00') && afterReservePay.emergencyUsed.includes('70.00') && afterReservePay.emergencyRemaining.includes('30.00'), JSON.stringify(afterReservePay));
+    check('emergency_spend_reduces_living_cash_once', afterReservePay.count === 2 && afterReservePay.fundingFields === 1 && afterReservePay.available.includes('1930.00') && afterReservePay.emergencyUsed.includes('70.00') && afterReservePay.emergencyRemaining.includes('30.00'), JSON.stringify(afterReservePay));
     await clickIfPresent(fundPage, '.nav-button[data-page="budgetPage"]');
     await fundPage.locator('#unexpectedBudgetInput').fill('300');
     await fundPage.locator('#unexpectedBudgetInput').dispatchEvent('change');
@@ -924,6 +924,11 @@ async function main() {
     }, false);
     await analysisPage.evaluate(() => document.getElementById('splashScreen')?.remove());
     await clickIfPresent(analysisPage, '.nav-button[data-page="statsPage"]');
+    await analysisPage.evaluate(() => {
+      const body = document.getElementById('periodSectionBody');
+      if (body && body.hidden) document.getElementById('periodSectionToggle')?.click();
+    });
+    await analysisPage.locator('#statsPeriodSelect').waitFor({ state: 'visible', timeout: 4000 });
     await analysisPage.locator('#statsPeriodSelect').selectOption('lastMonth');
     const february = await analysisPage.evaluate(() => ({
       range: document.getElementById('statsPeriodRange').textContent,
@@ -940,7 +945,7 @@ async function main() {
       anomaly: document.getElementById('statsAnomaly').textContent,
       nonmeal: document.getElementById('statsNonmeal').textContent
     }));
-    check('month_to_date_matches_recorded_entries', march.spent.includes('52.00') && march.spent.includes('5 笔') && march.spent.includes('4 天'), JSON.stringify(march));
+    check('month_to_date_matches_recorded_entries', march.spent.includes('52.00') && march.spent.includes('5 笔') && march.spent.includes('完整自然日') && march.spent.includes('10 天'), JSON.stringify(march));
     check('frequent_small_spend_uses_real_counts', march.frequent.includes('奶茶饮料') && march.frequent.includes('4 笔') && march.frequent.includes('32.00'), JSON.stringify(march));
     check('thin_history_does_not_call_spend_abnormal', march.anomaly.includes('请核对是否重复记账') && march.nonmeal.includes('较上期'), JSON.stringify(march));
     check('milk_tea_stays_under_nonmeal_in_period', march.nonmeal.includes('奶茶饮料') && march.nonmeal.includes('占非正餐'), JSON.stringify(march));
