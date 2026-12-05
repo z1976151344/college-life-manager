@@ -1771,6 +1771,22 @@
             historyList.appendChild(item);
           });
         }
+        var suggestionsSummary = document.getElementById("budgetSuggestionsSummary");
+        if (suggestionsSummary) {
+          suggestionsSummary.textContent = analysis.suggestions.length > 0
+            ? "共 " + analysis.suggestions.length + " 条建议 · 点按收起/展开"
+            : "暂无调整建议";
+        }
+        var historySummary = document.getElementById("budgetHistorySummary");
+        if (historySummary) {
+          if (history.length === 0) {
+            historySummary.textContent = "暂无预算调整记录";
+          } else {
+            var latest = history[history.length - 1];
+            historySummary.textContent = "共 " + history.length + " 条 · 最近：" + (latest.label || "预算调整") +
+              " ¥" + formatMoney(latest.before) + " → ¥" + formatMoney(latest.after);
+          }
+        }
         if (timeElement) timeElement.textContent = "分析时间：" + formatBackupTime(analysis.generatedAt);
       }
 
@@ -2220,6 +2236,12 @@
 
       function renderCategoryRanking(categoryData) {
         elements.categoryRanking.textContent = "";
+        var rankingSummary = document.getElementById("categoryRankingSummary");
+        if (rankingSummary) {
+          rankingSummary.textContent = categoryData.length === 0
+            ? "本月暂无消费记录"
+            : "共 " + categoryData.length + " 个分类 · 最高 " + categoryData[0].category + " ¥" + formatMoney(categoryData[0].amount) + " · 按金额排列";
+        }
 
         if (categoryData.length === 0) {
           var empty = document.createElement("p");
@@ -2357,6 +2379,25 @@
           toggle.setAttribute("aria-expanded", open ? "true" : "false");
           body.hidden = !open;
         });
+      }
+
+      function setupCollapsibleSection(toggleId, bodyId) {
+        var toggle = document.getElementById(toggleId);
+        var body = document.getElementById(bodyId);
+        if (!toggle || !body || toggle.dataset.bound === "true") return;
+        toggle.dataset.bound = "true";
+        toggle.addEventListener("click", function () {
+          var open = toggle.getAttribute("aria-expanded") !== "true";
+          toggle.setAttribute("aria-expanded", open ? "true" : "false");
+          body.hidden = !open;
+        });
+      }
+
+      function setupNewCollapsibleSections() {
+        setupCollapsibleSection("budgetHistoryToggle", "budgetHistorySectionBody");
+        setupCollapsibleSection("forecastSectionToggle", "forecastSectionBody");
+        setupCollapsibleSection("budgetSuggestionsToggle", "budgetSuggestions");
+        setupCollapsibleSection("categoryRankingToggle", "categoryRankingBody");
       }
 
       function renderStatisticsAnalysis(statistics) {
@@ -2847,8 +2888,8 @@
         }
         var isDark = document.documentElement.getAttribute("data-theme") === "dark";
         var strokeColor = isDark ? "#42d6e8" : "#2563eb";
-        var gridColor = "rgba(127,140,160,0.25)";
-        var textColor = "#64748b";
+        var gridColor = isDark ? "rgba(167,182,192,0.32)" : "rgba(127,140,160,0.25)";
+        var textColor = isDark ? "#a7b6c0" : "#64748b";
 
         var w = 360;
         var h = 180;
@@ -2911,7 +2952,7 @@
 
       function buildDonutSVG(perCategory) {
         var donutDark = document.documentElement.getAttribute("data-theme") === "dark";
-        var donutLabelColor = donutDark ? "#94a3b8" : "#64748b";
+        var donutLabelColor = donutDark ? "#b8c7d1" : "#64748b";
         var donutTotalColor = donutDark ? "#f1f5f9" : "#0f172a";
         var active = perCategory.filter(function (c) { return c.amount > 0; });
         if (active.length === 0) {
@@ -3528,6 +3569,13 @@ function setupLast20DaysSection() {
           if (forecast.elapsedDays < 10 || diffRatio > 0.3) {
             confidenceNote = "两模型差异较大";
           }
+        }
+
+        var forecastSummary = document.getElementById("forecastCollapsedSummary");
+        if (forecastSummary) {
+          forecastSummary.textContent = "综合预计 ¥" + formatMoney(forecast.forecastOrdinaryTotal) +
+            " · 预计剩余 " + formatSignedMoney(forecast.forecastRemaining) +
+            " · " + forecast.risk + " · 双模型 60% + 40%";
         }
 
         var html = "";
@@ -4605,6 +4653,7 @@ function setupLast20DaysSection() {
       setupInstallPrompt();
       setupRecordedDaySection();
       setupRecentRecordsSection();
+      setupNewCollapsibleSections();
       setupStatsAnalysis();
 
       applyTheme(loadThemeSetting());
