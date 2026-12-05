@@ -985,6 +985,108 @@ async function main() {
     }
     await analysisContext.close();
 
+    // Storage failure regression: failed writes must not look like successful saves.
+    const expenseFailureContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const expenseFailurePage = await openApp(expenseFailureContext, {
+      collegeLifeExpensesV1: JSON.stringify([]),
+      collegeLifeBudgetSettingsV2: JSON.stringify(baseSettings)
+    }, false);
+    await expenseFailurePage.evaluate(() => document.getElementById('splashScreen')?.remove());
+    await clickIfPresent(expenseFailurePage, '.nav-button[data-page="recordPage"]');
+    await clickIfPresent(expenseFailurePage, '[data-category="非正餐"]');
+    await clickIfPresent(expenseFailurePage, '[data-subcategory="奶茶饮料"]');
+    await expenseFailurePage.evaluate(() => {
+      const originalSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'collegeLifeExpensesV1') {
+          throw new DOMException('Quota exceeded', 'QuotaExceededError');
+        }
+        return originalSetItem.call(this, key, value);
+      };
+    });
+    await expenseFailurePage.locator('#amountInput').fill('12');
+    await expenseFailurePage.locator('#expenseForm button[type="submit"]').click();
+    const expenseFailureState = await expenseFailurePage.evaluate(() => ({
+      amount: document.getElementById('amountInput').value,
+      saved: JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]').length,
+      toast: document.getElementById('toast')?.textContent || ''
+    }));
+    check('storage_failure_does_not_report_expense_saved',
+      expenseFailureState.saved === 0 && expenseFailureState.amount === '12' &&
+      expenseFailureState.toast.includes('浏览器存储不可用'),
+      JSON.stringify(expenseFailureState));
+    await expenseFailureContext.close();
+
+    const deleteFailureContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const deleteFailurePage = await openApp(deleteFailureContext, {
+      collegeLifeExpensesV1: JSON.stringify([{
+        id: 'storage-delete-protected',
+        amount: 18,
+        category: '固定支出',
+        subcategory: '日用品',
+        satisfaction: '',
+        date: dateKey(new Date()),
+        note: '',
+        createdAt: new Date().toISOString()
+      }]),
+      collegeLifeBudgetSettingsV2: JSON.stringify(baseSettings)
+    }, false);
+    await deleteFailurePage.evaluate(() => document.getElementById('splashScreen')?.remove());
+    await clickIfPresent(deleteFailurePage, '.nav-button[data-page="recordPage"]');
+    await clickIfPresent(deleteFailurePage, '#recentRecordsSectionToggle');
+    deleteFailurePage.on('dialog', (dialog) => dialog.accept());
+    await deleteFailurePage.evaluate(() => {
+      const originalSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'collegeLifeExpensesV1') {
+          throw new DOMException('Quota exceeded', 'QuotaExceededError');
+        }
+        return originalSetItem.call(this, key, value);
+      };
+    });
+    await deleteFailurePage.locator('#expenseList [data-delete-id="storage-delete-protected"]').click();
+    const deleteFailureState = await deleteFailurePage.evaluate(() => ({
+      stored: JSON.parse(localStorage.getItem('collegeLifeExpensesV1') || '[]').length,
+      visible: document.querySelectorAll('#expenseList [data-record-id="storage-delete-protected"]').length,
+      toast: document.getElementById('toast')?.textContent || ''
+    }));
+    check('storage_failure_rolls_back_expense_delete',
+      deleteFailureState.stored === 1 && deleteFailureState.visible === 1 &&
+      deleteFailureState.toast.includes('浏览器存储不可用'),
+      JSON.stringify(deleteFailureState));
+    await deleteFailureContext.close();
+
+    const budgetFailureContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const budgetFailurePage = await openApp(budgetFailureContext, {
+      collegeLifeExpensesV1: JSON.stringify([]),
+      collegeLifeBudgetSettingsV2: JSON.stringify(baseSettings)
+    }, false);
+    await budgetFailurePage.evaluate(() => document.getElementById('splashScreen')?.remove());
+    await clickIfPresent(budgetFailurePage, '.nav-button[data-page="budgetPage"]');
+    await budgetFailurePage.evaluate(() => {
+      const originalSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'collegeLifeBudgetSettingsV2') {
+          throw new DOMException('Quota exceeded', 'QuotaExceededError');
+        }
+        return originalSetItem.call(this, key, value);
+      };
+    });
+    const livingBudgetInput = budgetFailurePage.locator('[data-setting="living"]');
+    await livingBudgetInput.fill('2500');
+    await livingBudgetInput.dispatchEvent('change');
+    const budgetFailureState = await budgetFailurePage.evaluate(() => ({
+      input: document.querySelector('[data-setting="living"]')?.value || '',
+      stored: JSON.parse(localStorage.getItem('collegeLifeBudgetSettingsV2') || '{}').living,
+      toast: document.getElementById('toast')?.textContent || ''
+    }));
+    check('storage_failure_restores_last_saved_budget',
+      budgetFailureState.stored === baseSettings.living &&
+      budgetFailureState.input === baseSettings.living.toFixed(2) &&
+      budgetFailureState.toast.includes('浏览器存储不可用'),
+      JSON.stringify(budgetFailureState));
+    await budgetFailureContext.close();
+
     const failed = results.filter((item) => !item.pass);
     console.log(JSON.stringify({ root: ROOT, passed: results.length - failed.length, failed: failed.length, results }, null, 2));
     process.exitCode = failed.length ? 1 : 0;
