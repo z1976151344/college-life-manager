@@ -3549,3 +3549,234 @@
     .budget-card::before {
       background-size: 100% 130px, 100% 130px, 140px 140px;
     }
+
+    /* ============================================================
+       液态玻璃 V10：可自定义调节层（桥 2026-12-05 要求）
+       ------------------------------------------------------------
+       三个用户可调参数由 JS 写入 :root 自定义属性（0..1）：
+         --lg-i 强度：材质透明度、饱和度、边缘镜面、背景光晕
+         --lg-b 模糊：导航真模糊半径（卡片仍不用实时 backdrop，
+                 沿用 V9 性能经验，长卡不掉帧）
+         --lg-h 高光：镜面层不透明度
+       默认值（60/55/60）与 V9 观感接近；深色材质不透明度有下限，
+       强度拉满也不会再出现浅灰紫大卡、白字低对比。
+       ============================================================ */
+    :root {
+      --lg-i: 0.6;
+      --lg-b: 0.55;
+      --lg-h: 0.6;
+    }
+
+    .card,
+    .budget-card,
+    .modal-card,
+    .stat-card {
+      background-color: color-mix(in srgb, rgb(255, 255, 255) calc((0.88 - var(--lg-i) * 0.4) * 100%), transparent);
+      box-shadow:
+        var(--lg-shadow),
+        var(--lg-thickness),
+        var(--lg-contact),
+        inset 0 1px 0 color-mix(in srgb, rgb(255, 255, 255) calc(var(--lg-i) * 85%), transparent),
+        inset 1px 0 0 color-mix(in srgb, rgb(255, 255, 255) calc(var(--lg-i) * 28%), transparent),
+        inset -1px 0 0 color-mix(in srgb, rgb(255, 255, 255) calc(var(--lg-i) * 18%), transparent);
+    }
+
+    html[data-theme="dark"] .card,
+    html[data-theme="dark"] .budget-card,
+    html[data-theme="dark"] .modal-card,
+    html[data-theme="dark"] .stat-card {
+      background-color: color-mix(in srgb, rgb(23, 33, 44) calc((0.97 - var(--lg-i) * 0.2) * 100%), transparent);
+      box-shadow:
+        var(--lg-shadow),
+        var(--lg-thickness),
+        var(--lg-contact),
+        inset 0 1px 0 color-mix(in srgb, rgb(214, 232, 248) calc(8% + var(--lg-i) * 30%), transparent),
+        inset 1px 0 0 color-mix(in srgb, rgb(180, 205, 230) calc(var(--lg-i) * 16%), transparent),
+        inset -1px 0 0 color-mix(in srgb, rgb(180, 205, 230) calc(var(--lg-i) * 10%), transparent);
+    }
+
+    .card::before,
+    .budget-card::before,
+    .modal-card::before,
+    .stat-card::before {
+      opacity: calc(0.3 + var(--lg-h) * 0.7);
+    }
+
+    html[data-theme="dark"] .card::before,
+    html[data-theme="dark"] .budget-card::before,
+    html[data-theme="dark"] .modal-card::before,
+    html[data-theme="dark"] .stat-card::before {
+      opacity: calc(0.22 + var(--lg-h) * 0.56);
+    }
+
+    .hero::before {
+      opacity: calc(0.35 + var(--lg-h) * 0.55);
+    }
+
+    .bottom-nav {
+      -webkit-backdrop-filter: blur(calc(6px + var(--lg-b) * 24px)) saturate(calc(1.1 + var(--lg-i) * 0.85));
+      backdrop-filter: blur(calc(6px + var(--lg-b) * 24px)) saturate(calc(1.1 + var(--lg-i) * 0.85));
+    }
+
+    .bottom-nav::before {
+      opacity: calc(0.25 + var(--lg-h) * 0.6);
+    }
+
+    body::before,
+    body::after {
+      opacity: calc(0.18 + var(--lg-i) * 0.5);
+    }
+
+    html[data-theme="dark"] body::before,
+    html[data-theme="dark"] body::after {
+      opacity: calc(0.12 + var(--lg-i) * 0.34);
+    }
+
+    /* 液态玻璃调节控件 */
+    .glass-settings {
+      margin-top: 14px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .glass-setting-row {
+      display: grid;
+      grid-template-columns: 72px 1fr 40px;
+      align-items: center;
+      gap: 12px;
+      min-height: 44px;
+    }
+
+    .glass-setting-label {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .glass-setting-value {
+      font-size: 13px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+    }
+
+    .glass-setting-slider {
+      width: 100%;
+      min-height: 44px;
+      accent-color: #7c3aed;
+      cursor: pointer;
+      touch-action: pan-y;
+    }
+
+    .glass-settings .secondary-button {
+      justify-self: start;
+      min-height: 44px;
+      padding: 8px 16px;
+    }
+
+    /* ============================================================
+       点击动画优化：按压缩放 + 亮度，弹簧式收尾
+       只动 transform/filter，不引起布局抖动、不延迟实际操作；
+       触摸端去掉高亮闪烁与双击缩放延迟。
+       ============================================================ */
+    button,
+    summary,
+    .record-item,
+    .theme-button,
+    .quick-note-button,
+    .day-detail-button {
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    .primary-button,
+    .secondary-button,
+    .category-button,
+    .theme-button,
+    .quick-note-button,
+    .suggestion-action,
+    .page-entry-button,
+    .install-button,
+    .delete-button,
+    .day-detail-button,
+    .record-item {
+      transition:
+        transform 190ms cubic-bezier(0.34, 1.45, 0.64, 1),
+        filter 160ms ease,
+        box-shadow 200ms ease,
+        background-color 200ms ease;
+    }
+
+    .primary-button:active,
+    .secondary-button:active,
+    .category-button:active,
+    .theme-button:active,
+    .quick-note-button:active,
+    .suggestion-action:active,
+    .page-entry-button:active,
+    .install-button:active,
+    .day-detail-button:active {
+      transform: scale(0.97) translate3d(0, 0, 0);
+      filter: brightness(1.05);
+    }
+
+    .delete-button:active {
+      transform: scale(0.94) translate3d(0, 0, 0);
+      filter: brightness(1.06);
+    }
+
+    .record-item:active {
+      transform: scale(0.99) translate3d(0, 0, 0);
+      filter: brightness(1.03);
+    }
+
+    .nav-button {
+      transition:
+        color 200ms ease,
+        transform 190ms cubic-bezier(0.34, 1.45, 0.64, 1),
+        filter 160ms ease;
+    }
+
+    .nav-button:active {
+      transform: scale(0.93) translate3d(0, 0, 0);
+      filter: brightness(1.08);
+    }
+
+    .budget-card:active {
+      transform: scale(0.985) translate3d(0, 0, 0);
+      filter: brightness(1.03);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .primary-button,
+      .secondary-button,
+      .category-button,
+      .theme-button,
+      .quick-note-button,
+      .suggestion-action,
+      .page-entry-button,
+      .install-button,
+      .delete-button,
+      .day-detail-button,
+      .record-item,
+      .nav-button,
+      .budget-card {
+        transition: none;
+      }
+
+      .primary-button:active,
+      .secondary-button:active,
+      .category-button:active,
+      .theme-button:active,
+      .quick-note-button:active,
+      .suggestion-action:active,
+      .page-entry-button:active,
+      .install-button:active,
+      .delete-button:active,
+      .day-detail-button:active,
+      .record-item:active,
+      .nav-button:active,
+      .budget-card:active {
+        transform: none;
+        filter: none;
+      }
+    }
