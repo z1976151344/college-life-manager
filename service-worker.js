@@ -10,7 +10,7 @@
  *   用户有未保存输入时延迟刷新，避免丢失表单内容。
  * - 只清理本应用前缀的旧缓存，不碰同源其他应用的缓存。
  */
-var CACHE_NAME = "college-life-manager-v59";
+var CACHE_NAME = "college-life-manager-v60";
 var CACHE_PREFIX = "college-life-manager-";
 var APP_SHELL = [
   "./index.html",
