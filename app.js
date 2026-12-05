@@ -142,7 +142,7 @@
       /* ---------- 启动品牌展示配置：替换正式图标时只需改 HTML/CSS 占位内容与此处停留时长 ---------- */
       var SPLASH_CONFIG = {
         /* 启动层时间轴：稳定展示 -> 字标收拢 + 首页浮现（同一帧循环驱动） */
-        stableMs: 120,
+        stableMs: 90,
         exitMs: 520,
         /* 首页浮现的起始透明度与位移 */
         homeStartOpacity: 0.35,
@@ -1845,24 +1845,32 @@
         renderSystemStageSummary(document.getElementById("stageSummaryContent"), statistics, monthExpenses, now);
       }
 
-      /* 启动层是固定品牌深色，期间状态栏必须同色，否则会出现"深色画面 + 浅色状态栏"的割裂。
-       * 启动层移除后再按主题切回，用户感知不到这次换色。 */
-      var splashActive = true;
-      function syncThemeColor(resolved) {
-        var meta = document.querySelector('meta[name="theme-color"]');
-        if (!meta) return;
-        if (splashActive) {
-          meta.setAttribute("content", "#101820");
-          return;
-        }
+      /* 启动层底色跟随主题（V60 黑边修复）。 */
+      /* 边缘底色唯一口径：状态栏、html 背景、开屏底色、overscroll 露底
+       * 全部同色。开屏也跟随主题，不再固定深色造成顶部黑边。 */
+      function edgeColor(resolved) {
         if (themeSettings && themeSettings.bgColorMode === "custom") {
-          meta.setAttribute("content", themeSettings.bgColor1);
-        } else if (resolved === "dark") {
-          meta.setAttribute("content",
-            themeSettings && themeSettings.black === "pure" ? "#000000" : "#101820");
-        } else {
-          meta.setAttribute("content", "#f3f5f9");
+          return themeSettings.bgColor1;
         }
+        if (resolved === "dark") {
+          return themeSettings && themeSettings.black === "pure" ? "#000000" : "#101820";
+        }
+        return "#f3f5f9";
+      }
+      function syncThemeColor(resolved) {
+        var color = edgeColor(resolved);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", color);
+        document.documentElement.style.backgroundColor = color;
+        document.documentElement.style.colorScheme = resolved;
+      }
+      function splashLogoSrc(resolved) {
+        var color = edgeColor(resolved || document.documentElement.getAttribute("data-theme"));
+        var n = parseInt(color.slice(1), 16);
+        var lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) +
+          0.114 * (n & 255)) / 255;
+        return lum > 0.62 ? "./icons/splash-lockup-light-512.png"
+          : "./icons/splash-lockup-dark-512.png";
       }
 
       /* ---------- 主题系统 V57 ----------
@@ -1896,7 +1904,10 @@
         glow: 60, radius: 22, animSpeed: "standard", heroStyle: "status",
         bgStyle: "glow", cardStyle: "glass", accentGradient: "off",
         splashStyle: "fade", bgColorMode: "theme",
-        bgColor1: "#101820", bgColor2: "#1f2937"
+        bgColor1: "#101820", bgColor2: "#1f2937",
+        fontWeight: "standard", letterSpacing: "standard", density: "standard",
+        edgeGlow: "off", navShape: "capsule", motionCurve: "spring",
+        heroLayout: "standard"
       };
       /* 主题预设 V59（Gemini 设计）：一键打包整套设置；手动改任一参与
        * 比对的单项后自动变「自定义」（由 matchThemePreset 推导，不存状态）。
@@ -1905,49 +1916,58 @@
         { id: "campus-morning", name: "早八薄荷", settings: {
           mode: "light", black: "standard", accent: "teal", style: "soft",
           dock: "fixed", tabAnim: "slide", glassPreset: "standard", font: "rounded",
-          glow: 40, radius: 24, animSpeed: "standard", heroStyle: "status",
+          glow: 35, radius: 24, animSpeed: "standard", heroStyle: "status",
           bgStyle: "glow", cardStyle: "glass", accentGradient: "off",
-          splashStyle: "fade", bgColorMode: "theme" } },
+          splashStyle: "fade", bgColorMode: "custom", bgColor1: "#f0fdf4", bgColor2: "#dcfce7",
+          fontWeight: "standard", letterSpacing: "wide", density: "roomy", edgeGlow: "soft", navShape: "capsule", motionCurve: "smooth", heroLayout: "standard" } },
         { id: "taro-boba", name: "芋泥波波", settings: {
           mode: "dark", black: "standard", accent: "violet", style: "vivid",
           dock: "float", tabAnim: "slide", glassPreset: "standard", font: "rounded",
-          glow: 70, radius: 28, animSpeed: "standard", heroStyle: "theme",
-          bgStyle: "gradient", cardStyle: "glass", accentGradient: "on", splashStyle: "zoom", bgColorMode: "theme" } },
+          glow: 50, radius: 28, animSpeed: "standard", heroStyle: "theme",
+          bgStyle: "gradient", cardStyle: "glass", accentGradient: "on", splashStyle: "zoom", bgColorMode: "custom", bgColor1: "#181124", bgColor2: "#241a38",
+          fontWeight: "bold", letterSpacing: "standard", density: "standard", edgeGlow: "soft", navShape: "capsule", motionCurve: "spring", heroLayout: "center" } },
         { id: "midnight-cyber", name: "赛博深夜", settings: {
-          mode: "dark", black: "pure", accent: "cyan", style: "vivid",
+          mode: "dark", black: "standard", accent: "cyan", style: "vivid",
           dock: "float", tabAnim: "fade", glassPreset: "extreme", font: "mono",
-          glow: 90, radius: 16, animSpeed: "fast", heroStyle: "dark",
-          bgStyle: "stars", cardStyle: "glass", accentGradient: "on", splashStyle: "zoom", bgColorMode: "theme" } },
+          glow: 80, radius: 16, animSpeed: "fast", heroStyle: "dark",
+          bgStyle: "stars", cardStyle: "glass", accentGradient: "on", splashStyle: "zoom", bgColorMode: "custom", bgColor1: "#050b14", bgColor2: "#0a192f",
+          fontWeight: "bold", letterSpacing: "tight", density: "compact", edgeGlow: "strong", navShape: "square", motionCurve: "snappy", heroLayout: "large" } },
         { id: "sunset-campus", name: "夕阳操场", settings: {
           mode: "light", black: "standard", accent: "orange", style: "vivid",
           dock: "fixed", tabAnim: "fade", glassPreset: "standard", font: "default",
-          glow: 50, radius: 22, animSpeed: "standard", heroStyle: "theme",
-          bgStyle: "gradient", cardStyle: "solid", accentGradient: "on", splashStyle: "glow", bgColorMode: "theme" } },
+          glow: 40, radius: 22, animSpeed: "standard", heroStyle: "theme",
+          bgStyle: "gradient", cardStyle: "solid", accentGradient: "on", splashStyle: "glow", bgColorMode: "custom", bgColor1: "#fff7ed", bgColor2: "#ffedd5",
+          fontWeight: "standard", letterSpacing: "standard", density: "roomy", edgeGlow: "soft", navShape: "rounded", motionCurve: "smooth", heroLayout: "center" } },
         { id: "sakura-mousse", name: "樱花慕斯", settings: {
           mode: "light", black: "standard", accent: "pink", style: "vivid",
           dock: "float", tabAnim: "slide", glassPreset: "standard", font: "rounded",
-          glow: 60, radius: 30, animSpeed: "standard", heroStyle: "theme",
-          bgStyle: "gradient", cardStyle: "glass", accentGradient: "on", splashStyle: "glow", bgColorMode: "theme" } },
+          glow: 45, radius: 30, animSpeed: "standard", heroStyle: "theme",
+          bgStyle: "gradient", cardStyle: "glass", accentGradient: "on", splashStyle: "glow", bgColorMode: "custom", bgColor1: "#fdf2f8", bgColor2: "#fce7f3",
+          fontWeight: "standard", letterSpacing: "wide", density: "roomy", edgeGlow: "soft", navShape: "capsule", motionCurve: "spring", heroLayout: "center" } },
         { id: "matcha-latte", name: "抹茶拿铁", settings: {
           mode: "light", black: "standard", accent: "green", style: "soft",
           dock: "float", tabAnim: "fade", glassPreset: "standard", font: "rounded",
-          glow: 30, radius: 26, animSpeed: "standard", heroStyle: "status",
-          bgStyle: "glow", cardStyle: "solid", accentGradient: "off", splashStyle: "fade", bgColorMode: "theme" } },
+          glow: 25, radius: 26, animSpeed: "standard", heroStyle: "status",
+          bgStyle: "glow", cardStyle: "solid", accentGradient: "off", splashStyle: "fade", bgColorMode: "custom", bgColor1: "#f4f7f4", bgColor2: "#e9efe9",
+          fontWeight: "light", letterSpacing: "wide", density: "roomy", edgeGlow: "off", navShape: "rounded", motionCurve: "smooth", heroLayout: "standard" } },
         { id: "minimal-mono", name: "极简黑白", settings: {
           mode: "light", black: "standard", accent: "gray", style: "restrained",
           dock: "fixed", tabAnim: "slide", glassPreset: "none", font: "default",
           glow: 0, radius: 12, animSpeed: "slow", heroStyle: "status",
-          bgStyle: "pure", cardStyle: "outline", accentGradient: "off", splashStyle: "none", bgColorMode: "theme" } },
+          bgStyle: "pure", cardStyle: "outline", accentGradient: "off", splashStyle: "none", bgColorMode: "custom", bgColor1: "#fafafa", bgColor2: "#f4f4f5",
+          fontWeight: "light", letterSpacing: "tight", density: "compact", edgeGlow: "off", navShape: "square", motionCurve: "snappy", heroLayout: "standard" } },
         { id: "cyber-z", name: "Z·极客荧光", settings: {
-          mode: "dark", black: "pure", accent: "violet", style: "vivid",
+          mode: "dark", black: "standard", accent: "violet", style: "vivid",
           dock: "float", tabAnim: "slide", glassPreset: "extreme", font: "rounded",
-          glow: 90, radius: 20, animSpeed: "fast", heroStyle: "dark",
-          bgStyle: "stars", cardStyle: "glass", accentGradient: "on", splashStyle: "zoom", bgColorMode: "theme" } }
+          glow: 75, radius: 20, animSpeed: "fast", heroStyle: "dark",
+          bgStyle: "stars", cardStyle: "glass", accentGradient: "on", splashStyle: "zoom", bgColorMode: "custom", bgColor1: "#0b1017", bgColor2: "#1a1230",
+          fontWeight: "bold", letterSpacing: "tight", density: "compact", edgeGlow: "strong", navShape: "capsule", motionCurve: "snappy", heroLayout: "large" } }
       ];
       var PRESET_COMPARE_KEYS = ["mode", "black", "accent", "style", "dock",
         "tabAnim", "glassPreset", "font", "glow", "radius", "animSpeed",
         "heroStyle", "bgStyle", "cardStyle", "accentGradient", "splashStyle",
-        "bgColorMode"];
+        "bgColorMode", "fontWeight", "letterSpacing", "density", "edgeGlow",
+        "navShape", "motionCurve", "heroLayout"];
       function matchThemePreset(settings) {
         for (var i = 0; i < THEME_PRESETS.length; i += 1) {
           var preset = THEME_PRESETS[i].settings;
@@ -1996,7 +2016,7 @@
         var glow = Number(raw.glow);
         if (Number.isFinite(glow)) out.glow = Math.max(0, Math.min(100, Math.round(glow)));
         var radius = Number(raw.radius);
-        if (Number.isFinite(radius)) out.radius = Math.max(12, Math.min(32, Math.round(radius)));
+        if (Number.isFinite(radius)) out.radius = Math.max(12, Math.min(40, Math.round(radius)));
         if (["slow", "standard", "fast"].indexOf(raw.animSpeed) !== -1) out.animSpeed = raw.animSpeed;
         if (["status", "theme", "dark"].indexOf(raw.heroStyle) !== -1) out.heroStyle = raw.heroStyle;
         if (["glow", "gradient", "stars", "pure"].indexOf(raw.bgStyle) !== -1) out.bgStyle = raw.bgStyle;
@@ -2011,6 +2031,13 @@
           out.bgColor2 = raw.bgColor2.toLowerCase();
         }
         if (["glow", "gradient", "stars", "wave", "pure"].indexOf(raw.bgStyle) !== -1) out.bgStyle = raw.bgStyle;
+        if (["light", "standard", "bold"].indexOf(raw.fontWeight) !== -1) out.fontWeight = raw.fontWeight;
+        if (["tight", "standard", "wide"].indexOf(raw.letterSpacing) !== -1) out.letterSpacing = raw.letterSpacing;
+        if (["compact", "standard", "roomy"].indexOf(raw.density) !== -1) out.density = raw.density;
+        if (["off", "soft", "strong"].indexOf(raw.edgeGlow) !== -1) out.edgeGlow = raw.edgeGlow;
+        if (["capsule", "rounded", "square"].indexOf(raw.navShape) !== -1) out.navShape = raw.navShape;
+        if (["spring", "smooth", "snappy"].indexOf(raw.motionCurve) !== -1) out.motionCurve = raw.motionCurve;
+        if (["standard", "center", "large"].indexOf(raw.heroLayout) !== -1) out.heroLayout = raw.heroLayout;
         return out;
       }
 
@@ -2241,6 +2268,15 @@
         root.setAttribute("data-accent-gradient", themeSettings.accentGradient);
         root.setAttribute("data-splash", themeSettings.splashStyle);
         root.setAttribute("data-bg-color", themeSettings.bgColorMode);
+        root.setAttribute("data-font-weight", themeSettings.fontWeight);
+        root.setAttribute("data-letter-spacing", themeSettings.letterSpacing);
+        root.setAttribute("data-density", themeSettings.density);
+        root.setAttribute("data-edge-glow", themeSettings.edgeGlow);
+        root.setAttribute("data-nav-shape", themeSettings.navShape);
+        root.setAttribute("data-motion-curve", themeSettings.motionCurve);
+        root.setAttribute("data-hero-layout", themeSettings.heroLayout);
+        var splashLogoEl = document.getElementById("splashLogo");
+        if (splashLogoEl) splashLogoEl.src = splashLogoSrc(resolved);
         root.style.setProperty("--bg-c1", themeSettings.bgColor1);
         root.style.setProperty("--bg-c2", themeSettings.bgColor2);
         root.style.setProperty("--glow-i", String(themeSettings.glow / 60));
@@ -2344,6 +2380,12 @@
 
       /* 开屏预览重播：克隆一层全屏开屏按当前样式播放，点击可关，
        * 不影响真实数据与冷启动开屏。reduced-motion 时降级为短淡入。 */
+      var SPLASH_DURATIONS = { zoom: 940, glow: 760, fade: 640 };
+      function splashDuration(style, reduced) {
+        return reduced ? 360 : (SPLASH_DURATIONS[style] || 640);
+      }
+      /* 开屏预览与冷启动共用同一套 CSS keyframes（V60 统一时序），
+       * 不再 JS rAF 一套、预览 CSS 一套导致帧衔接不一致。 */
       function playSplashPreview() {
         var style = themeSettings.splashStyle;
         if (style === "none") {
@@ -2352,18 +2394,14 @@
         }
         var reduced = window.matchMedia &&
           window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var playStyle = reduced ? "fade" : style;
         var overlay = document.createElement("div");
-        overlay.className = "splash-screen splash-preview-overlay splash-style-" +
-          (reduced ? "fade" : style);
+        overlay.className = "splash-screen splash-preview-overlay splash-style-" + playStyle;
         overlay.setAttribute("aria-hidden", "true");
         var glow = document.createElement("span");
         glow.className = "splash-glow";
-        var img = document.createElement("img");
-        img.className = "splash-logo";
-        img.src = "./icons/splash-lockup-dark-512.png";
-        img.alt = "";
         overlay.appendChild(glow);
-        if (style === "zoom" && !reduced) {
+        if (playStyle === "zoom") {
           var svgNS = "http://www.w3.org/2000/svg";
           var zSvg = document.createElementNS(svgNS, "svg");
           zSvg.setAttribute("class", "splash-z");
@@ -2390,10 +2428,14 @@
           zPath.setAttribute("stroke-linecap", "round");
           zPath.setAttribute("stroke-linejoin", "round");
           zPath.setAttribute("stroke-dasharray", "260");
-          zPath.setAttribute("stroke-dashoffset", "260");
+          zPath.setAttribute("stroke-dashoffset", "238");
           zSvg.appendChild(zPath);
           overlay.appendChild(zSvg);
         }
+        var img = document.createElement("img");
+        img.className = "splash-logo";
+        img.src = splashLogoSrc(resolveMode(themeSettings.mode));
+        img.alt = "";
         overlay.appendChild(img);
         document.body.appendChild(overlay);
         var removed = false;
@@ -2402,8 +2444,93 @@
           removed = true;
           if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
         }
-        overlay.addEventListener("click", remove);
-        window.setTimeout(remove, reduced ? 450 : 1250);
+        overlay.addEventListener("click", function () {
+          overlay.classList.add("splash-skip");
+          window.setTimeout(remove, 160);
+        });
+        /* 下一帧再加 playing，保证首帧与 keyframes 0% 完全一致、无跳变 */
+        window.requestAnimationFrame(function () {
+          window.requestAnimationFrame(function () {
+            overlay.classList.add("splash-playing");
+          });
+        });
+        window.setTimeout(remove, splashDuration(playStyle, reduced) + 220);
+      }
+
+      /* Origin 式壁纸取色：本地采样图片主色生成强调色+背景双色，
+       * 图片本身不保存、不上传；结果走现有主题持久化/回滚/备份。 */
+      function mixHex(a, b, t) {
+        var ra = hexToRgb(a); var rb = hexToRgb(b);
+        return rgbToHex({
+          r: ra.r + (rb.r - ra.r) * t,
+          g: ra.g + (rb.g - ra.g) * t,
+          b: ra.b + (rb.b - ra.b) * t
+        });
+      }
+      function extractWallpaperColor(file) {
+        if (file.size > 20 * 1024 * 1024) {
+          showToast("图片太大了，换一张 20MB 以内的试试");
+          return;
+        }
+        var url = URL.createObjectURL(file);
+        var img = new window.Image();
+        img.onload = function () {
+          try {
+            var size = 64;
+            var canvas = document.createElement("canvas");
+            canvas.width = size; canvas.height = size;
+            var ctx = canvas.getContext("2d", { willReadFrequently: true });
+            ctx.drawImage(img, 0, 0, size, size);
+            var data = ctx.getImageData(0, 0, size, size).data;
+            var buckets = {};
+            var fallback = { r: 0, g: 0, b: 0, n: 0 };
+            for (var i = 0; i < data.length; i += 16) {
+              var r = data[i]; var g = data[i + 1]; var b = data[i + 2];
+              if (data[i + 3] < 200) continue;
+              fallback.r += r; fallback.g += g; fallback.b += b; fallback.n += 1;
+              var max = Math.max(r, g, b); var min = Math.min(r, g, b);
+              var sat = max === 0 ? 0 : (max - min) / max;
+              var light = max / 255;
+              if (sat < 0.18 || light < 0.12 || light > 0.96) continue;
+              var hue = 0;
+              if (max !== min) {
+                if (max === r) hue = ((g - b) / (max - min)) % 6;
+                else if (max === g) hue = (b - r) / (max - min) + 2;
+                else hue = (r - g) / (max - min) + 4;
+                hue *= 60; if (hue < 0) hue += 360;
+              }
+              var key = Math.floor(hue / 15);
+              if (!buckets[key]) buckets[key] = { score: 0, r: 0, g: 0, b: 0, n: 0 };
+              var bucket = buckets[key];
+              bucket.score += sat * sat; bucket.r += r; bucket.g += g; bucket.b += b; bucket.n += 1;
+            }
+            var best = null;
+            Object.keys(buckets).forEach(function (key) {
+              if (!best || buckets[key].score > best.score) best = buckets[key];
+            });
+            if (!best || best.n === 0) {
+              if (fallback.n === 0) throw new Error("no color");
+              best = fallback;
+            }
+            var main = rgbToHex({ r: best.r / best.n, g: best.g / best.n, b: best.b / best.n });
+            var dark = resolveMode(themeSettings.mode) === "dark";
+            var bg1 = dark ? mixHex(main, "#05070c", 0.82) : mixHex(main, "#ffffff", 0.86);
+            var bg2 = dark ? mixHex(main, "#101820", 0.55) : mixHex(main, "#ffffff", 0.62);
+            updateThemeSettings({
+              accent: "custom", customColor: main, bgColorMode: "custom",
+              bgColor1: bg1, bgColor2: bg2, bgStyle: "gradient"
+            });
+            showToast("已从图片取色，生成专属配色");
+          } catch (error) {
+            showToast("这张图片没取到合适的颜色，换一张试试");
+          }
+          URL.revokeObjectURL(url);
+        };
+        img.onerror = function () {
+          URL.revokeObjectURL(url);
+          showToast("图片读取失败，换一张试试");
+        };
+        img.src = url;
       }
 
       function setupGlassSettings() {
@@ -2463,6 +2590,17 @@
         if (splashPreviewButton) {
           splashPreviewButton.addEventListener("click", function () {
             playSplashPreview();
+          });
+        }
+        var wallpaperButton = document.getElementById("wallpaperColorButton");
+        var wallpaperInput = document.getElementById("wallpaperColorInput");
+        if (wallpaperButton && wallpaperInput) {
+          wallpaperButton.addEventListener("click", function () { wallpaperInput.click(); });
+          wallpaperInput.addEventListener("change", function () {
+            if (wallpaperInput.files && wallpaperInput.files[0]) {
+              extractWallpaperColor(wallpaperInput.files[0]);
+            }
+            wallpaperInput.value = "";
           });
         }
         var accentReset = document.getElementById("accentResetButton");
@@ -6606,145 +6744,69 @@ function setupLast20DaysSection() {
       // 启动层退出：字标收拢淡出 + 首页同帧浮现 + 启动层整体淡出，
       // 三段由同一个 rAF 循环驱动，掉帧时各元素仍保持同相位。
       var splashSkipRequested = false;
+      /* V60：冷启动与预览共用同一套 CSS keyframes。旧 rAF 手写时序在
+       * 55% 处首页 transform 从 translateY(10px) 跳到 scale(0.97)、
+       * Logo 放大 6.5 倍位图发糊、预览又是另一套 1.15s 时序，是
+       * 「有几帧有问题」的主因。现统一 940ms、放大上限 2.6 倍、
+       * 首页同曲线浮现、结束帧与首页静止帧严格一致。 */
       function startSplashExit() {
         splashExitStarted = true;
         var splash = document.getElementById("splashScreen");
-        var logo = document.getElementById("splashLogo");
-        var home = document.getElementById("homePage");
         var splashStyle = (themeSettings && themeSettings.splashStyle) ||
           document.documentElement.getAttribute("data-splash") || "fade";
-        if (!splash || !logo || splashStyle === "none" || splashSkipRequested) {
+        var reduced = window.matchMedia &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!splash || splashStyle === "none" || reduced) {
           if (splash && splash.parentNode) splash.parentNode.removeChild(splash);
-          if (home) {
-            home.style.opacity = ""; home.style.transform = ""; home.style.willChange = "";
-          }
-          splashActive = false;
           syncThemeColor(document.documentElement.getAttribute("data-theme") || "light");
           return;
         }
-        var glowEl = splash.querySelector(".splash-glow");
-        splash.style.pointerEvents = "none";
-        if (home) {
-          home.style.opacity = String(SPLASH_CONFIG.homeStartOpacity);
-          home.style.transform = "translateY(" + SPLASH_CONFIG.homeStartOffset + "px)";
-          home.style.willChange = "transform, opacity";
-        }
-        var totalMs = splashStyle === "fade" ? SPLASH_CONFIG.exitMs : (splashStyle === "zoom" ? 820 : 740);
-        var startTime = null;
-
-        function easeOut(t) {
-          return 1 - Math.pow(1 - t, 3);
-        }
-
+        splash.classList.add("splash-style-" + splashStyle);
+        var done = false;
         function finishSplash() {
-          if (finishSplash.done) return;
-          finishSplash.done = true;
-          if (logo) {
-            logo.style.transform = "";
-            logo.style.opacity = "";
-          }
-          if (splash && splash.parentNode) {
-            splash.parentNode.removeChild(splash);
-          }
-          if (home) {
-            home.style.transition = "";
-            home.style.opacity = "";
-            home.style.transform = "";
-            home.style.willChange = "";
-          }
-          splashActive = false;
+          if (done) return;
+          done = true;
+          document.documentElement.classList.remove("splash-home-playing");
+          if (splash.parentNode) splash.parentNode.removeChild(splash);
           syncThemeColor(document.documentElement.getAttribute("data-theme") || "light");
         }
-
-        // 极旧环境没有 rAF：交给 CSS 过渡兜底。
-        if (typeof window.requestAnimationFrame !== "function") {
-          splash.classList.add("splash-exit");
-          window.setTimeout(finishSplash, totalMs + 80);
+        splash.__finishSplash = finishSplash;
+        if (splashSkipRequested) {
+          splash.classList.add("splash-skip");
+          window.setTimeout(finishSplash, 160);
           return;
         }
-
-        function frame(now) {
-          if (splashSkipRequested) { finishSplash(); return; }
-          if (startTime === null) startTime = now;
-          var p = Math.min((now - startTime) / totalMs, 1);
-          var e = easeOut(p);
-          if (splashStyle === "zoom") {
-            /* Z·灵动轨迹（自研，非照抄 X）：Z 笔画一笔绘出 → Logo 浮现
-             * 定格 → 整体放大形变融入首页。只动 transform/opacity/描边。 */
-            var zPathEl = splash.querySelector(".splash-z-path");
-            var zSvgEl = splash.querySelector(".splash-z");
-            if (zPathEl) {
-              var drawP = Math.min(p / 0.32, 1);
-              zPathEl.style.strokeDashoffset = String(260 * (1 - easeOut(drawP)));
+        window.requestAnimationFrame(function () {
+          window.requestAnimationFrame(function () {
+            if (done) return;
+            if (splashSkipRequested) {
+              splash.classList.add("splash-skip");
+              window.setTimeout(finishSplash, 160);
+              return;
             }
-            if (p < 0.55) {
-              var settle = easeOut(Math.max(p - 0.28, 0) / 0.27);
-              logo.style.opacity = settle.toFixed(4);
-              logo.style.transform = "translateY(" + (6 * (1 - settle)).toFixed(2) +
-                "px) scale(" + (0.96 + 0.04 * settle).toFixed(4) + ")";
-              if (zSvgEl) {
-                zSvgEl.style.opacity = (1 - 0.65 * settle).toFixed(4);
-                zSvgEl.style.transform = "translate(-50%, -50%) scale(" + (0.9 + 0.1 * easeOut(Math.min(p / 0.32, 1))).toFixed(4) + ")";
-              }
-              splash.style.opacity = "1";
-              if (home) { home.style.opacity = "0"; }
-            } else {
-              var burst = (p - 0.55) / 0.45;
-              var burstScale = 1 + Math.pow(burst, 2.2) * 5.5;
-              logo.style.transform = "scale(" + burstScale.toFixed(4) + ")";
-              logo.style.opacity = (burst < 0.45 ? 1 : 1 - (burst - 0.45) / 0.55).toFixed(4);
-              if (zSvgEl) {
-                zSvgEl.style.transform = "translate(-50%, -50%) scale(" + burstScale.toFixed(4) + ")";
-                zSvgEl.style.opacity = (0.35 * (1 - burst)).toFixed(4);
-              }
-              splash.style.opacity = (burst < 0.25 ? 1 : 1 - (burst - 0.25) / 0.75).toFixed(4);
-              if (home) {
-                home.style.opacity = Math.min(burst * 1.7, 1).toFixed(4);
-                home.style.transform = "scale(" + (0.97 + 0.03 * easeOut(burst)).toFixed(4) + ")";
-              }
-            }
-          } else if (splashStyle === "glow") {
-            /* 光晕扩散：柔光放大漫开，标志轻浮淡出，首页上浮 */
-            if (glowEl) {
-              glowEl.style.transform = "scale(" + (1 + 2.6 * e).toFixed(4) + ")";
-              glowEl.style.opacity = (Math.min(p * 2.2, 1) * (1 - p)).toFixed(4);
-            }
-            logo.style.transform = "scale(" + (1 + 0.06 * Math.sin(p * Math.PI) - 0.1 * e).toFixed(4) + ")";
-            logo.style.opacity = (1 - Math.min(Math.max(p - 0.35, 0) * 1.8, 1)).toFixed(4);
-            splash.style.opacity = (1 - Math.min(Math.max(p - 0.25, 0) * 1.5, 1)).toFixed(4);
-            if (home) {
-              home.style.opacity = (SPLASH_CONFIG.homeStartOpacity + (1 - SPLASH_CONFIG.homeStartOpacity) * e).toFixed(4);
-              home.style.transform = "translateY(" + (SPLASH_CONFIG.homeStartOffset * (1 - e)).toFixed(2) + "px)";
-            }
-          } else {
-            logo.style.transform = "scale(" + (1 - 0.08 * e).toFixed(4) + ")";
-            logo.style.opacity = (1 - Math.min(e * 1.35, 1)).toFixed(4);
-            if (home) {
-              home.style.opacity = (SPLASH_CONFIG.homeStartOpacity + (1 - SPLASH_CONFIG.homeStartOpacity) * e).toFixed(4);
-              home.style.transform = "translateY(" + (SPLASH_CONFIG.homeStartOffset * (1 - e)).toFixed(2) + "px)";
-            }
-            splash.style.opacity = (1 - Math.min(p * 1.4, 1)).toFixed(4);
-          }
-          if (p < 1) {
-            window.requestAnimationFrame(frame);
-          } else {
-            finishSplash();
-          }
-        }
-
-        window.setTimeout(finishSplash, totalMs + 300);
-        window.requestAnimationFrame(frame);
+            document.documentElement.classList.add("splash-home-playing");
+            splash.classList.add("splash-playing");
+          });
+        });
+        window.setTimeout(finishSplash, splashDuration(splashStyle, false) + 260);
       }
 
       /* 点击开屏可跳过：退出前点击直接进首页，退出中点击立即收尾 */
       var splashClickEl = document.getElementById("splashScreen");
       if (splashClickEl) {
-        splashClickEl.addEventListener("click", function () {
+        document.addEventListener("click", function () {
+          if (!splashClickEl.isConnected) return;
           splashSkipRequested = true;
           if (!splashExitStarted) {
             splashStableReached = true;
             splashImageReady = true;
             startSplashExit();
+          } else {
+            splashClickEl.classList.add("splash-skip");
+            document.documentElement.classList.remove("splash-home-playing");
+            if (splashClickEl.__finishSplash) {
+              window.setTimeout(splashClickEl.__finishSplash, 160);
+            }
           }
         });
       }
@@ -6755,7 +6817,6 @@ function setupLast20DaysSection() {
         if (splashFast && splashFast.parentNode) {
           splashFast.parentNode.removeChild(splashFast);
         }
-        splashActive = false;
         syncThemeColor(document.documentElement.getAttribute("data-theme") || "light");
       } else {
         // 仅等待与 PWA manifest 共用的启动图完成解码，避免图标闪烁。

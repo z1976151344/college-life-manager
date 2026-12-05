@@ -14,42 +14,53 @@
   <link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-splash-violet-512.png">
   <title>生活费管家</title>
   <script>
-    // V6.8：首帧前应用已保存主题，避免深色用户先看到浅色背景再切换。
+    // 首帧前应用已保存主题与边缘底色：状态栏 theme-color、html 背景、
+    // 开屏底色在第一帧就与页面一致，不再先露一段写死的深色黑边。
     (function () {
       try {
         var saved = window.localStorage.getItem("collegeLifeThemeV1");
         var theme = (saved === "light" || saved === "dark") ? saved : "system";
-        try {
-          var ts = JSON.parse(window.localStorage.getItem("collegeLifeThemeSettingsV2") || "null");
-          if (ts && typeof ts === "object") {
-            if (ts.mode === "light" || ts.mode === "dark" || ts.mode === "system") theme = ts.mode;
-            var root = document.documentElement;
-            if (ts.black === "pure") root.setAttribute("data-black", "pure");
-            if (ts.dock === "float" || ts.dock === "fixed") root.setAttribute("data-dock", ts.dock);
-            if (ts.font) root.setAttribute("data-font", ts.font);
-            if (ts.splashStyle) root.setAttribute("data-splash", ts.splashStyle);
-            if (ts.bgStyle) root.setAttribute("data-bg", ts.bgStyle);
-            if (ts.bgColorMode) root.setAttribute("data-bg-color", ts.bgColorMode);
-            if (ts.bgColor1) root.style.setProperty("--bg-c1", ts.bgColor1);
-            if (ts.bgColor2) root.style.setProperty("--bg-c2", ts.bgColor2);
-            if (ts.textScaleMode === "custom" && ts.textScale) {
-              root.style.setProperty("--text-scale", String(Math.max(90, Math.min(120, ts.textScale)) / 100));
-            }
+        var ts = null;
+        try { ts = JSON.parse(window.localStorage.getItem("collegeLifeThemeSettingsV2") || "null"); } catch (e2) {}
+        var root = document.documentElement;
+        if (ts && typeof ts === "object") {
+          if (ts.mode === "light" || ts.mode === "dark" || ts.mode === "system") theme = ts.mode;
+          if (ts.black === "pure") root.setAttribute("data-black", "pure");
+          if (ts.dock === "float" || ts.dock === "fixed") root.setAttribute("data-dock", ts.dock);
+          if (ts.font) root.setAttribute("data-font", ts.font);
+          if (ts.splashStyle) root.setAttribute("data-splash", ts.splashStyle);
+          if (ts.bgStyle) root.setAttribute("data-bg", ts.bgStyle);
+          if (ts.bgColorMode) root.setAttribute("data-bg-color", ts.bgColorMode);
+          if (ts.fontWeight) root.setAttribute("data-font-weight", ts.fontWeight);
+          if (ts.letterSpacing) root.setAttribute("data-letter-spacing", ts.letterSpacing);
+          if (ts.density) root.setAttribute("data-density", ts.density);
+          if (ts.edgeGlow) root.setAttribute("data-edge-glow", ts.edgeGlow);
+          if (ts.navShape) root.setAttribute("data-nav-shape", ts.navShape);
+          if (ts.motionCurve) root.setAttribute("data-motion-curve", ts.motionCurve);
+          if (ts.heroLayout) root.setAttribute("data-hero-layout", ts.heroLayout);
+          if (/^#[0-9a-fA-F]{6}$/.test(ts.bgColor1 || "")) root.style.setProperty("--bg-c1", ts.bgColor1);
+          if (/^#[0-9a-fA-F]{6}$/.test(ts.bgColor2 || "")) root.style.setProperty("--bg-c2", ts.bgColor2);
+          if (ts.textScaleMode === "custom" && ts.textScale) {
+            root.style.setProperty("--text-scale", String(Math.max(90, Math.min(120, ts.textScale)) / 100));
           }
-        } catch (e2) {}
-        if (theme === "system" && window.matchMedia &&
-            window.matchMedia("(prefers-color-scheme: dark)").matches) {
-          theme = "dark";
         }
-        if (theme === "dark") {
-          document.documentElement.setAttribute("data-theme", "dark");
+        if (theme === "system") {
+          theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         }
+        root.setAttribute("data-theme", theme);
+        var edge = theme === "dark"
+          ? (ts && ts.black === "pure" ? "#000000" : "#101820") : "#f3f5f9";
+        if (ts && ts.bgColorMode === "custom" && /^#[0-9a-fA-F]{6}$/.test(ts.bgColor1 || "")) edge = ts.bgColor1;
+        root.style.backgroundColor = edge;
+        root.style.colorScheme = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", edge);
       } catch (error) {}
     })();
   </script>
   <link rel="stylesheet" href="./styles.css"></head>
 <body>
-  <!-- 启动层：固定品牌深色底（与 manifest.background_color 同色），
+  <!-- 启动层：底色跟随主题/自选背景（首帧脚本已定边缘色），
        中央只有一枚透明字标 + 一层柔光，没有卡片、没有方框、没有硬边。 -->
   <div class="splash-screen" id="splashScreen" aria-hidden="true">
     <span class="splash-glow"></span>
@@ -489,7 +500,7 @@
                 <span class="preset-check" aria-hidden="true">✓</span>
               </button>
               <button class="preset-card" type="button" data-theme-preset="midnight-cyber" aria-pressed="false" aria-label="套用主题预设 赛博深夜">
-                <span class="preset-mini" style="--preset-bg:#000000;--preset-card:#16161a;--preset-accent:#06b6d4" aria-hidden="true">
+                <span class="preset-mini" style="--preset-bg:#050b14;--preset-card:#0e2238;--preset-accent:#06b6d4" aria-hidden="true">
                   <span class="preset-mini-hero"></span>
                   <span class="preset-mini-bar"></span>
                   <span class="preset-mini-bar short"></span>
@@ -539,7 +550,7 @@
                 <span class="preset-check" aria-hidden="true">✓</span>
               </button>
               <button class="preset-card" type="button" data-theme-preset="cyber-z" aria-pressed="false" aria-label="套用主题预设 Z·极客荧光">
-                <span class="preset-mini" style="--preset-bg:#000000;--preset-card:#17122b;--preset-accent:#8b5cf6" aria-hidden="true">
+                <span class="preset-mini" style="--preset-bg:#0b1017;--preset-card:#221840;--preset-accent:#8b5cf6" aria-hidden="true">
                   <span class="preset-mini-hero"></span>
                   <span class="preset-mini-bar"></span>
                   <span class="preset-mini-bar short"></span>
@@ -715,12 +726,12 @@
             <div class="glass-settings" aria-label="更多自定义">
               <div class="glass-setting-row">
                 <label class="glass-setting-label" for="glowSlider">背景光晕</label>
-                <input class="glass-setting-slider" id="glowSlider" type="range" min="0" max="100" step="1" value="60" data-theme-slider="glow">
+                <input class="glass-setting-slider" id="glowSlider" type="range" min="0" max="100" step="1" value="60" list="glowTicks" data-theme-slider="glow"><datalist id="glowTicks"><option value="0"></option><option value="60"></option><option value="100"></option></datalist>
                 <span class="glass-setting-value" id="glowSliderValue">60</span>
               </div>
               <div class="glass-setting-row">
                 <label class="glass-setting-label" for="radiusSlider">卡片圆角</label>
-                <input class="glass-setting-slider" id="radiusSlider" type="range" min="12" max="32" step="1" value="22" data-theme-slider="radius">
+                <input class="glass-setting-slider" id="radiusSlider" type="range" min="12" max="40" step="1" value="22" list="radiusTicks" data-theme-slider="radius"><datalist id="radiusTicks"><option value="12"></option><option value="22"></option><option value="32"></option><option value="40"></option></datalist>
                 <span class="glass-setting-value" id="radiusSliderValue">22</span>
               </div>
             </div>
@@ -767,6 +778,56 @@
               <label class="bg-color-item">渐变色
                 <input type="color" id="bgColor2Input" value="#1f2937" aria-label="背景渐变色">
               </label>
+            </div>
+          </div>
+          <h3 class="theme-group-title"><span aria-hidden="true">◎</span> Origin 风格自定义</h3>
+          <div class="theme-group">
+            <p class="theme-caption">壁纸取色：选一张图片，自动提取主色生成整套配色（图片不保存）</p>
+            <div class="splash-preview-row">
+              <button class="secondary-button" type="button" id="wallpaperColorButton">从图片取色</button>
+              <input type="file" id="wallpaperColorInput" accept="image/*" hidden>
+            </div>
+            <p class="theme-caption">字体粗细</p>
+            <div class="theme-segment theme-segment-3" role="group" aria-label="字体粗细">
+              <button type="button" data-theme-setting="fontWeight" data-value="light" aria-pressed="false">细体</button>
+              <button type="button" data-theme-setting="fontWeight" data-value="standard" aria-pressed="false">标准</button>
+              <button type="button" data-theme-setting="fontWeight" data-value="bold" aria-pressed="false">加粗</button>
+            </div>
+            <p class="theme-caption">字距</p>
+            <div class="theme-segment theme-segment-3" role="group" aria-label="字距">
+              <button type="button" data-theme-setting="letterSpacing" data-value="tight" aria-pressed="false">紧凑</button>
+              <button type="button" data-theme-setting="letterSpacing" data-value="standard" aria-pressed="false">标准</button>
+              <button type="button" data-theme-setting="letterSpacing" data-value="wide" aria-pressed="false">宽松</button>
+            </div>
+            <p class="theme-caption">间距密度</p>
+            <div class="theme-segment theme-segment-3" role="group" aria-label="间距密度">
+              <button type="button" data-theme-setting="density" data-value="compact" aria-pressed="false">紧凑</button>
+              <button type="button" data-theme-setting="density" data-value="standard" aria-pressed="false">标准</button>
+              <button type="button" data-theme-setting="density" data-value="roomy" aria-pressed="false">舒展</button>
+            </div>
+            <p class="theme-caption">卡片氛围光</p>
+            <div class="theme-segment theme-segment-3" role="group" aria-label="卡片氛围光">
+              <button type="button" data-theme-setting="edgeGlow" data-value="off" aria-pressed="false">关</button>
+              <button type="button" data-theme-setting="edgeGlow" data-value="soft" aria-pressed="false">柔光</button>
+              <button type="button" data-theme-setting="edgeGlow" data-value="strong" aria-pressed="false">强光</button>
+            </div>
+            <p class="theme-caption">底栏形状</p>
+            <div class="theme-segment theme-segment-3" role="group" aria-label="底栏形状">
+              <button type="button" data-theme-setting="navShape" data-value="capsule" aria-pressed="false">胶囊</button>
+              <button type="button" data-theme-setting="navShape" data-value="rounded" aria-pressed="false">圆角</button>
+              <button type="button" data-theme-setting="navShape" data-value="square" aria-pressed="false">方正</button>
+            </div>
+            <p class="theme-caption">动效曲线</p>
+            <div class="theme-segment theme-segment-3" role="group" aria-label="动效曲线">
+              <button type="button" data-theme-setting="motionCurve" data-value="spring" aria-pressed="false">弹性</button>
+              <button type="button" data-theme-setting="motionCurve" data-value="smooth" aria-pressed="false">丝滑</button>
+              <button type="button" data-theme-setting="motionCurve" data-value="snappy" aria-pressed="false">干脆</button>
+            </div>
+            <p class="theme-caption">首页大卡排版</p>
+            <div class="theme-segment theme-segment-3" role="group" aria-label="首页大卡排版">
+              <button type="button" data-theme-setting="heroLayout" data-value="standard" aria-pressed="false">标准</button>
+              <button type="button" data-theme-setting="heroLayout" data-value="center" aria-pressed="false">居中</button>
+              <button type="button" data-theme-setting="heroLayout" data-value="large" aria-pressed="false">大字</button>
             </div>
           </div>
           <h3 class="theme-group-title"><span aria-hidden="true">✦</span> 开屏动画</h3>

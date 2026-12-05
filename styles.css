@@ -4925,3 +4925,275 @@ html.is-scrolling[data-glass="none"] .bottom-nav {
     backdrop-filter: none;
   }
 }
+
+/* ============================================================
+   V60：黑边根治 + Z 开屏逐帧统一 + Origin 风格自定义
+   黑边根因（截图定位）：.app 顶部 18px 安全区露着背景光晕，
+   sticky 标题栏渐变从它下面才开始，交界形成一条横带；
+   自选背景时 html 底色不跟随，overscroll/边缘露旧色；
+   首帧 theme-color 写死深色、开屏固定深色底。
+   修法：标题栏延伸到屏幕最顶、边缘底色全链路同色、
+   开屏跟随主题。禁止实时模糊，滚动帧率不倒退。
+   ============================================================ */
+html { background-color: var(--page); }
+html[data-bg-color="custom"] { background-color: var(--bg-c1); }
+body { background-color: var(--page); }
+html[data-bg-color="custom"] body { background-color: var(--bg-c1); }
+html[data-theme="dark"][data-black="pure"] body { background-color: #000; }
+.app { padding-top: 0; }
+.app-header {
+  padding-top: max(18px, env(safe-area-inset-top));
+  padding-bottom: 26px;
+  margin-bottom: 0;
+  background-image: linear-gradient(180deg,
+    color-mix(in srgb, var(--page) 58%, transparent) 0%,
+    color-mix(in srgb, var(--page) 34%, transparent) 55%,
+    transparent 100%);
+}
+html[data-theme="dark"] .app-header,
+html[data-theme="dark"][data-black="pure"] .app-header {
+  background-image: linear-gradient(180deg,
+    color-mix(in srgb, var(--page) 58%, transparent) 0%,
+    color-mix(in srgb, var(--page) 34%, transparent) 55%,
+    transparent 100%);
+}
+html[data-bg-color="custom"] .app-header {
+  background-image: linear-gradient(180deg,
+    color-mix(in srgb, var(--bg-c1) 58%, transparent) 0%,
+    color-mix(in srgb, var(--bg-c1) 34%, transparent) 55%,
+    transparent 100%);
+}
+/* 开屏底色跟随主题/自选背景，与状态栏、首页边缘同色 */
+.splash-screen {
+  background-color: var(--page);
+  color-scheme: inherit;
+}
+html[data-bg-color="custom"] .splash-screen { background-color: var(--bg-c1); }
+html[data-theme="light"] .splash-logo { content: url("./icons/splash-lockup-light-512.png"); }
+html[data-theme="dark"] .splash-logo { content: url("./icons/splash-lockup-dark-512.png"); }
+
+/* ---- Z·灵动轨迹统一时序（冷启动 = 预览，940ms）----
+   0-34% Z 笔画绘出；22-48% Logo 浮现定格；52% 后整体
+   温和放大（上限 2.6 倍，位图不糊）融入首页；首页同曲线
+   浮现，结束帧 = 首页静止帧。只动 transform/opacity/描边。 */
+.splash-screen .splash-glow { opacity: 0.55; transform: scale(0.92); }
+html[data-splash="zoom"] .splash-screen:not(.splash-preview-overlay) .splash-z,
+.splash-screen.splash-style-zoom .splash-z {
+  opacity: 1; transform: translate(-50%, -50%) scale(0.92);
+}
+html[data-splash="zoom"] .splash-screen:not(.splash-preview-overlay) .splash-z-path,
+.splash-screen.splash-style-zoom .splash-z-path { stroke-dashoffset: 238; }
+html[data-splash="zoom"] .splash-screen:not(.splash-preview-overlay) .splash-logo,
+.splash-screen.splash-style-zoom .splash-logo {
+  opacity: 0; transform: translateY(8px) scale(0.96);
+}
+.splash-screen.splash-playing { will-change: opacity; }
+.splash-screen.splash-playing.splash-style-zoom {
+  animation: splash60-overlay-zoom 940ms linear both;
+}
+.splash-screen.splash-playing.splash-style-zoom .splash-z-path {
+  animation: splash60-z-draw 940ms linear both;
+}
+.splash-screen.splash-playing.splash-style-zoom .splash-z {
+  animation: splash60-z-flow 940ms linear both;
+}
+.splash-screen.splash-playing.splash-style-zoom .splash-logo {
+  animation: splash60-logo-zoom 940ms linear both;
+}
+.splash-screen.splash-playing.splash-style-zoom .splash-glow {
+  animation: splash60-glow-zoom 940ms linear both;
+}
+@keyframes splash60-overlay-zoom {
+  0%, 52% { opacity: 1; }
+  68% { opacity: 0.78; }
+  84% { opacity: 0.34; }
+  100% { opacity: 0; }
+}
+@keyframes splash60-z-draw {
+  0% { stroke-dashoffset: 238; }
+  14% { stroke-dashoffset: 150; }
+  26% { stroke-dashoffset: 62; }
+  36%, 100% { stroke-dashoffset: 0; }
+}
+@keyframes splash60-z-flow {
+  0% { transform: translate(-50%, -50%) scale(0.92); opacity: 1; }
+  20% { transform: translate(-50%, -50%) scale(0.97); opacity: 1; }
+  36% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  50% { transform: translate(-50%, -50%) scale(1.02); opacity: 0.62; }
+  66% { transform: translate(-50%, -50%) scale(1.22); opacity: 0.32; }
+  82% { transform: translate(-50%, -50%) scale(1.72); opacity: 0.12; }
+  100% { transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
+}
+@keyframes splash60-logo-zoom {
+  0%, 16% { transform: translateY(8px) scale(0.96); opacity: 0; }
+  30% { transform: translateY(5px) scale(0.975); opacity: 0.38; }
+  44% { transform: translateY(1.5px) scale(0.995); opacity: 0.86; }
+  56% { transform: translateY(0) scale(1.015); opacity: 1; }
+  68% { transform: translateY(0) scale(1.12); opacity: 1; }
+  82% { transform: translateY(0) scale(1.66); opacity: 0.52; }
+  100% { transform: translateY(0) scale(2.6); opacity: 0; }
+}
+@keyframes splash60-glow-zoom {
+  0% { transform: scale(0.92); opacity: 0.55; }
+  36% { transform: scale(1.02); opacity: 0.52; }
+  62% { transform: scale(1.28); opacity: 0.38; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+/* 光晕扩散 760ms / 经典淡入 640ms，同样统一冷启动与预览 */
+.splash-screen.splash-playing.splash-style-glow {
+  animation: splash60-overlay-soft 760ms linear both;
+}
+.splash-screen.splash-playing.splash-style-glow .splash-logo {
+  animation: splash60-logo-glow 760ms linear both;
+}
+.splash-screen.splash-playing.splash-style-glow .splash-glow {
+  animation: splash60-glow-spread 760ms linear both;
+}
+.splash-screen.splash-playing.splash-style-fade {
+  animation: splash60-overlay-soft 640ms linear both;
+}
+.splash-screen.splash-playing.splash-style-fade .splash-logo {
+  animation: splash60-logo-fade 640ms linear both;
+}
+@keyframes splash60-overlay-soft {
+  0%, 38% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes splash60-logo-glow {
+  0% { transform: scale(0.97); opacity: 0.92; }
+  45% { transform: scale(1.04); opacity: 1; }
+  100% { transform: scale(0.96); opacity: 0; }
+}
+@keyframes splash60-glow-spread {
+  0% { transform: scale(0.92); opacity: 0.55; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+@keyframes splash60-logo-fade {
+  0% { transform: translateY(4px) scale(0.98); opacity: 0.94; }
+  40% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-4px) scale(0.97); opacity: 0; }
+}
+/* 首页同曲线浮现：起始帧在开屏不透明期之下，结束帧与静止一致 */
+html.splash-home-playing[data-splash="zoom"] #homePage {
+  animation: splash60-home-zoom 940ms linear both;
+}
+html.splash-home-playing[data-splash="glow"] #homePage {
+  animation: splash60-home-soft 760ms linear both;
+}
+html.splash-home-playing[data-splash="fade"] #homePage {
+  animation: splash60-home-soft 640ms linear both;
+}
+@keyframes splash60-home-zoom {
+  0%, 44% { opacity: 0; transform: translateY(10px) scale(0.985); }
+  64% { opacity: 0.55; transform: translateY(5px) scale(0.993); }
+  82% { opacity: 0.92; transform: translateY(2px) scale(0.997); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes splash60-home-soft {
+  0%, 30% { opacity: 0.25; transform: translateY(8px) scale(0.99); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+/* 点击跳过：140ms 柔和淡出，不硬切 */
+.splash-screen.splash-skip {
+  opacity: 0 !important;
+  transition: opacity 140ms ease-out;
+  pointer-events: none;
+}
+.splash-screen.splash-skip .splash-logo,
+.splash-screen.splash-skip .splash-z { transition: opacity 140ms ease-out; opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .splash-screen.splash-playing,
+  .splash-screen.splash-playing .splash-logo,
+  .splash-screen.splash-playing .splash-z,
+  .splash-screen.splash-playing .splash-glow,
+  html.splash-home-playing #homePage { animation-duration: 360ms; }
+}
+
+/* ---- Origin 风格自定义 ---- */
+.theme-segment-3 { grid-template-columns: 1fr 1fr 1fr; }
+.theme-segment-3 button { font-size: calc(13px * var(--text-scale, 1)); padding: 0 4px; }
+/* 字体粗细 */
+html[data-font-weight="light"] body { font-weight: 350; }
+html[data-font-weight="light"] h1, html[data-font-weight="light"] h2,
+html[data-font-weight="light"] .hero-amount { font-weight: 600; }
+html[data-font-weight="bold"] body { font-weight: 600; }
+html[data-font-weight="bold"] h1, html[data-font-weight="bold"] h2,
+html[data-font-weight="bold"] .hero-amount,
+html[data-font-weight="bold"] .tp-hero strong { font-weight: 850; }
+html[data-font-weight="light"] .tp-hero strong { font-weight: 600; }
+/* 字距 */
+html[data-letter-spacing="tight"] body { letter-spacing: -0.02em; }
+html[data-letter-spacing="wide"] body { letter-spacing: 0.035em; }
+html[data-letter-spacing="tight"] .theme-phone { letter-spacing: -0.02em; }
+html[data-letter-spacing="wide"] .theme-phone { letter-spacing: 0.035em; }
+/* 间距密度（标准 = 原 16px 内边距 / 14px 卡距，默认外观不变） */
+:root { --card-pad: 16px; --card-gap: 14px; }
+html[data-density="compact"] { --card-pad: 12px; --card-gap: 10px; }
+html[data-density="roomy"] { --card-pad: 20px; --card-gap: 18px; }
+.card { padding: var(--card-pad); margin-top: var(--card-gap); }
+.hero { padding: calc(var(--card-pad) + 6px); }
+.tp-card { padding: calc(var(--card-pad) * 0.55); }
+.theme-phone { gap: calc(var(--card-gap) * 0.65); }
+/* 卡片氛围光（静态阴影，零逐帧成本；默认关 = 原外观） */
+html[data-edge-glow="soft"] .card,
+html[data-edge-glow="soft"] .budget-card,
+html[data-edge-glow="soft"] .stat-card {
+  box-shadow: var(--lg-shadow), var(--lg-thickness), var(--lg-contact),
+    0 0 0 1px rgba(var(--accent-rgb), 0.22),
+    0 10px 34px rgba(var(--accent-rgb), 0.16);
+}
+html[data-edge-glow="strong"] .card,
+html[data-edge-glow="strong"] .budget-card,
+html[data-edge-glow="strong"] .stat-card {
+  box-shadow: var(--lg-shadow), var(--lg-thickness), var(--lg-contact),
+    0 0 0 1.5px rgba(var(--accent-rgb), 0.45),
+    0 12px 44px rgba(var(--accent-rgb), 0.32);
+}
+html[data-edge-glow="soft"] .tp-card { box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.35), 0 8px 22px rgba(var(--accent-rgb), 0.22); }
+html[data-edge-glow="strong"] .tp-card { box-shadow: 0 0 0 1.5px rgba(var(--accent-rgb), 0.6), 0 10px 30px rgba(var(--accent-rgb), 0.4); }
+/* 底栏形状（胶囊 = 原外观） */
+html[data-nav-shape="rounded"] .bottom-nav { border-radius: 18px 18px 0 0; }
+html[data-nav-shape="rounded"][data-dock="float"] .bottom-nav { border-radius: 20px; }
+html[data-nav-shape="rounded"] .nav-indicator,
+html[data-nav-shape="rounded"] .nav-button { border-radius: 12px; }
+html[data-nav-shape="rounded"] .tp-nav { border-radius: 14px; }
+html[data-nav-shape="square"] .bottom-nav { border-radius: 8px 8px 0 0; }
+html[data-nav-shape="square"][data-dock="float"] .bottom-nav { border-radius: 10px; }
+html[data-nav-shape="square"] .nav-indicator,
+html[data-nav-shape="square"] .nav-button { border-radius: 6px; }
+html[data-nav-shape="square"] .tp-nav { border-radius: 7px; }
+/* 动效曲线（弹性 = 原曲线，默认不变） */
+:root { --motion-ease: cubic-bezier(0.34, 1.45, 0.64, 1); }
+html[data-motion-curve="smooth"] { --motion-ease: cubic-bezier(0.22, 0.9, 0.3, 1); }
+html[data-motion-curve="snappy"] { --motion-ease: cubic-bezier(0.2, 0.9, 0.25, 1.08); }
+.primary-button, .secondary-button, .category-button, .theme-button,
+.quick-note-button, .suggestion-action, .page-entry-button,
+.install-button, .delete-button, .day-detail-button, .record-item,
+.nav-button, .budget-card, .theme-option, .accent-swatch,
+.preset-card, .theme-segment button {
+  transition-timing-function: var(--motion-ease);
+}
+html[data-motion-curve="smooth"] .page.active,
+html[data-motion-curve="snappy"] .page.active { animation-timing-function: var(--motion-ease); }
+/* 首页大卡排版 */
+html[data-hero-layout="center"] .hero { text-align: center; }
+html[data-hero-layout="center"] .hero-summary { justify-content: center; }
+html[data-hero-layout="center"] .tp-hero { text-align: center; }
+html[data-hero-layout="large"] .hero-amount { font-size: calc(50px * var(--text-scale, 1)); }
+html[data-hero-layout="large"] .tp-hero strong { font-size: calc(24px * var(--text-scale, 1)); }
+@media (max-width: 360px) {
+  html[data-hero-layout="large"] .hero-amount { font-size: calc(42px * var(--text-scale, 1)); }
+}
+html[data-bg-color="custom"][data-bg] body { background-color: var(--bg-c1); }
+/* 自选背景+星点：双色纵深渐变（极客荧光/赛博深夜不再死黑） */
+html[data-bg-color="custom"][data-bg="stars"] body {
+  background:
+    radial-gradient(ellipse 90% 46% at 12% -10%, rgba(var(--accent-rgb), calc(0.32 * var(--glow-i, 1))), transparent 58%),
+    radial-gradient(ellipse 70% 40% at 104% 8%, rgba(56, 189, 248, calc(0.18 * var(--glow-i, 1))), transparent 54%),
+    linear-gradient(172deg, var(--bg-c1) 0%, var(--bg-c2) 100%);
+  background-attachment: scroll;
+  background-color: var(--bg-c1);
+}
+/* 冷启动开屏不拦截操作：点任意处跳过，底下按钮同帧可点 */
+#splashScreen { pointer-events: none; }
+.splash-preview-overlay { pointer-events: auto; }
