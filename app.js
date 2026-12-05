@@ -1348,7 +1348,10 @@
 
       function saveExpenseRecord(expense) {
         state.expenses.push(expense);
-        saveExpenses();
+        if (!saveExpenses()) {
+          state.expenses.pop();
+          return false;
+        }
         elements.expenseDateDisclosure.open = false;
         elements.amountInput.value = "";
         elements.expenseNote.value = "";
@@ -1360,6 +1363,7 @@
         if (shouldAskSatisfaction(expense)) {
           openSatisfactionModal(expense);
         }
+        return true;
       }
 
       function isLateNight() {
@@ -1452,8 +1456,13 @@
         if (!state.pendingExpense) {
           return;
         }
+        var previousNote = state.pendingExpense.note || "";
         state.pendingExpense.note = document.getElementById("detailNoteInput").value.trim().slice(0, 50);
-        saveExpenses();
+        if (!saveExpenses()) {
+          state.pendingExpense.note = previousNote;
+          document.getElementById("detailNoteInput").value = previousNote;
+          return;
+        }
         closeExpenseDetail();
         render();
         showToast("备注已保存");
@@ -4219,11 +4228,16 @@ function setupLast20DaysSection() {
             return;
           }
 
+          var previousExpenses = state.expenses;
           state.expenses = state.expenses.filter(function (item) {
             return item.id !== expenseId;
           });
 
-          saveExpenses();
+          if (!saveExpenses()) {
+            state.expenses = previousExpenses;
+            render();
+            return;
+          }
           render();
           showToast("消费记录已删除");
           return;
@@ -4264,7 +4278,14 @@ function setupLast20DaysSection() {
         }
         budgetSaveTimer = window.setTimeout(function () {
           budgetSaveTimer = null;
-          saveBudgetSettings();
+          if (!saveBudgetSettings()) {
+            var originalValue = state.budgetEditStart && state.budgetEditStart[settingKey];
+            if (Number.isFinite(Number(originalValue))) {
+              state.settings[settingKey] = Number(originalValue);
+              input.value = formatMoney(originalValue);
+              renderHome();
+            }
+          }
         }, 400);
         renderHome();
       }
@@ -4284,11 +4305,23 @@ function setupLast20DaysSection() {
           return;
         }
 
+        if (budgetSaveTimer) {
+          window.clearTimeout(budgetSaveTimer);
+          budgetSaveTimer = null;
+        }
         var before = state.settings[settingKey];
-        state.settings[settingKey] = value;
-        saveBudgetSettings();
-
         var startValue = state.budgetEditStart && state.budgetEditStart[settingKey];
+        var rollbackValue = startValue !== undefined && Number.isFinite(Number(startValue))
+          ? Number(startValue)
+          : before;
+        state.settings[settingKey] = value;
+        if (!saveBudgetSettings()) {
+          state.settings[settingKey] = rollbackValue;
+          input.value = formatMoney(rollbackValue);
+          render();
+          return;
+        }
+
         if (startValue !== undefined && Number.isFinite(Number(startValue)) && Number(startValue) !== Number(value)) {
           var history = getBudgetHistory();
           history.push({
@@ -4550,8 +4583,12 @@ function setupLast20DaysSection() {
             return item.id === state.pendingExpense.id;
           })[0];
           if (expense) {
+            var previousSatisfaction = expense.satisfaction || "";
             expense.satisfaction = button.getAttribute("data-satisfaction");
-            saveExpenses();
+            if (!saveExpenses()) {
+              expense.satisfaction = previousSatisfaction;
+              return;
+            }
           }
           closeSatisfactionModal();
           render();
