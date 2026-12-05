@@ -549,7 +549,7 @@ test('移动与桌面视口无横向溢出，深浅色可读', async ({ page }) 
   }
 });
 
-test('Service Worker 注册、缓存 v57、离线可打开', async ({ context, page }) => {
+test('Service Worker 注册、缓存 v58、离线可打开', async ({ context, page }) => {
   await openApp(page, baseSeed([expense('e1', 12)]));
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
@@ -557,7 +557,7 @@ test('Service Worker 注册、缓存 v57、离线可打开', async ({ context, p
   await expect.poll(() => page.evaluate(async () => {
     const keys = await caches.keys();
     return keys;
-  })).toContain('college-life-manager-v57');
+  })).toContain('college-life-manager-v58');
 
   await context.setOffline(true);
   await page.reload({ waitUntil: 'domcontentloaded' });

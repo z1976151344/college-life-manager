@@ -375,16 +375,30 @@
         return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
       }
 
+      /* 日期合法性校验（帧率优化）：纯算术 + 缓存，语义与旧版
+       * new Date(year, month-1, day) 回读完全一致（年份<100 时旧版因
+       * Date 把 0-99 映射到 1900-1999 而返回 false，这里同样拒绝）。
+       * 统计计算会对每条记录反复校验，旧版每次构造 Date 是切页
+       * 同步阻塞的最大单项成本。 */
+      var realDateKeyCache = {};
       function isRealDateKey(value) {
         if (!isValidDateKey(value)) {
           return false;
         }
-        var parts = value.split("-");
-        var year = Number(parts[0]);
-        var month = Number(parts[1]);
-        var day = Number(parts[2]);
-        var date = new Date(year, month - 1, day);
-        return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+        var cached = realDateKeyCache[value];
+        if (cached !== undefined) return cached;
+        var year = Number(value.slice(0, 4));
+        var month = Number(value.slice(5, 7));
+        var day = Number(value.slice(8, 10));
+        var result = false;
+        if (year >= 100 && month >= 1 && month <= 12 && day >= 1) {
+          var leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+          var daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+          result = day <= daysInMonth;
+        }
+        if (Object.keys(realDateKeyCache).length > 4096) realDateKeyCache = {};
+        realDateKeyCache[value] = result;
+        return result;
       }
 
       function isCountableExpense(item) {
@@ -1876,7 +1890,8 @@
       var DEFAULT_THEME_SETTINGS = {
         mode: "system", black: "standard", accent: "violet", customColor: "#8b5cf6",
         style: "vivid", dock: "fixed", tabAnim: "fade", glassPreset: "standard",
-        font: "default", textScaleMode: "system", textScale: 100
+        font: "default", textScaleMode: "system", textScale: 100,
+        glow: 60, radius: 22, animSpeed: "standard", heroStyle: "status"
       };
       var themeSettings = Object.assign({}, DEFAULT_THEME_SETTINGS);
       var lastSavedThemeSettings = Object.assign({}, DEFAULT_THEME_SETTINGS);
@@ -1913,6 +1928,12 @@
         if (Number.isFinite(scale)) {
           out.textScale = Math.max(90, Math.min(120, Math.round(scale / 5) * 5));
         }
+        var glow = Number(raw.glow);
+        if (Number.isFinite(glow)) out.glow = Math.max(0, Math.min(100, Math.round(glow)));
+        var radius = Number(raw.radius);
+        if (Number.isFinite(radius)) out.radius = Math.max(12, Math.min(32, Math.round(radius)));
+        if (["slow", "standard", "fast"].indexOf(raw.animSpeed) !== -1) out.animSpeed = raw.animSpeed;
+        if (["status", "theme", "dark"].indexOf(raw.heroStyle) !== -1) out.heroStyle = raw.heroStyle;
         return out;
       }
 
@@ -2040,6 +2061,17 @@
         rootStyle.setProperty("--lg-i", String(glassSettings.intensity / 100));
         rootStyle.setProperty("--lg-b", String(glassSettings.blur / 100));
         rootStyle.setProperty("--lg-h", String(glassSettings.highlight / 100));
+        document.querySelectorAll("[data-theme-slider]").forEach(function (slider) {
+          slider.addEventListener("input", function () {
+            var patch = {};
+            patch[slider.getAttribute("data-theme-slider")] = Number(slider.value);
+            updateThemeSettings(patch, false);
+          });
+          slider.addEventListener("change", function () {
+            if (themeSaveTimer) { window.clearTimeout(themeSaveTimer); themeSaveTimer = null; }
+            persistThemeSettings();
+          });
+        });
         document.querySelectorAll("[data-glass-setting]").forEach(function (slider) {
           var key = slider.getAttribute("data-glass-setting");
           if (forceSliders || document.activeElement !== slider) {
@@ -2097,6 +2129,12 @@
             none: "无", standard: "标准", extreme: "极致", custom: "自定义（滑杆微调）"
           }[themeSettings.glassPreset];
         }
+        document.querySelectorAll("[data-theme-slider]").forEach(function (slider) {
+          var sliderKey = slider.getAttribute("data-theme-slider");
+          if (document.activeElement !== slider) slider.value = String(themeSettings[sliderKey]);
+          var label = document.getElementById(slider.id + "Value");
+          if (label) label.textContent = String(themeSettings[sliderKey]);
+        });
         var summary = document.getElementById("themeEntrySummary");
         if (summary) summary.textContent = themeSummaryText(themeSettings);
       }
@@ -2112,6 +2150,12 @@
         root.setAttribute("data-tab-anim", themeSettings.tabAnim);
         root.setAttribute("data-font", themeSettings.font);
         root.setAttribute("data-glass", themeSettings.glassPreset);
+        root.setAttribute("data-hero", themeSettings.heroStyle);
+        root.style.setProperty("--glow-i", String(themeSettings.glow / 60));
+        root.style.setProperty("--lg-radius", themeSettings.radius + "px");
+        root.style.setProperty("--anim-scale",
+          themeSettings.animSpeed === "slow" ? "1.45" :
+          themeSettings.animSpeed === "fast" ? "0.62" : "1");
         root.style.setProperty("--text-scale",
           String(themeSettings.textScaleMode === "custom" ? themeSettings.textScale / 100 : 1));
         var colors = accentColors(themeSettings);
@@ -2260,6 +2304,17 @@
             persistThemeSettings();
           });
         }
+        document.querySelectorAll("[data-theme-slider]").forEach(function (slider) {
+          slider.addEventListener("input", function () {
+            var patch = {};
+            patch[slider.getAttribute("data-theme-slider")] = Number(slider.value);
+            updateThemeSettings(patch, false);
+          });
+          slider.addEventListener("change", function () {
+            if (themeSaveTimer) { window.clearTimeout(themeSaveTimer); themeSaveTimer = null; }
+            persistThemeSettings();
+          });
+        });
         document.querySelectorAll("[data-glass-setting]").forEach(function (slider) {
           slider.addEventListener("input", function () {
             var key = slider.getAttribute("data-glass-setting");
@@ -5358,6 +5413,62 @@ function setupLast20DaysSection() {
         renderMonthForecast();
       }
 
+      /* ---------- 帧率优化：页面脏标记 + 空闲预渲染 ----------
+       * 切页动画期间同步整页渲染是掉帧主因（统计页最重）。
+       * 数据变化后只把非当前页标脏，浏览器空闲时提前渲染好；
+       * 切页时干净的页面直接显示（数据仍是最新），脏的页面等
+       * 入场动画首帧后再渲染，不阻塞动画。 */
+      var pageRenderDirty = {
+        statsPage: true, recordPage: true, insightPage: true,
+        budgetPage: true, budgetAssistantPage: true
+      };
+      var idlePrerenderHandle = null;
+      function renderPageById(pageId) {
+        if (pageId === "statsPage") {
+          renderStats();
+          renderReviewEntry();
+        } else if (pageId === "recordPage") {
+          renderExpenseList();
+        } else if (pageId === "insightPage") {
+          renderInsights();
+        } else if (pageId === "budgetPage") {
+          renderBudgetInputs();
+        } else if (pageId === "budgetAssistantPage") {
+          renderBudgetAssistant();
+        } else {
+          return;
+        }
+        pageRenderDirty[pageId] = false;
+      }
+      function scheduleIdlePrerender() {
+        if (idlePrerenderHandle !== null) return;
+        var run = function () {
+          idlePrerenderHandle = null;
+          if (document.hidden) return;
+          var ids = Object.keys(pageRenderDirty);
+          for (var i = 0; i < ids.length; i++) {
+            if (pageRenderDirty[ids[i]]) {
+              renderPageById(ids[i]);
+              break;
+            }
+          }
+          if (ids.some(function (id) { return pageRenderDirty[id]; })) {
+            scheduleIdlePrerender();
+          }
+        };
+        if (typeof window.requestIdleCallback === "function") {
+          idlePrerenderHandle = window.requestIdleCallback(run, { timeout: 1500 });
+        } else {
+          idlePrerenderHandle = window.setTimeout(run, 350);
+        }
+      }
+      function markPagesDirty() {
+        Object.keys(pageRenderDirty).forEach(function (id) {
+          pageRenderDirty[id] = true;
+        });
+        scheduleIdlePrerender();
+      }
+
       function render() {
         renderHome();
 
@@ -5377,6 +5488,12 @@ function setupLast20DaysSection() {
         if (elements.budgetAssistantPage && elements.budgetAssistantPage.classList.contains("active")) {
           renderBudgetAssistant();
         }
+        /* 数据已变化：非当前页标脏并空闲预渲染，当前页刚渲染完为干净。 */
+        markPagesDirty();
+        Object.keys(pageRenderDirty).forEach(function (id) {
+          var el = document.getElementById(id);
+          if (el && el.classList.contains("active")) pageRenderDirty[id] = false;
+        });
       }
 
       /* ---------- 液态玻璃：底部导航滑动胶囊 ---------- */
@@ -5495,17 +5612,18 @@ function setupLast20DaysSection() {
           }
         });
 
-        if (pageId === "statsPage") {
-          renderStats();
-          renderReviewEntry();
-        } else if (pageId === "recordPage") {
-          renderExpenseList();
-        } else if (pageId === "insightPage") {
-          renderInsights();
-        } else if (pageId === "budgetPage") {
-          renderBudgetInputs();
-        } else if (pageId === "budgetAssistantPage") {
-          renderBudgetAssistant();
+        /* 干净页面直接显示（空闲预渲染已备好最新数据）；
+         * 脏页面等入场动画首帧画完再渲染，不阻塞动画。 */
+        if (pageRenderDirty[pageId]) {
+          var targetPageId = pageId;
+          window.requestAnimationFrame(function () {
+            window.requestAnimationFrame(function () {
+              var el = document.getElementById(targetPageId);
+              if (el && el.classList.contains("active") && pageRenderDirty[targetPageId]) {
+                renderPageById(targetPageId);
+              }
+            });
+          });
         }
 
         window.scrollTo(0, 0);
@@ -6156,11 +6274,20 @@ function setupLast20DaysSection() {
         }
       } catch (error) {}
       var scrollIdleTimer = null;
+      var scrollIdleDeadline = 0;
       window.addEventListener("scroll", function () {
-        document.documentElement.classList.add("is-scrolling");
+        /* 120Hz 下滚动事件很密：只在状态变化时动 DOM，
+         * 定时器按截止时间续期，不每事件 clear/set。 */
+        var now = Date.now();
+        if (!document.documentElement.classList.contains("is-scrolling")) {
+          document.documentElement.classList.add("is-scrolling");
+        }
+        if (now < scrollIdleDeadline - 40) return;
+        scrollIdleDeadline = now + 160;
         if (scrollIdleTimer) window.clearTimeout(scrollIdleTimer);
         scrollIdleTimer = window.setTimeout(function () {
           document.documentElement.classList.remove("is-scrolling");
+          scrollIdleDeadline = 0;
         }, 160);
       }, { passive: true });
 

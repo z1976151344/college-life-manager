@@ -4386,3 +4386,179 @@
         backdrop-filter: none;
       }
     }
+
+/* ============================================================
+   动画帧率深挖 V58（冲 120fps，Gemini 审计 + 实测定位）
+   原则：每帧只做合成（transform/opacity），绘制成本封顶，
+   屏外内容跳过渲染。视觉取舍：底栏模糊半径上限 30→22px
+   （半透明底下肉眼难辨），背景光晕去掉冗余 blur 滤镜
+   （径向渐变本身已柔边）。
+   ============================================================ */
+/* 背景光晕：渐变已柔边，不再叠 blur 滤镜做大面积栅格化 */
+body::before, body::after {
+  filter: none;
+  max-width: 480px; max-height: 480px;
+}
+/* 卡片过渡只留 transform，去 box-shadow/background-color 逐帧重绘 */
+.card, .budget-card, .stat-card, .modal-card,
+.date-disclosure-summary, .recorded-day-section-toggle {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* 底栏实时模糊封顶：极致档约 22px，120Hz 下填充率可控 */
+.bottom-nav {
+  -webkit-backdrop-filter: blur(calc(6px + var(--lg-b) * 16px)) saturate(calc(1.1 + var(--lg-i) * 0.7));
+  backdrop-filter: blur(calc(6px + var(--lg-b) * 16px)) saturate(calc(1.1 + var(--lg-i) * 0.7));
+}
+html.low-end .bottom-nav {
+  -webkit-backdrop-filter: blur(8px) saturate(1.2);
+  backdrop-filter: blur(8px) saturate(1.2);
+}
+html[data-glass="none"] .bottom-nav {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* 主题预览过渡去掉 margin（引发布局），其余保留 */
+.theme-phone, .tp-card, .tp-play, .tp-fill, .tp-toggle, .tp-nav {
+  transition: background-color 260ms ease, color 260ms ease,
+    border-color 260ms ease, border-radius 260ms ease,
+    transform 260ms ease, opacity 260ms ease;
+}
+/* 屏外内容跳过渲染：长列表行、主题分组、统计/预算大卡 */
+.record-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
+}
+/* 页面容器隔离，切换时不牵连整页样式/布局 */
+.page { contain: layout style; }
+@media (prefers-reduced-motion: reduce) {
+  body::before, body::after { animation: none; }
+}
+
+/* ============================================================
+   顶部色带修复 + 更多自定义 + 玻璃/动画 iOS 化 V58
+   根因：sticky 标题栏写死 rgba(16,24,32) 渐变 + backdrop blur，
+   与页面紫色光晕/纯黑底对不上，形成突兀横带。
+   修复：渐变改用 var(--page) 同色融合、去掉实时模糊（也省帧），
+   深/浅/纯黑自动一致，过渡拉长无硬边。
+   ============================================================ */
+.app-header {
+  background-image: linear-gradient(180deg,
+    color-mix(in srgb, var(--page) 94%, transparent) 0%,
+    color-mix(in srgb, var(--page) 72%, transparent) 58%,
+    transparent 100%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  padding-bottom: 16px;
+}
+/* 背景光晕强度（自定义，默认 60 = 原效果） */
+body {
+  background:
+    radial-gradient(ellipse 86% 42% at 8% -12%, rgba(var(--accent-rgb), calc(0.2 * var(--glow-i, 1))), transparent 58%),
+    radial-gradient(ellipse 72% 38% at 108% 0%, rgba(66, 214, 232, calc(0.16 * var(--glow-i, 1))), transparent 52%),
+    var(--page);
+  background-attachment: fixed;
+}
+html[data-theme="dark"] body {
+  background:
+    radial-gradient(ellipse 84% 46% at 0% -10%, rgba(var(--accent-rgb), calc(0.28 * var(--glow-i, 1))), transparent 56%),
+    radial-gradient(ellipse 64% 34% at 100% 0%, rgba(50, 214, 160, calc(0.1 * var(--glow-i, 1))), transparent 48%),
+    var(--page);
+  background-attachment: fixed;
+}
+html[data-theme="dark"][data-black="pure"] body { background: #000; }
+body::before { opacity: calc(0.5 * var(--glow-i, 1)); }
+body::after { opacity: calc(0.45 * var(--glow-i, 1)); }
+html[data-theme="dark"] body::before { opacity: calc(0.32 * var(--glow-i, 1)); }
+html[data-theme="dark"] body::after { opacity: calc(0.28 * var(--glow-i, 1)); }
+/* 卡片圆角（自定义，默认 22 = 原效果）；预览样机同步 */
+.hero { border-radius: calc(var(--lg-radius) + 4px); }
+.theme-phone { border-radius: calc(var(--lg-radius) + 14px); }
+.tp-card { border-radius: calc(var(--lg-radius) * 0.62); }
+.theme-preview {
+  background:
+    radial-gradient(90% 70% at 15% 0%, rgba(var(--accent-rgb), calc(0.3 * var(--glow-i, 1))), transparent 60%),
+    var(--preview-bg, rgba(127, 140, 160, 0.12));
+}
+/* 动画速度（自定义，默认标准 = 原速度） */
+.page.active { animation-duration: calc(260ms * var(--anim-scale, 1)); }
+.theme-collapse-body.expanding { animation-duration: calc(300ms * var(--anim-scale, 1)); }
+.theme-collapse-body.collapsing { animation-duration: calc(180ms * var(--anim-scale, 1)); }
+.nav-indicator { transition-duration: calc(320ms * var(--anim-scale, 1)); }
+.primary-button, .secondary-button, .category-button, .theme-button,
+.quick-note-button, .suggestion-action, .page-entry-button,
+.install-button, .delete-button, .day-detail-button, .record-item,
+.nav-button, .budget-card, .theme-option, .accent-swatch {
+  transition-duration: calc(190ms * var(--anim-scale, 1));
+}
+.theme-phone.tp-demo-slide, .theme-phone.tp-demo-fade {
+  animation-duration: calc(420ms * var(--anim-scale, 1));
+}
+/* 首页大卡：状态色与主题融合，不再整卡棕金与紫色打架 */
+.hero.warning-yellow {
+  background-image:
+    radial-gradient(120% 120% at 10% 0%, rgba(255, 220, 150, 0.42), rgba(255, 220, 150, 0) 58%),
+    linear-gradient(158deg,
+      color-mix(in srgb, #d97706 62%, var(--accent-dark)) 0%,
+      color-mix(in srgb, #92400e 55%, var(--accent-dark)) 100%);
+}
+.hero.warning-orange {
+  background-image:
+    radial-gradient(120% 120% at 10% 0%, rgba(255, 200, 150, 0.42), rgba(255, 200, 150, 0) 58%),
+    linear-gradient(158deg,
+      color-mix(in srgb, #ea580c 62%, var(--accent-dark)) 0%,
+      color-mix(in srgb, #9a3412 55%, var(--accent-dark)) 100%);
+}
+.hero.warning-red, .hero.negative {
+  background-image:
+    radial-gradient(120% 120% at 10% 0%, rgba(255, 160, 160, 0.4), rgba(255, 160, 160, 0) 58%),
+    linear-gradient(158deg,
+      color-mix(in srgb, #dc2626 62%, var(--accent-dark)) 0%,
+      color-mix(in srgb, #7f1d1d 55%, var(--accent-dark)) 100%);
+}
+/* 大卡样式：跟随主题（警告只靠状态徽章表达）/ 深色玻璃 */
+html[data-hero="theme"] .hero.warning-yellow,
+html[data-hero="theme"] .hero.warning-orange,
+html[data-hero="theme"] .hero.warning-red,
+html[data-hero="theme"] .hero.negative {
+  background-image:
+    radial-gradient(120% 120% at 8% 0%, rgba(var(--accent-rgb), 0.75), rgba(var(--accent-rgb), 0) 58%),
+    radial-gradient(120% 130% at 96% 8%, rgba(56, 189, 248, 0.42), rgba(56, 189, 248, 0) 56%),
+    linear-gradient(158deg, var(--accent) 0%, var(--accent-dark) 52%, var(--accent-dark) 100%);
+}
+html[data-hero="dark"] .hero {
+  background-color: #141c26;
+  background-image:
+    radial-gradient(120% 120% at 8% 0%, rgba(var(--accent-rgb), 0.34), rgba(var(--accent-rgb), 0) 58%),
+    linear-gradient(158deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.02) 55%, rgba(0,0,0,0.18) 100%);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+html[data-hero="dark"] .tp-hero {
+  background: linear-gradient(158deg, #232f3e, #141c26) !important;
+  color: #fff;
+}
+/* 玻璃边缘高光加强（静态内阴影，零逐帧成本，iOS 折射感） */
+.card, .budget-card, .stat-card, .modal-card {
+  box-shadow: var(--lg-shadow),
+    inset 0 1px 0 color-mix(in srgb, #fff calc(var(--lg-h, 0.6) * 46%), transparent),
+    inset 0 -1px 0 var(--lg-edge-bottom),
+    inset 1px 0 0 color-mix(in srgb, #fff calc(var(--lg-h, 0.6) * 14%), transparent);
+}
+.bottom-nav {
+  box-shadow: 0 -14px 40px rgba(16, 24, 32, 0.14),
+    inset 0 1px 0 color-mix(in srgb, #fff calc(var(--lg-h, 0.6) * 52%), transparent);
+}
+html[data-theme="dark"] .app-header,
+html[data-theme="dark"][data-black="pure"] .app-header {
+  background-image: linear-gradient(180deg,
+    color-mix(in srgb, var(--page) 94%, transparent) 0%,
+    color-mix(in srgb, var(--page) 72%, transparent) 58%,
+    transparent 100%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .bottom-nav, html.low-end .bottom-nav, html[data-theme="dark"] .bottom-nav {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
