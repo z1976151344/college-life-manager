@@ -19,6 +19,19 @@
       try {
         var saved = window.localStorage.getItem("collegeLifeThemeV1");
         var theme = (saved === "light" || saved === "dark") ? saved : "system";
+        try {
+          var ts = JSON.parse(window.localStorage.getItem("collegeLifeThemeSettingsV2") || "null");
+          if (ts && typeof ts === "object") {
+            if (ts.mode === "light" || ts.mode === "dark" || ts.mode === "system") theme = ts.mode;
+            var root = document.documentElement;
+            if (ts.black === "pure") root.setAttribute("data-black", "pure");
+            if (ts.dock === "float" || ts.dock === "fixed") root.setAttribute("data-dock", ts.dock);
+            if (ts.font) root.setAttribute("data-font", ts.font);
+            if (ts.textScaleMode === "custom" && ts.textScale) {
+              root.style.setProperty("--text-scale", String(Math.max(90, Math.min(120, ts.textScale)) / 100));
+            }
+          }
+        } catch (e2) {}
         if (theme === "system" && window.matchMedia &&
             window.matchMedia("(prefers-color-scheme: dark)").matches) {
           theme = "dark";
@@ -85,6 +98,11 @@
           <strong class="forecast-big" id="forecastBigRemaining">暂无数据</strong>
           <p class="forecast-state" id="forecastBigStatus">本月还没有已记录账目</p>
           <p class="forecast-basis" id="forecastBasis">未记账 ≠ 当天没消费。</p>
+        </section>
+
+        <section class="card" aria-labelledby="homeTrendTitle">
+          <div class="card-title-row"><h2 id="homeTrendTitle">📈 近14天趋势</h2></div>
+          <div id="homeTrendChart"></div>
         </section>
 
         <section class="card health-score-card" aria-labelledby="financialHealthTitle">
@@ -404,32 +422,189 @@
           <p class="hint">修改后自动保存。应急支出预算单独统计，不参与可消费预算公式。</p>
         </section>
 
+        <section class="card" aria-labelledby="budgetUsageTitle">
+          <div class="card-title-row"><h2 id="budgetUsageTitle">📊 分类预算用量</h2></div>
+          <div id="budgetUsageChart"></div>
+        </section>
+
         <section class="card" aria-labelledby="themeTitle">
-          <div class="card-title-row">
-            <h2 id="themeTitle">主题设置</h2>
+          <button class="theme-collapse-toggle" type="button" id="themeToggle" aria-expanded="false" aria-controls="themeCollapseBody">
+            <span class="theme-collapse-text">
+              <span class="theme-collapse-title" id="themeTitle">主题设置</span>
+              <span class="theme-entry-summary" id="themeEntrySummary">跟随系统 · 紫色 · 标准玻璃</span>
+            </span>
+            <span class="theme-collapse-chevron" aria-hidden="true">›</span>
+          </button>
+          <div class="theme-collapse-body" id="themeCollapseBody" hidden>
+        <div class="theme-preview" aria-hidden="true">
+          <div class="theme-phone">
+            <div class="tp-bar tp-bar-wide"></div>
+            <div class="tp-row"><div class="tp-card tp-hero"><span class="tp-label">今日还能花</span><strong>¥86.50</strong></div><div class="tp-play">▶</div></div>
+            <div class="tp-card"><div class="tp-bar"></div><div class="tp-wave"></div></div>
+            <div class="tp-card tp-slider-card"><span class="tp-track"><span class="tp-fill"></span><span class="tp-dot"></span></span></div>
+            <div class="tp-card tp-toggle-card"><span class="tp-bar tp-bar-short"></span><span class="tp-toggle"><span></span></span></div>
+            <div class="tp-nav"><span class="tp-nav-dot active"></span><span class="tp-nav-dot"></span><span class="tp-nav-dot"></span><span class="tp-nav-dot"></span></div>
           </div>
-          <div class="theme-options">
-            <button class="theme-button" type="button" data-theme="light">☀️ 浅色模式</button>
-            <button class="theme-button" type="button" data-theme="dark">🌙 深色模式</button>
-            <button class="theme-button" type="button" data-theme="system">📱 跟随系统</button>
+        </div>
+
+          <h3 class="theme-group-title"><span aria-hidden="true">◐</span> 主题模式</h3>
+          <div class="theme-group">
+            <button class="theme-option" type="button" data-theme-setting="mode" data-value="system" data-theme="system" aria-pressed="false">
+              <span class="theme-thumb thumb-auto" aria-hidden="true"></span>
+              <span class="theme-option-label">自动</span>
+              <span class="theme-check" aria-hidden="true">✓</span>
+            </button>
+            <button class="theme-option" type="button" data-theme-setting="mode" data-value="light" data-theme="light" aria-pressed="false">
+              <span class="theme-thumb thumb-light" aria-hidden="true"></span>
+              <span class="theme-option-label">浅色</span>
+              <span class="theme-check" aria-hidden="true">✓</span>
+            </button>
+            <button class="theme-option" type="button" data-theme-setting="mode" data-value="dark" data-theme="dark" aria-pressed="false">
+              <span class="theme-thumb thumb-dark" aria-hidden="true"></span>
+              <span class="theme-option-label">深色</span>
+              <span class="theme-check" aria-hidden="true">✓</span>
+            </button>
           </div>
-          <div class="glass-settings" aria-label="液态玻璃调节">
-            <div class="glass-setting-row">
-              <label class="glass-setting-label" for="glassIntensity">玻璃强度</label>
-              <input class="glass-setting-slider" id="glassIntensity" type="range" min="0" max="100" step="1" value="60" data-glass-setting="intensity">
-              <span class="glass-setting-value" id="glassIntensityValue">60</span>
+          <h3 class="theme-group-title"><span aria-hidden="true">▣</span> 纯黑模式</h3>
+          <div class="theme-group">
+            <button class="theme-option" type="button" data-theme-setting="black" data-value="standard" aria-pressed="false">
+              <span class="theme-thumb thumb-dark" aria-hidden="true"></span>
+              <span class="theme-option-label">标准</span>
+              <span class="theme-check" aria-hidden="true">✓</span>
+            </button>
+            <button class="theme-option" type="button" data-theme-setting="black" data-value="pure" aria-pressed="false">
+              <span class="theme-thumb thumb-black" aria-hidden="true"></span>
+              <span class="theme-option-label">纯黑</span>
+              <span class="theme-check" aria-hidden="true">✓</span>
+            </button>
+          </div>
+          <h3 class="theme-group-title"><span aria-hidden="true">◉</span> 主题色彩
+            <button class="theme-reset" type="button" id="accentResetButton" aria-label="重置主题色彩" title="重置">↺</button>
+          </h3>
+          <div class="theme-group">
+            <div class="accent-swatches">
+              <button class="accent-swatch" type="button" data-accent="teal" style="--swatch:#14b8a6" aria-label="主题色彩 青绿" aria-pressed="false"></button>
+              <button class="accent-swatch" type="button" data-accent="cyan" style="--swatch:#06b6d4" aria-label="主题色彩 青蓝" aria-pressed="false"></button>
+              <button class="accent-swatch" type="button" data-accent="violet" style="--swatch:#8b5cf6" aria-label="主题色彩 紫色" aria-pressed="false"></button>
+              <button class="accent-swatch" type="button" data-accent="lilac" style="--swatch:#c4b5fd" aria-label="主题色彩 浅紫" aria-pressed="false"></button>
+              <button class="accent-swatch" type="button" data-accent="blue" style="--swatch:#3b82f6" aria-label="主题色彩 蓝色" aria-pressed="false"></button>
+              <button class="accent-swatch" type="button" data-accent="pink" style="--swatch:#ec4899" aria-label="主题色彩 粉色" aria-pressed="false"></button>
+              <button class="accent-swatch" type="button" data-accent="red" style="--swatch:#ef4444" aria-label="主题色彩 红色" aria-pressed="false"></button>
+              <button class="accent-swatch" type="button" data-accent="orange" style="--swatch:#f97316" aria-label="主题色彩 橙色" aria-pressed="false"></button>
+              <button class="accent-swatch" type="button" data-accent="yellow" style="--swatch:#eab308" aria-label="主题色彩 黄色" aria-pressed="false"></button>
+              <button class="accent-swatch" type="button" data-accent="green" style="--swatch:#22c55e" aria-label="主题色彩 绿色" aria-pressed="false"></button>
+              <button class="accent-swatch" type="button" data-accent="gray" style="--swatch:#6b7280" aria-label="主题色彩 灰色" aria-pressed="false"></button>
+              <label class="accent-swatch accent-custom" aria-label="自定义颜色">
+                <input type="color" id="accentCustomInput" value="#8b5cf6" aria-label="自定义主题颜色">
+                <span aria-hidden="true">+</span>
+              </label>
             </div>
-            <div class="glass-setting-row">
-              <label class="glass-setting-label" for="glassBlur">模糊程度</label>
-              <input class="glass-setting-slider" id="glassBlur" type="range" min="0" max="100" step="1" value="55" data-glass-setting="blur">
-              <span class="glass-setting-value" id="glassBlurValue">55</span>
+            <label class="theme-select-row">
+              <span>配色风格</span>
+              <select id="accentStyleSelect" aria-label="配色风格">
+                <option value="vivid">鲜明</option>
+                <option value="soft">柔和</option>
+                <option value="restrained">克制</option>
+              </select>
+            </label>
+          </div>
+          <h3 class="theme-group-title"><span aria-hidden="true">▤</span> 底栏</h3>
+          <div class="theme-group">
+            <button class="theme-option" type="button" data-theme-setting="dock" data-value="float" aria-pressed="false">
+              <span class="theme-thumb thumb-dock-float" aria-hidden="true"></span>
+              <span class="theme-option-label">悬浮</span>
+              <span class="theme-check" aria-hidden="true">✓</span>
+            </button>
+            <button class="theme-option" type="button" data-theme-setting="dock" data-value="fixed" aria-pressed="false">
+              <span class="theme-thumb thumb-dock-fixed" aria-hidden="true"></span>
+              <span class="theme-option-label">固定</span>
+              <span class="theme-check" aria-hidden="true">✓</span>
+            </button>
+          </div>
+          <h3 class="theme-group-title"><span aria-hidden="true">⇄</span> 选项卡动画</h3>
+          <div class="theme-group">
+            <button class="theme-option" type="button" data-theme-setting="tabAnim" data-value="slide" aria-pressed="false">
+              <span class="theme-thumb thumb-slide" aria-hidden="true"></span>
+              <span class="theme-option-label">滑动</span>
+              <span class="theme-check" aria-hidden="true">✓</span>
+            </button>
+            <button class="theme-option" type="button" data-theme-setting="tabAnim" data-value="fade" aria-pressed="false">
+              <span class="theme-thumb thumb-fade" aria-hidden="true"></span>
+              <span class="theme-option-label">淡入</span>
+              <span class="theme-check" aria-hidden="true">✓</span>
+            </button>
+          </div>
+          <h3 class="theme-group-title"><span aria-hidden="true">💧</span> 液态玻璃</h3>
+          <div class="theme-group">
+            <button class="theme-option" type="button" data-theme-setting="glassPreset" data-value="none" aria-pressed="false">
+              <span class="theme-thumb thumb-glass-none" aria-hidden="true"></span>
+              <span class="theme-option-label">无</span>
+              <span class="theme-check" aria-hidden="true">✓</span>
+            </button>
+            <button class="theme-option" type="button" data-theme-setting="glassPreset" data-value="standard" aria-pressed="false">
+              <span class="theme-thumb thumb-glass-std" aria-hidden="true"></span>
+              <span class="theme-option-label">标准</span>
+              <span class="theme-check" aria-hidden="true">✓</span>
+            </button>
+            <button class="theme-option" type="button" data-theme-setting="glassPreset" data-value="extreme" aria-pressed="false">
+              <span class="theme-thumb thumb-glass-max" aria-hidden="true"></span>
+              <span class="theme-option-label">极致</span>
+              <span class="theme-check" aria-hidden="true">✓</span>
+            </button>
+            <p class="theme-caption" id="glassPresetCaption">当前：标准</p>
+            <div class="glass-settings" aria-label="液态玻璃微调">
+              <div class="glass-setting-row">
+                <label class="glass-setting-label" for="glassIntensity">玻璃强度</label>
+                <input class="glass-setting-slider" id="glassIntensity" type="range" min="0" max="100" step="1" value="60" data-glass-setting="intensity">
+                <span class="glass-setting-value" id="glassIntensityValue">60</span>
+              </div>
+              <div class="glass-setting-row">
+                <label class="glass-setting-label" for="glassBlur">模糊程度</label>
+                <input class="glass-setting-slider" id="glassBlur" type="range" min="0" max="100" step="1" value="55" data-glass-setting="blur">
+                <span class="glass-setting-value" id="glassBlurValue">55</span>
+              </div>
+              <div class="glass-setting-row">
+                <label class="glass-setting-label" for="glassHighlight">高光强度</label>
+                <input class="glass-setting-slider" id="glassHighlight" type="range" min="0" max="100" step="1" value="60" data-glass-setting="highlight">
+                <span class="glass-setting-value" id="glassHighlightValue">60</span>
+              </div>
+              <button class="secondary-button" type="button" id="glassResetButton">恢复默认玻璃效果</button>
             </div>
-            <div class="glass-setting-row">
-              <label class="glass-setting-label" for="glassHighlight">高光强度</label>
-              <input class="glass-setting-slider" id="glassHighlight" type="range" min="0" max="100" step="1" value="60" data-glass-setting="highlight">
-              <span class="glass-setting-value" id="glassHighlightValue">60</span>
+          </div>
+          <h3 class="theme-group-title"><span aria-hidden="true">A</span> 字体</h3>
+          <div class="theme-group">
+            <button class="theme-option" type="button" data-theme-setting="font" data-value="default" aria-pressed="false">
+              <span class="theme-thumb thumb-font" aria-hidden="true"></span>
+              <span class="theme-option-label">默认</span>
+              <span class="theme-check" aria-hidden="true">✓</span>
+            </button>
+            <button class="theme-option" type="button" data-theme-setting="font" data-value="rounded" aria-pressed="false">
+              <span class="theme-thumb thumb-font" aria-hidden="true"></span>
+              <span class="theme-option-label">圆润</span>
+              <span class="theme-check" aria-hidden="true">✓</span>
+            </button>
+            <button class="theme-option" type="button" data-theme-setting="font" data-value="mono" aria-pressed="false">
+              <span class="theme-thumb thumb-font" aria-hidden="true"></span>
+              <span class="theme-option-label">等宽数字</span>
+              <span class="theme-check" aria-hidden="true">✓</span>
+            </button>
+          </div>
+          <h3 class="theme-group-title"><span aria-hidden="true">T</span> 文本缩放</h3>
+          <div class="theme-group">
+            <div class="theme-segment" role="group" aria-label="文本缩放方式">
+              <button type="button" data-theme-setting="textScaleMode" data-value="system" aria-pressed="false">跟随系统</button>
+              <button type="button" data-theme-setting="textScaleMode" data-value="custom" aria-pressed="false">自定义</button>
             </div>
-            <button class="secondary-button" type="button" id="glassResetButton">恢复默认玻璃效果</button>
+            <div class="text-scale-box">
+              <div class="text-scale-head"><span>Aa</span><span id="textScaleValue">100%</span></div>
+              <p class="theme-caption">应用内的文字将以这个大小显示</p>
+              <div class="text-scale-slider-row">
+                <span class="ts-small" aria-hidden="true">A</span>
+                <input type="range" id="textScaleSlider" min="90" max="120" step="5" value="100" aria-label="文本缩放比例">
+                <span class="ts-large" aria-hidden="true">A</span>
+              </div>
+            </div>
+          </div>
           </div>
         </section>
 
@@ -502,6 +677,17 @@
             </button>
             <div class="recorded-trend-list" id="recordedDayTrend"></div>
           </div>
+        </section>
+
+        <section class="card" aria-labelledby="cumulativeTitle">
+          <div class="card-title-row"><h2 id="cumulativeTitle">📈 本月累计与预算节奏</h2></div>
+          <div id="cumulativeChart"></div>
+          <p class="section-caption">累计按已记录消费计算，未记账日期按 ¥0；未记账 ≠ 当天没消费。</p>
+        </section>
+
+        <section class="card" aria-labelledby="monthlyCompareTitle">
+          <div class="card-title-row"><h2 id="monthlyCompareTitle">📊 月度对比与星期规律</h2></div>
+          <div id="monthlyCompareChart"></div>
         </section>
 
         <section class="card" aria-labelledby="analysisTitle">
