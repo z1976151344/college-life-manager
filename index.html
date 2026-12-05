@@ -605,6 +605,33 @@
               </div>
             </div>
           </div>
+          <h3 class="theme-group-title"><span aria-hidden="true">✦</span> 更多自定义</h3>
+          <div class="theme-group">
+            <div class="glass-settings" aria-label="更多自定义">
+              <div class="glass-setting-row">
+                <label class="glass-setting-label" for="glowSlider">背景光晕</label>
+                <input class="glass-setting-slider" id="glowSlider" type="range" min="0" max="100" step="1" value="60" data-theme-slider="glow">
+                <span class="glass-setting-value" id="glowSliderValue">60</span>
+              </div>
+              <div class="glass-setting-row">
+                <label class="glass-setting-label" for="radiusSlider">卡片圆角</label>
+                <input class="glass-setting-slider" id="radiusSlider" type="range" min="12" max="32" step="1" value="22" data-theme-slider="radius">
+                <span class="glass-setting-value" id="radiusSliderValue">22</span>
+              </div>
+            </div>
+            <p class="theme-caption">动画速度</p>
+            <div class="theme-segment" role="group" aria-label="动画速度">
+              <button type="button" data-theme-setting="animSpeed" data-value="slow" aria-pressed="false">舒缓</button>
+              <button type="button" data-theme-setting="animSpeed" data-value="standard" aria-pressed="false">标准</button>
+              <button type="button" data-theme-setting="animSpeed" data-value="fast" aria-pressed="false">利落</button>
+            </div>
+            <p class="theme-caption">首页大卡样式</p>
+            <div class="theme-segment" role="group" aria-label="首页大卡样式">
+              <button type="button" data-theme-setting="heroStyle" data-value="status" aria-pressed="false">状态色</button>
+              <button type="button" data-theme-setting="heroStyle" data-value="theme" aria-pressed="false">跟随主题</button>
+              <button type="button" data-theme-setting="heroStyle" data-value="dark" aria-pressed="false">深色玻璃</button>
+            </div>
+          </div>
           </div>
         </section>
 
