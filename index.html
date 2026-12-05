@@ -413,6 +413,24 @@
             <button class="theme-button" type="button" data-theme="dark">🌙 深色模式</button>
             <button class="theme-button" type="button" data-theme="system">📱 跟随系统</button>
           </div>
+          <div class="glass-settings" aria-label="液态玻璃调节">
+            <div class="glass-setting-row">
+              <label class="glass-setting-label" for="glassIntensity">玻璃强度</label>
+              <input class="glass-setting-slider" id="glassIntensity" type="range" min="0" max="100" step="1" value="60" data-glass-setting="intensity">
+              <span class="glass-setting-value" id="glassIntensityValue">60</span>
+            </div>
+            <div class="glass-setting-row">
+              <label class="glass-setting-label" for="glassBlur">模糊程度</label>
+              <input class="glass-setting-slider" id="glassBlur" type="range" min="0" max="100" step="1" value="55" data-glass-setting="blur">
+              <span class="glass-setting-value" id="glassBlurValue">55</span>
+            </div>
+            <div class="glass-setting-row">
+              <label class="glass-setting-label" for="glassHighlight">高光强度</label>
+              <input class="glass-setting-slider" id="glassHighlight" type="range" min="0" max="100" step="1" value="60" data-glass-setting="highlight">
+              <span class="glass-setting-value" id="glassHighlightValue">60</span>
+            </div>
+            <button class="secondary-button" type="button" id="glassResetButton">恢复默认玻璃效果</button>
+          </div>
         </section>
 
         <section class="card" aria-labelledby="dataTitle">

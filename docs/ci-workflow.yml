@@ -1,0 +1,48 @@
+# GitHub Actions 工作流（待启用）
+# Muse 的 GitHub 集成没有 workflows 写入权限，无法直接创建 .github/workflows/ci.yml。
+# 启用方法：在 GitHub 网页把本文件内容复制到 .github/workflows/ci.yml 并提交即可。
+# 本地等价命令：npm test
+
+name: CI
+
+on:
+  push:
+    branches: [main, 'fix/**', 'feat/**']
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: Asia/Shanghai
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies (locked)
+        run: npm ci
+      - name: JavaScript syntax check
+        run: npm run check:syntax
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests
+        run: npm run test:unit
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Playwright E2E (reliability)
+        run: npm run test:e2e
+      - name: Legacy E2E suite
+        run: npm run test:legacy
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14

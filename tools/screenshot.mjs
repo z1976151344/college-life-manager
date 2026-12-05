@@ -5,9 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require('C:/Users/HW/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const { chromium } = require('@playwright/test');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const EDGE = process.env.COLLEGE_LIFE_EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const EDGE = process.env.COLLEGE_LIFE_EDGE || undefined;
 const OUT = process.env.COLLEGE_LIFE_SHOTS || path.join(os.tmpdir(), 'college-life-manager-v8-shots');
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -57,7 +57,7 @@ const seed = {
 };
 
 fs.mkdirSync(OUT, { recursive: true });
-const browser = await chromium.launch({ executablePath: EDGE, headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+const browser = await chromium.launch({ ...(EDGE ? { executablePath: EDGE } : {}), headless: true, args: ['--no-sandbox', '--disable-gpu'] });
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 await context.addInitScript((seedData) => {
   Object.defineProperty(Navigator.prototype, 'serviceWorker', {
