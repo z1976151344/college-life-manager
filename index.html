@@ -462,9 +462,16 @@
           <p class="section-caption">日均按本月已过的自然日计算，未记账日期按 ¥0。未记账 ≠ 当天没消费。</p>
 
           <div class="stats-sheet-block">
-            <h3 class="stats-sheet-label" id="rankingTitle">消费分类</h3>
-            <p class="section-caption">按金额排列。子分类直接列在对应分类下。</p>
-            <div class="ranking-list" id="categoryRanking"></div>
+            <button class="recorded-day-section-toggle collapse-toggle" type="button" id="categoryRankingToggle" aria-expanded="true" aria-controls="categoryRankingBody">
+              <span class="card-title-row">
+                <span class="recorded-day-section-title" id="rankingTitle" role="heading" aria-level="3">消费分类</span>
+                <span class="recorded-day-section-chevron" aria-hidden="true"></span>
+              </span>
+              <span class="section-caption" id="categoryRankingSummary">按金额排列。子分类直接列在对应分类下。</span>
+            </button>
+            <div id="categoryRankingBody">
+              <div class="ranking-list" id="categoryRanking"></div>
+            </div>
           </div>
 
           <div class="stats-sheet-block">
@@ -586,9 +593,17 @@
         </section>
 
         <section class="card" aria-labelledby="forecastTitle">
-          <div class="card-title-row"><h2 id="forecastTitle">月底预测</h2></div>
-          <p class="section-caption">双模型预测：本月整体速度 60% + 最近7天速度 40%。预测只作参考，不会写入真实账单。</p>
-          <div id="forecastBody"></div>
+          <button class="recorded-day-section-toggle collapse-toggle" type="button" id="forecastSectionToggle" aria-expanded="false" aria-controls="forecastSectionBody">
+            <span class="card-title-row">
+              <span class="recorded-day-section-title" id="forecastTitle" role="heading" aria-level="2">月底预测</span>
+              <span class="recorded-day-section-chevron" aria-hidden="true"></span>
+            </span>
+            <span class="section-caption" id="forecastCollapsedSummary">双模型预测：本月整体速度 60% + 最近7天速度 40%</span>
+          </button>
+          <div id="forecastSectionBody" hidden>
+            <p class="section-caption">双模型预测：本月整体速度 60% + 最近7天速度 40%。预测只作参考，不会写入真实账单。</p>
+            <div id="forecastBody"></div>
+          </div>
         </section>
 
         <section class="card" aria-labelledby="regretTitle">
@@ -662,10 +677,25 @@
         <button class="primary-button" type="button" id="analyzeBudgetButton">立即分析预算</button>
         <p class="data-time" id="budgetAnalysisTime">尚未分析</p>
         <p class="assistant-basis" id="budgetAssistantBasis"></p>
+        <button class="recorded-day-section-toggle collapse-toggle" type="button" id="budgetSuggestionsToggle" aria-expanded="true" aria-controls="budgetSuggestions">
+          <span class="card-title-row">
+            <span class="recorded-day-section-title" role="heading" aria-level="2">预算调节建议</span>
+            <span class="recorded-day-section-chevron" aria-hidden="true"></span>
+          </span>
+          <span class="section-caption" id="budgetSuggestionsSummary">正在分析</span>
+        </button>
         <div class="suggestion-list" id="budgetSuggestions"></div>
         <section class="card" aria-labelledby="historyTitle">
-          <div class="card-title-row"><h2 id="historyTitle">预算调整历史</h2></div>
-          <div class="history-list" id="budgetHistoryList"></div>
+          <button class="recorded-day-section-toggle collapse-toggle" type="button" id="budgetHistoryToggle" aria-expanded="false" aria-controls="budgetHistorySectionBody">
+            <span class="card-title-row">
+              <span class="recorded-day-section-title" id="historyTitle" role="heading" aria-level="2">预算调整历史</span>
+              <span class="recorded-day-section-chevron" aria-hidden="true"></span>
+            </span>
+            <span class="section-caption" id="budgetHistorySummary">暂无预算调整记录</span>
+          </button>
+          <div id="budgetHistorySectionBody" hidden>
+            <div class="history-list" id="budgetHistoryList"></div>
+          </div>
         </section>
       </section>
 
