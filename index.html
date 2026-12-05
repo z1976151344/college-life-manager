@@ -53,14 +53,13 @@
         if (ts && ts.bgColorMode === "custom" && /^#[0-9a-fA-F]{6}$/.test(ts.bgColor1 || "")) edge = ts.bgColor1;
         root.style.backgroundColor = edge;
         root.style.colorScheme = theme;
-        // 灵动轨迹配色按开屏底色明暗自适应（自选浅色背景+深色主题也要看得清），
-        // 与 app.js splashLogoSrc 同一亮度口径（阈值 0.62），首帧即定、无闪变。
-        var en = parseInt(edge.slice(1), 16);
-        var elum = (0.299 * ((en >> 16) & 255) + 0.587 * ((en >> 8) & 255) +
-          0.114 * (en & 255)) / 255;
-        root.setAttribute("data-splash-tone", elum > 0.62 ? "light" : "dark");
+        // 开屏首帧与图标同色（v2.1.3）：有开屏时状态栏先用图标底色
+        // #101820，与桌面图标/系统启动画面/开屏底色一条线，开屏结束
+        // 后 app.js syncThemeColor 恢复主题边缘色；无开屏直接用边缘色。
+        var splashStyle0 = (ts && ts.splashStyle) || "fade";
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", edge);
+        if (meta) meta.setAttribute("content",
+          splashStyle0 === "none" ? edge : "#101820");
       } catch (error) {}
     })();
   </script>
@@ -78,10 +77,12 @@
     <div class="splash-lockup">
       <svg class="splash-z" viewBox="0 0 200 160" fill="none" aria-hidden="true">
         <defs>
-          <linearGradient id="splashZGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop class="splash-z-stop-1" offset="0%" stop-color="#b8a6e8"></stop>
-            <stop class="splash-z-stop-2" offset="52%" stop-color="#a5b8e8"></stop>
-            <stop class="splash-z-stop-3" offset="100%" stop-color="#9fd3dd"></stop>
+          <linearGradient id="splashZGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop class="splash-z-stop-1" offset="0%" stop-color="#9f61fb"></stop>
+            <stop class="splash-z-stop-2" offset="25%" stop-color="#7c65f9"></stop>
+            <stop class="splash-z-stop-3" offset="50%" stop-color="#5999d8"></stop>
+            <stop class="splash-z-stop-4" offset="75%" stop-color="#3ebfc3"></stop>
+            <stop class="splash-z-stop-5" offset="100%" stop-color="#2fcdb5"></stop>
           </linearGradient>
         </defs>
         <path class="splash-z-path" d="M 45 42 H 155 L 62 118 H 155" stroke="url(#splashZGradient)"
@@ -90,7 +91,7 @@
       </svg>
       <div class="splash-life">LIFE</div>
     </div>
-    <img class="splash-logo" id="splashLogo" src="./icons/splash-lockup-dark-512.png" width="132" height="132" alt="">
+    <img class="splash-logo" id="splashLogo" src="./icons/splash-lockup.svg" width="132" height="132" alt="">
   </div>
   <div class="app">
     <header class="app-header">

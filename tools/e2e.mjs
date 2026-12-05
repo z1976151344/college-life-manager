@@ -151,7 +151,7 @@ async function main() {
     check('startup_four_primary_nav_items', startup.navCount === 4, 'count=' + startup.navCount);
     check('achievement_ui_removed', !startup.achievementPage && !startup.achievementHome, JSON.stringify(startup));
     check('legacy_achievement_data_untouched', startup.legacyAchievement === achievementSentinel && startup.legacyLevel === levelSentinel, JSON.stringify(startup));
-    check('splash_logo_uses_brand_lockup', startup.splashLogo === './icons/splash-lockup-dark-512.png', startup.splashLogo);
+    check('splash_logo_uses_brand_lockup', startup.splashLogo === './icons/splash-lockup.svg', startup.splashLogo);
     await page.waitForFunction(() => {
       const logo = document.getElementById('splashLogo');
       return !document.getElementById('splashScreen') || (logo && logo.complete && logo.naturalWidth === 512);
@@ -182,7 +182,7 @@ async function main() {
     check('splash_logo_uses_matching_launch_art_without_runtime_filters', splashHold.present &&
       Number(splashHold.logoOpacity) >= 0 && splashHold.shadow === 'none' &&
       splashHold.radius === '0px' && splashHold.filter === 'none' &&
-      splashHold.source === './icons/splash-lockup-dark-512.png', JSON.stringify(splashHold));
+      splashHold.source === './icons/splash-lockup.svg', JSON.stringify(splashHold));
 
     const installedIconState = await page.evaluate(async () => {
       const manifestUrl = document.querySelector('link[rel="manifest"]')?.getAttribute('href') || './manifest.json';

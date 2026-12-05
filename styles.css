@@ -2439,8 +2439,8 @@
       inset: 0;
       background-color: #101820;
       background-image:
-        radial-gradient(circle 64vmin at 50% 42%, rgba(var(--accent-rgb), 0.26), rgba(var(--accent-rgb), 0) 70%),
-        radial-gradient(circle 50vmin at 50% 64%, rgba(50, 214, 160, 0.14), rgba(50, 214, 160, 0) 70%);
+        radial-gradient(circle 64vmin at 50% 42%, rgba(124, 101, 249, 0.26), rgba(124, 101, 249, 0) 70%),
+        radial-gradient(circle 50vmin at 50% 64%, rgba(47, 205, 181, 0.14), rgba(47, 205, 181, 0) 70%);
       pointer-events: none;
       will-change: opacity;
     }
@@ -2451,7 +2451,7 @@
       width: 300px;
       height: 300px;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(var(--accent-rgb), 0.24), rgba(var(--accent-rgb), 0) 68%);
+      background: radial-gradient(circle, rgba(124, 101, 249, 0.24), rgba(124, 101, 249, 0) 68%);
       pointer-events: none;
     }
 
@@ -4949,62 +4949,80 @@ html[data-bg-color="custom"] .app-header {
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
-/* 开屏底色跟随主题/自选背景，与状态栏、首页边缘同色 */
+/* ---- 开屏配色与图标对齐（v2.1.3，桥反馈「和图标颜色保持一致」）----
+   图标实测（icons/icon-splash-violet-512.png）：底色 #101820，
+   Z 竖向渐变 #9f61fb→#7c65f9→#5999d8→#3ebfc3→#2fcdb5，
+   LIFE #c9cdff。三种开屏统一用这套原色（不再粉彩洗淡、不随
+   主题强调色跳色）；柔和感靠低强度光晕 + 背景平滑过渡。
+   背景结构：.splash-bg 本体 = 图标底色（首帧与桌面图标/系统
+   启动画面同色），::before = 主题/自选背景层（动画后段淡入，
+   图标底色平滑过渡到主题色，浅色主题不硬切），::after =
+   图标紫/青双光晕（静态径向渐变）。只动 opacity，保帧率。
+   PNG 字标已按原形状重染同一竖向渐变（去品红/青镶边），
+   深浅主题共用 dark 版：开屏先停在图标底色上，LIFE 始终
+   是图标的浅薰衣草白，过渡到浅色首页时随字标一起淡出。 */
 .splash-screen { color-scheme: inherit; }
-.splash-bg { background-color: var(--page); }
-html[data-bg-color="custom"] .splash-bg { background-color: var(--bg-c1); }
-html[data-theme="light"] .splash-logo { content: url("./icons/splash-lockup-light-512.png"); }
-html[data-theme="dark"] .splash-logo { content: url("./icons/splash-lockup-dark-512.png"); }
-
-/* ---- Z·灵动轨迹淡色配色（v2.1.2，桥反馈「颜色再淡一点」）----
-   改颜色本身变淡，不靠降不透明度：Z 渐变饱和度由约 90% 降到
-   深色底约 48%–59% / 浅色底约 34%–44%，明度提高，浅紫→浅蓝→
-   浅青粉彩感，去荧光刺眼；LIFE 由近白/近黑改为柔和灰紫；
-   背景光晕只在灵动轨迹下减弱（zoom 专属覆盖，不动光晕扩散的
-   共用背景与经典淡入）。按开屏底色明暗自适应：data-splash-tone
-   由首帧脚本与 syncThemeColor 按底色亮度（阈值 0.62）设定，
-   自选浅色背景配深色主题时自动用相对深一点的淡色版，保证看得清；
-   无 tone 属性时按 data-theme 兜底。时序/形状/渐变方向不变。 */
 html {
-  --splash-z-1: #b8a6e8;
-  --splash-z-2: #a5b8e8;
-  --splash-z-3: #9fd3dd;
-  --splash-life: #d9d4ea;
+  --splash-icon-bg: #101820;
+  --splash-z-1: #9f61fb;
+  --splash-z-2: #7c65f9;
+  --splash-z-3: #5999d8;
+  --splash-z-4: #3ebfc3;
+  --splash-z-5: #2fcdb5;
+  --splash-life: #c9cdff;
   --splash-zoom-glow-a: 0.15;
   --splash-zoom-glow-b: 0.07;
 }
-html[data-theme="light"] {
-  --splash-z-1: #8471bd;
-  --splash-z-2: #6485c2;
-  --splash-z-3: #549eab;
-  --splash-life: #6a6785;
-  --splash-zoom-glow-a: 0.1;
-  --splash-zoom-glow-b: 0.05;
+.splash-bg { background-color: var(--splash-icon-bg); background-image: none; }
+.splash-bg::before {
+  content: ""; position: absolute; inset: 0;
+  background-color: var(--page);
+  opacity: 0; pointer-events: none; will-change: opacity;
 }
-html[data-splash-tone="dark"] {
-  --splash-z-1: #b8a6e8;
-  --splash-z-2: #a5b8e8;
-  --splash-z-3: #9fd3dd;
-  --splash-life: #d9d4ea;
-  --splash-zoom-glow-a: 0.15;
-  --splash-zoom-glow-b: 0.07;
+html[data-bg-color="custom"] .splash-screen:not(.splash-preview-overlay) .splash-bg::before {
+  background-color: var(--bg-c1);
 }
-html[data-splash-tone="light"] {
-  --splash-z-1: #8471bd;
-  --splash-z-2: #6485c2;
-  --splash-z-3: #549eab;
-  --splash-life: #6a6785;
-  --splash-zoom-glow-a: 0.1;
-  --splash-zoom-glow-b: 0.05;
+.splash-bg::after {
+  content: ""; position: absolute; inset: 0;
+  background-image:
+    radial-gradient(circle 64vmin at 50% 42%, rgba(124, 101, 249, 0.26), rgba(124, 101, 249, 0) 70%),
+    radial-gradient(circle 50vmin at 50% 64%, rgba(47, 205, 181, 0.14), rgba(47, 205, 181, 0) 70%);
+  pointer-events: none;
 }
 .splash-z-stop-1 { stop-color: var(--splash-z-1); }
 .splash-z-stop-2 { stop-color: var(--splash-z-2); }
 .splash-z-stop-3 { stop-color: var(--splash-z-3); }
-html[data-splash="zoom"] .splash-screen:not(.splash-preview-overlay) .splash-bg,
-.splash-screen.splash-style-zoom .splash-bg {
+.splash-z-stop-4 { stop-color: var(--splash-z-4); }
+.splash-z-stop-5 { stop-color: var(--splash-z-5); }
+html[data-splash="zoom"] .splash-screen:not(.splash-preview-overlay) .splash-bg::after,
+.splash-screen.splash-style-zoom .splash-bg::after {
   background-image:
-    radial-gradient(circle 64vmin at 50% 42%, rgba(var(--accent-rgb), var(--splash-zoom-glow-a)), rgba(var(--accent-rgb), 0) 70%),
-    radial-gradient(circle 50vmin at 50% 64%, rgba(159, 211, 221, var(--splash-zoom-glow-b)), rgba(159, 211, 221, 0) 70%);
+    radial-gradient(circle 64vmin at 50% 42%, rgba(124, 101, 249, var(--splash-zoom-glow-a)), rgba(124, 101, 249, 0) 70%),
+    radial-gradient(circle 50vmin at 50% 64%, rgba(47, 205, 181, var(--splash-zoom-glow-b)), rgba(47, 205, 181, 0) 70%);
+}
+/* 图标底色 → 主题色：各开屏后段淡入主题层，与字标淡出/冲屏
+   同相位。zoom 等 LIFE 淡出后才转色（52% 起），glow 在光圈
+   扩散后段转色，fade 与 Logo/覆盖层淡出同步转色。 */
+.splash-screen.splash-playing.splash-style-zoom .splash-bg::before {
+  animation: splash-icon-to-theme-zoom 1150ms linear both;
+}
+.splash-screen.splash-playing.splash-style-glow .splash-bg::before {
+  animation: splash-icon-to-theme-glow 840ms linear both;
+}
+.splash-screen.splash-playing.splash-style-fade .splash-bg::before {
+  animation: splash-icon-to-theme-fade 540ms linear both;
+}
+@keyframes splash-icon-to-theme-zoom {
+  0%, 52% { opacity: 0; }
+  88%, 100% { opacity: 1; }
+}
+@keyframes splash-icon-to-theme-glow {
+  0%, 55% { opacity: 0; }
+  95%, 100% { opacity: 1; }
+}
+@keyframes splash-icon-to-theme-fade {
+  0%, 58% { opacity: 0; }
+  100% { opacity: 1; }
 }
 
 /* ---- Z·灵动轨迹 1150ms（冷启动 = 预览）：X 式冲屏 ----
@@ -5069,21 +5087,21 @@ html[data-splash="zoom"] .splash-screen:not(.splash-preview-overlay) .splash-bg,
 .splash-halo-core {
   width: 190px; height: 190px;
   background:
-    radial-gradient(circle, rgba(255,255,255,0.85) 0%, rgba(var(--accent-rgb),0.55) 34%, rgba(var(--accent-rgb),0.16) 58%, rgba(var(--accent-rgb),0) 72%);
+    radial-gradient(circle, rgba(255,255,255,0.85) 0%, rgba(124,101,249,0.55) 34%, rgba(124,101,249,0.16) 58%, rgba(124,101,249,0) 72%);
 }
 .splash-halo-ring {
   width: 270px; height: 270px;
   background:
-    radial-gradient(circle, rgba(var(--accent-rgb),0) 52%, rgba(var(--accent-rgb),0.42) 66%, rgba(var(--accent-rgb),0.14) 76%, rgba(var(--accent-rgb),0) 84%);
+    radial-gradient(circle, rgba(89,153,216,0) 52%, rgba(89,153,216,0.42) 66%, rgba(89,153,216,0.14) 76%, rgba(89,153,216,0) 84%);
 }
 .splash-halo-outer {
   width: 350px; height: 350px;
   background:
-    radial-gradient(circle, rgba(var(--accent-rgb),0.34) 0%, rgba(var(--accent-rgb),0.16) 46%, rgba(var(--accent-rgb),0) 70%);
+    radial-gradient(circle, rgba(47,205,181,0.34) 0%, rgba(47,205,181,0.16) 46%, rgba(47,205,181,0) 70%);
 }
 /* 经典淡入：去掉背景光晕渐变与一切光晕层，Logo 起始透明待淡入 */
-html[data-splash="fade"] .splash-screen:not(.splash-preview-overlay) .splash-bg,
-.splash-screen.splash-style-fade .splash-bg { background-image: none; }
+html[data-splash="fade"] .splash-screen:not(.splash-preview-overlay) .splash-bg::after,
+.splash-screen.splash-style-fade .splash-bg::after { background-image: none; }
 html[data-splash="fade"] .splash-screen:not(.splash-preview-overlay) .splash-glow,
 html[data-splash="fade"] .splash-screen:not(.splash-preview-overlay) .splash-halo,
 .splash-screen.splash-style-fade .splash-glow,

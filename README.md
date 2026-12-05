@@ -2,7 +2,7 @@
 
 **👉 在线使用：https://z1976151344.github.io/college-life-manager/**
 
-当前版本：**v2.1.2**
+当前版本：**v2.1.3**
 
 **📖 完整使用说明：[docs/使用说明.md](./docs/使用说明.md)**
 
