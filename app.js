@@ -2587,10 +2587,12 @@
         img.alt = "";
         overlay.appendChild(img);
         document.body.appendChild(overlay);
+        document.documentElement.classList.add("splash-playing");
         var removed = false;
         function remove() {
           if (removed) return;
           removed = true;
+          document.documentElement.classList.remove("splash-playing");
           if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
         }
         overlay.addEventListener("click", function () {
@@ -2805,9 +2807,17 @@
         var themeToggle = document.getElementById("themeToggle");
         var themeBody = document.getElementById("themeCollapseBody");
         if (themeToggle && themeBody) {
+          var themeAnimTimer = null;
           themeToggle.addEventListener("click", function () {
             var expanded = themeToggle.getAttribute("aria-expanded") === "true";
             themeToggle.setAttribute("aria-expanded", expanded ? "false" : "true");
+            /* v2.1.4：展开/收起动画期间临时剥离卡片实时模糊，
+             * 首帧布局/绘制不与 backdrop 采样抢帧，停稳恢复。 */
+            document.documentElement.classList.add("theme-animating");
+            if (themeAnimTimer) window.clearTimeout(themeAnimTimer);
+            themeAnimTimer = window.setTimeout(function () {
+              document.documentElement.classList.remove("theme-animating");
+            }, expanded ? 200 : 340);
             if (expanded) {
               themeBody.classList.add("collapsing");
               window.setTimeout(function () {
@@ -2820,6 +2830,30 @@
               themeBody.classList.add("expanding");
               window.setTimeout(function () {
                 themeBody.classList.remove("expanding");
+                /* v2.1.4：展开停稳后空闲逐组预渲染屏外分组，
+                 * 滚动到大分组（更多自定义/Origin）时不再整组
+                 * 同步布局/绘制造成长任务。 */
+                var groups = themeBody.querySelectorAll(".theme-group");
+                var gi = 0;
+                var renderNextGroup = function () {
+                  if (document.hidden || themeBody.hidden ||
+                      themeToggle.getAttribute("aria-expanded") !== "true") return;
+                  if (gi >= groups.length) return;
+                  var group = groups[gi];
+                  gi += 1;
+                  group.style.contentVisibility = "visible";
+                  void group.offsetHeight;
+                  group.style.contentVisibility = "";
+                  if (gi < groups.length) scheduleGroup();
+                };
+                var scheduleGroup = function () {
+                  if (typeof window.requestIdleCallback === "function") {
+                    window.requestIdleCallback(renderNextGroup, { timeout: 2000 });
+                  } else {
+                    window.setTimeout(renderNextGroup, 120);
+                  }
+                };
+                scheduleGroup();
               }, 320);
             }
           });
@@ -5907,6 +5941,23 @@ function setupLast20DaysSection() {
           for (var i = 0; i < ids.length; i++) {
             if (pageRenderDirty[ids[i]]) {
               renderPageById(ids[i]);
+              /* v2.1.4 预绘：display:none 的页面切入时才首次
+               * 布局/栅格化（切页长任务主因）。空闲时隐形预绘
+               * 一帧缓存图层，切页只剩合成。用户中途切入该页
+               * 时 openPage 会立即摘掉预绘类。 */
+              var el = document.getElementById(ids[i]);
+              if (el && !el.classList.contains("active")) {
+                el.classList.add("page-prewarm");
+                void el.offsetHeight;
+                var clearPrewarm = function () {
+                  el.classList.remove("page-prewarm");
+                };
+                window.requestAnimationFrame(function () {
+                  window.requestAnimationFrame(clearPrewarm);
+                });
+                /* 兜底：页面转入后台时 rAF 暂停，超时也必须摘类 */
+                window.setTimeout(clearPrewarm, 600);
+              }
               break;
             }
           }
@@ -6025,7 +6076,9 @@ function setupLast20DaysSection() {
         var toValue = Math.abs(next);
         var startTime = 0;
         if (element._moneyFrame) window.cancelAnimationFrame(element._moneyFrame);
-        if (typeof window.requestAnimationFrame !== "function") {
+        if (typeof window.requestAnimationFrame !== "function" ||
+            document.hidden ||
+            document.documentElement.classList.contains("is-scrolling")) {
           element.textContent = nextText;
           return;
         }
@@ -6053,8 +6106,9 @@ function setupLast20DaysSection() {
           document.documentElement.classList.remove("page-animating");
           var home = document.getElementById("homePage");
           if (home && pageId === "homePage") home.classList.add("home-animated");
-        }, 220);
+        }, 300);
         elements.pages.forEach(function (page) {
+          page.classList.remove("page-prewarm");
           page.classList.toggle("active", page.id === pageId);
         });
 
@@ -6816,6 +6870,30 @@ function setupLast20DaysSection() {
       setupStatsAnalysis();
 
       setupGlassSettings();
+      /* v2.1.4 空闲预热主题子树样式：首次展开强制布局曾达
+       * 189ms（CPU 节流模拟），空闲时分片预计算各分组样式，
+       * 展开时只剩首屏布局/绘制。不改 hidden 语义、不闪烁。 */
+      (function prewarmThemeStyles() {
+        var groups = document.querySelectorAll("#themeCollapseBody .theme-group");
+        if (!groups.length) return;
+        var index = 0;
+        var step = function () {
+          if (document.hidden) return;
+          var end = Math.min(groups.length, index + 3);
+          for (; index < end; index += 1) {
+            void window.getComputedStyle(groups[index]).contentVisibility;
+          }
+          if (index < groups.length) schedule();
+        };
+        var schedule = function () {
+          if (typeof window.requestIdleCallback === "function") {
+            window.requestIdleCallback(step, { timeout: 3000 });
+          } else {
+            window.setTimeout(step, 600);
+          }
+        };
+        schedule();
+      })();
       if (window.matchMedia) {
         window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
           if (lastSavedThemeSettings.mode === "system" || themeSettings.mode === "system") {

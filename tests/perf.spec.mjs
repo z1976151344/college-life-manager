@@ -100,3 +100,64 @@ test('顶部融合与滚动降档：背景附件不固定、滚动中底栏模�
   expect(blur).toContain('blur(8px)');
   await page.evaluate(() => document.documentElement.classList.remove('is-scrolling'));
 });
+
+test('v2.1.4 运动中剥离实时模糊、停稳恢复静止玻璃', async ({ page }) => {
+  await openApp(page);
+  await page.waitForTimeout(1000); // 等冷启动开屏结束（播放期间本就降级）
+  const cardBlur = () => page.evaluate(() =>
+    getComputedStyle(document.querySelector('#homePage .hero')).backdropFilter);
+  // 静止：玻璃模糊存在（不降级）
+  expect(await cardBlur()).toContain('blur(');
+  // 滚动中：实时模糊剥离
+  await page.evaluate(() => document.documentElement.classList.add('is-scrolling'));
+  expect(await cardBlur()).toBe('none');
+  await page.evaluate(() => document.documentElement.classList.remove('is-scrolling'));
+  expect(await cardBlur()).toContain('blur(');
+  // 切页动画期间同样剥离，底栏降档 8px
+  await page.evaluate(() => document.documentElement.classList.add('page-animating'));
+  expect(await cardBlur()).toBe('none');
+  const navBlur = await page.evaluate(() =>
+    getComputedStyle(document.querySelector('.bottom-nav')).backdropFilter);
+  expect(navBlur).toContain('blur(8px)');
+  await page.evaluate(() => document.documentElement.classList.remove('page-animating'));
+  expect(await cardBlur()).toContain('blur(');
+});
+
+test('v2.1.4 主题分组屏外跳过渲染且展开后内容完整', async ({ page }) => {
+  await openApp(page);
+  await page.locator('.nav-button[data-page="budgetPage"]').click();
+  await page.locator('#themeToggle').click();
+  await expect(page.locator('#themeCollapseBody')).toBeVisible();
+  const cv = await page.evaluate(() =>
+    getComputedStyle(document.querySelector('.theme-group')).contentVisibility);
+  expect(cv).toBe('auto');
+  // 滚到底部开屏选项仍可达、可选（content-visibility 不丢内容）
+  await page.locator('[data-theme-setting="splashStyle"][data-value="zoom"]').scrollIntoViewIfNeeded();
+  await page.locator('[data-theme-setting="splashStyle"][data-value="zoom"]').click();
+  await expect(page.locator('[data-theme-setting="splashStyle"][data-value="zoom"]'))
+    .toHaveClass(/selected/);
+  await page.locator('#themeCancelButton').click();
+});
+
+test('v2.1.4 快速连点主题展开收起不残留动画类、预绘类切页后清理', async ({ page }) => {
+  await openApp(page);
+  await page.locator('.nav-button[data-page="budgetPage"]').click();
+  for (let i = 0; i < 4; i++) {
+    await page.locator('#themeToggle').click();
+    await page.waitForTimeout(90);
+  }
+  await page.waitForTimeout(700);
+  const state = await page.evaluate(() => ({
+    animating: document.documentElement.classList.contains('theme-animating'),
+    expanded: document.getElementById('themeToggle').getAttribute('aria-expanded'),
+    bodyHidden: document.getElementById('themeCollapseBody').hidden
+  }));
+  expect(state.animating).toBe(false);
+  expect(state.expanded).toBe('false');
+  expect(state.bodyHidden).toBe(true);
+  // 切页后任何页面都不应残留预绘类
+  await page.locator('.nav-button[data-page="statsPage"]').click();
+  await page.waitForTimeout(500);
+  await expect(page.locator('.page.page-prewarm')).toHaveCount(0);
+  await expect(page.locator('#statsPage')).toHaveClass(/active/);
+});

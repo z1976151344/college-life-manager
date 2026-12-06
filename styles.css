@@ -5554,3 +5554,87 @@ html[data-bg-color="custom"][data-bg="stars"] body {
 .theme-preview[data-pv-font-weight="light"] .tp-hero strong { font-weight: 600; }
 .theme-preview[data-pv-font-weight="bold"] .tp-hero strong { font-weight: 850; }
 .theme-preview[data-pv-font-weight="standard"] .tp-hero strong { font-weight: 700; }
+
+/* ============================================================
+   v2.1.4：冲 120fps（Gemini 审计 + CDP trace 实测定位）
+   证据：JS 自身 <15ms，长任务全是 style/layout/paint/raster；
+   卡片早已无实时模糊（流畅度层），真模糊只剩底栏/hero/
+   确认条/输入框/次按钮/徽章。切页 trace Raster 626ms、
+   运动中剥离模糊后 481ms；主题子树首次展开强制布局
+   189ms，.theme-group content-visibility 后 55ms。
+   原则：静止视觉零降级；运动中（滚动/切页/主题展开收起/
+   开屏播放）临时剥离实时模糊，停稳立即恢复。阴影与镜面
+   伪元素不动（切换它们同样触发重绘且恢复时跳变明显）。
+   ============================================================ */
+html.is-scrolling .hero,
+html.is-scrolling .theme-confirm-bar,
+html.is-scrolling .secondary-button,
+html.is-scrolling .text-input,
+html.is-scrolling .amount-input,
+html.is-scrolling .budget-card-status,
+html.is-scrolling .badge,
+html.page-animating .hero,
+html.page-animating .theme-confirm-bar,
+html.page-animating .secondary-button,
+html.page-animating .text-input,
+html.page-animating .amount-input,
+html.page-animating .budget-card-status,
+html.page-animating .badge,
+html.theme-animating .theme-confirm-bar,
+html.splash-playing .hero,
+html.splash-playing .theme-confirm-bar,
+html.splash-home-playing .hero,
+html.splash-home-playing .theme-confirm-bar {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* 切页/开屏期间底栏模糊降档（与滚动中一致），胶囊滑动更便宜 */
+html.page-animating .bottom-nav,
+html.splash-playing .bottom-nav,
+html.splash-home-playing .bottom-nav {
+  -webkit-backdrop-filter: blur(8px) saturate(1.25);
+  backdrop-filter: blur(8px) saturate(1.25);
+}
+html.page-animating[data-glass="none"] .bottom-nav,
+html.splash-playing[data-glass="none"] .bottom-nav,
+html.splash-home-playing[data-glass="none"] .bottom-nav {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* 开屏/切页期间暂停背景光晕漂移（滚动中已有此规则） */
+html.page-animating body::before,
+html.page-animating body::after,
+html.splash-playing body::before,
+html.splash-playing body::after,
+html.splash-home-playing body::before,
+html.splash-home-playing body::after {
+  animation-play-state: paused;
+}
+/* 主题分组屏外跳过渲染：contain-intrinsic-size 按 390px 宽
+   实测高度分档（auto 记住真实渲染高度，字号变化后自适应），
+   首次展开只布局首屏组，滚动时逐组渲染不整树布局。 */
+.theme-group { content-visibility: auto; }
+.theme-group:nth-of-type(2) { contain-intrinsic-size: auto 219px; }
+.theme-group:nth-of-type(3) { contain-intrinsic-size: auto 184px; }
+.theme-group:nth-of-type(4) { contain-intrinsic-size: auto 126px; }
+.theme-group:nth-of-type(5) { contain-intrinsic-size: auto 263px; }
+.theme-group:nth-of-type(6) { contain-intrinsic-size: auto 126px; }
+.theme-group:nth-of-type(7) { contain-intrinsic-size: auto 126px; }
+.theme-group:nth-of-type(8) { contain-intrinsic-size: auto 461px; }
+.theme-group:nth-of-type(9) { contain-intrinsic-size: auto 184px; }
+.theme-group:nth-of-type(10) { contain-intrinsic-size: auto 213px; }
+.theme-group:nth-of-type(11) { contain-intrinsic-size: auto 1000px; }
+.theme-group:nth-of-type(12) { contain-intrinsic-size: auto 763px; }
+.theme-group:nth-of-type(13) { contain-intrinsic-size: auto 345px; }
+/* 空闲预绘非当前页：隐形固定层只为提前布局/栅格化，
+   切页时直接合成已缓存图层；不占文档流、不拦截操作。 */
+.page.page-prewarm {
+  display: block;
+  visibility: hidden;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+  contain: layout style paint;
+}
