@@ -4873,7 +4873,7 @@
         svg += '<polyline fill="none" stroke="' + strokeColor + '" stroke-width="2" points="' + polylinePoints + '"/>';
 
         points.forEach(function (p) {
-          svg += '<circle class="chart-point" cx="' + p.x + '" cy="' + p.y + '" r="3.5" fill="' + strokeColor + '" data-date="' + escapeHtml(p.data.date) + '" data-amount="' + p.data.amount + '" data-count="' + p.data.count + '">';
+          svg += '<circle class="chart-point" cx="' + p.x + '" cy="' + p.y + '" r="3.5" fill="' + strokeColor + '" stroke="transparent" stroke-width="14" tabindex="0" role="button" aria-label="' + escapeHtml(p.data.date) + ' ¥' + formatMoney(p.data.amount) + ' · ' + p.data.count + '笔，点击查看当天明细" data-date="' + escapeHtml(p.data.date) + '" data-amount="' + p.data.amount + '" data-count="' + p.data.count + '">';
           svg += '<title>' + escapeHtml(p.data.date) + ' ¥' + formatMoney(p.data.amount) + ' · ' + p.data.count + '笔</title>';
           svg += '</circle>';
         });
@@ -4924,18 +4924,18 @@
           var dashArray = (ratio * circumference) + " " + circumference;
           var dashOffset = -accum * circumference;
           var col = catColors[c.category] || "#8b7cf6";
-          svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + col + '" stroke-width="' + strokeW + '" stroke-dasharray="' + dashArray + '" stroke-dashoffset="' + dashOffset + '" transform="rotate(-90 ' + cx + ' ' + cy + ')"/>';
+          svg += '<circle class="donut-seg" cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + col + '" stroke-width="' + strokeW + '" stroke-dasharray="' + dashArray + '" stroke-dashoffset="' + dashOffset + '" transform="rotate(-90 ' + cx + ' ' + cy + ')" tabindex="0" role="button" aria-label="' + escapeHtml(c.category) + ' ¥' + formatMoney(c.amount) + '，点击查看子分类" data-category-name="' + escapeHtml(c.category) + '" data-category-amount="' + c.amount + '"/>';
           accum += ratio;
         });
 
-        svg += '<text x="' + cx + '" y="' + (cy - 4) + '" font-size="12" fill="' + donutLabelColor + '" text-anchor="middle">合计</text>';
-        svg += '<text x="' + cx + '" y="' + (cy + 14) + '" font-size="14" font-weight="bold" fill="' + donutTotalColor + '" text-anchor="middle">¥' + formatMoney(totalAmount) + '</text>';
+        svg += '<text x="' + cx + '" y="' + (cy - 4) + '" font-size="12" fill="' + donutLabelColor + '" text-anchor="middle" pointer-events="none">合计</text>';
+        svg += '<text x="' + cx + '" y="' + (cy + 14) + '" font-size="14" font-weight="bold" fill="' + donutTotalColor + '" text-anchor="middle" pointer-events="none">¥' + formatMoney(totalAmount) + '</text>';
         svg += '</svg></div>';
 
         var legendHtml = '<div class="period-metrics">';
         active.forEach(function (c) {
           var col = catColors[c.category] || "#8b7cf6";
-          legendHtml += '<div style="border-left: 4px solid ' + col + ';"><span>' + escapeHtml(c.category) + ' (' + formatPercent(c.percent) + ')</span><strong>¥' + formatMoney(c.amount) + ' (' + c.count + '笔)</strong></div>';
+          legendHtml += '<button type="button" class="donut-legend-item" style="border-left: 4px solid ' + col + ';" aria-expanded="false" aria-label="' + escapeHtml(c.category) + ' ¥' + formatMoney(c.amount) + '，点击查看子分类" data-category-name="' + escapeHtml(c.category) + '" data-category-amount="' + c.amount + '"><span>' + escapeHtml(c.category) + ' (' + formatPercent(c.percent) + ')</span><strong>¥' + formatMoney(c.amount) + ' (' + c.count + '笔)</strong></button>';
         });
         legendHtml += '</div>';
 
@@ -5570,10 +5570,254 @@ function setupLast20DaysSection() {
             accContainer.innerHTML = tableHtml;
           }
         }
+        renderForecastSimulator(forecast);
+      }
+
+      /* ---------- 统计页交互小组件（v2.1.5） ----------
+       * 1) 环形图点选钻取 2) 折线图点选看当天 3) 月底预测模拟器
+       * 只读展示：不改统计口径、不写账单、不写预算、不写 localStorage。
+       * 动画只用 transform/opacity；滑杆只在松手（change）时重算。 */
+      var statsDonutSelectedCategory = null;
+      var statsLineSelectedDate = null;
+      var statsCurrentPeriodItems = [];
+      var statsWidgetsBound = false;
+
+      /* 纯函数：模拟试算。forecast 取 buildMonthForecast 的返回值原样。 */
+      function simulateForecast(forecast, dailyX) {
+        var remaining = forecast.remainingDaysAfterToday;
+        var x = Math.max(0, Number(dailyX) || 0);
+        var simulatedTotal = roundMoney(forecast.ordinarySpent + x * remaining);
+        var simulatedRemaining = roundMoney(forecast.ordinaryAvailable - x * remaining);
+        var simulatedUsage = forecast.livingBudget > 0 ? (simulatedTotal / forecast.livingBudget) * 100 : null;
+        var risk = "正常";
+        if (forecast.ordinaryAvailable < 0) {
+          risk = "已超支";
+        } else if (simulatedRemaining < 0) {
+          risk = "风险";
+        } else if (forecast.livingBudget > 0 && simulatedRemaining < forecast.livingBudget * 0.1) {
+          risk = "关注";
+        }
+        return {
+          dailyX: x,
+          simulatedTotal: simulatedTotal,
+          simulatedRemaining: simulatedRemaining,
+          simulatedUsage: simulatedUsage,
+          risk: risk
+        };
+      }
+
+      function buildDonutDrilldownData(items, category) {
+        var subs = [];
+        var subMap = subcategoryTotals(items);
+        Object.keys(subMap).forEach(function (key) {
+          var sub = subMap[key];
+          if (sub.parent === category) subs.push(sub);
+        });
+        subs.sort(function (a, b) { return b.amount - a.amount; });
+        var records = items.filter(function (item) { return getExpenseGroup(item) === category; })
+          .sort(function (a, b) { return b.date.localeCompare(a.date); })
+          .slice(0, 5);
+        return { subs: subs, records: records };
+      }
+
+      function clearStatsWidgetPanels() {
+        var drill = document.getElementById("statsDonutDrilldown");
+        if (drill) drill.textContent = "";
+        var detail = document.getElementById("statsLineDetail");
+        if (detail) detail.textContent = "";
+      }
+
+      function syncDonutExpanded() {
+        var donut = document.getElementById("statsPeriodDonut");
+        if (!donut) return;
+        var targets = donut.querySelectorAll("[data-category-name]");
+        Array.prototype.forEach.call(targets, function (el) {
+          el.setAttribute("aria-expanded", el.getAttribute("data-category-name") === statsDonutSelectedCategory ? "true" : "false");
+        });
+      }
+
+      function renderDonutDrilldown() {
+        var container = document.getElementById("statsDonutDrilldown");
+        if (!container) return;
+        container.textContent = "";
+        syncDonutExpanded();
+        if (!statsDonutSelectedCategory) return;
+        var data = buildDonutDrilldownData(statsCurrentPeriodItems, statsDonutSelectedCategory);
+        var catTotal = data.subs.reduce(function (sum, sub) { return roundMoney(sum + sub.amount); }, 0);
+        var panel = document.createElement("div");
+        panel.className = "stats-widget-panel";
+        var head = document.createElement("p");
+        head.className = "stats-widget-title";
+        head.textContent = statsDonutSelectedCategory + " · ¥" + formatMoney(catTotal) + "，再点一次收起";
+        panel.appendChild(head);
+        if (data.subs.length === 0) {
+          var empty = document.createElement("p");
+          empty.className = "section-caption";
+          empty.textContent = "这个周期该分类下暂无子分类记录。";
+          panel.appendChild(empty);
+        } else {
+          data.subs.forEach(function (sub) {
+            var row = document.createElement("p");
+            row.className = "section-caption";
+            row.textContent = sub.name + " · ¥" + formatMoney(sub.amount) + " · " + sub.count + " 笔";
+            panel.appendChild(row);
+          });
+        }
+        if (data.records.length > 0) {
+          var recentTitle = document.createElement("p");
+          recentTitle.className = "stats-widget-subtitle";
+          recentTitle.textContent = "最近几笔";
+          panel.appendChild(recentTitle);
+          data.records.forEach(function (item) {
+            var row = document.createElement("p");
+            row.className = "section-caption";
+            row.textContent = item.date + " · " + (item.subcategory || statsDonutSelectedCategory) + " · ¥" + formatMoney(item.amount);
+            panel.appendChild(row);
+          });
+        }
+        container.appendChild(panel);
+      }
+
+      function renderLineDayDetail() {
+        var container = document.getElementById("statsLineDetail");
+        if (!container) return;
+        container.textContent = "";
+        if (!statsLineSelectedDate) return;
+        var dayItems = statsCurrentPeriodItems.filter(function (item) { return item.date === statsLineSelectedDate; });
+        var total = sumExpenses(dayItems);
+        var panel = document.createElement("div");
+        panel.className = "stats-widget-panel";
+        var head = document.createElement("p");
+        head.className = "stats-widget-title";
+        head.textContent = statsLineSelectedDate + " · 共 " + dayItems.length + " 笔 · 合计 ¥" + formatMoney(total) + "，再点一次收起";
+        panel.appendChild(head);
+        appendDayBreakdown(panel, dayItems);
+        container.appendChild(panel);
+      }
+
+      function toggleDonutCategory(category, amount) {
+        if (!(amount > 0)) return;
+        statsDonutSelectedCategory = statsDonutSelectedCategory === category ? null : category;
+        renderDonutDrilldown();
+      }
+
+      function toggleLineDate(dateKey) {
+        statsLineSelectedDate = statsLineSelectedDate === dateKey ? null : dateKey;
+        renderLineDayDetail();
+      }
+
+      function bindStatsWidgets() {
+        if (statsWidgetsBound) return;
+        var donut = document.getElementById("statsPeriodDonut");
+        var line = document.getElementById("statsPeriodLineChart");
+        if (!donut || !line) return;
+        statsWidgetsBound = true;
+        donut.addEventListener("click", function (e) {
+          var target = e.target && e.target.closest ? e.target.closest("[data-category-name]") : null;
+          if (!target) return;
+          toggleDonutCategory(target.getAttribute("data-category-name"), Number(target.getAttribute("data-category-amount") || 0));
+        });
+        donut.addEventListener("keydown", function (e) {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          var target = e.target && e.target.closest ? e.target.closest("[data-category-name]") : null;
+          if (!target) return;
+          e.preventDefault();
+          toggleDonutCategory(target.getAttribute("data-category-name"), Number(target.getAttribute("data-category-amount") || 0));
+        });
+        line.addEventListener("click", function (e) {
+          var point = e.target && e.target.closest ? e.target.closest(".chart-point") : null;
+          if (point) {
+            toggleLineDate(point.getAttribute("data-date"));
+          } else {
+            statsLineSelectedDate = null;
+            renderLineDayDetail();
+          }
+        });
+        line.addEventListener("keydown", function (e) {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          var point = e.target && e.target.closest ? e.target.closest(".chart-point") : null;
+          if (!point) return;
+          e.preventDefault();
+          toggleLineDate(point.getAttribute("data-date"));
+        });
+      }
+
+      function renderForecastSimulator(forecast) {
+        var container = document.getElementById("forecastSimulator");
+        if (!container) return;
+        var defaultDaily = Math.round(Number(forecast.blendedDaily) || 0);
+        var isLastDay = forecast.remainingDaysAfterToday === 0;
+        var maxDaily = Math.max(200, Math.ceil(defaultDaily / 50) * 50);
+        container.innerHTML = "";
+        var box = document.createElement("div");
+        box.className = "forecast-simulator";
+        var title = document.createElement("p");
+        title.className = "stats-widget-title";
+        title.textContent = "试算：如果接下来每天花";
+        box.appendChild(title);
+        var row = document.createElement("div");
+        row.className = "sim-control-row";
+        var slider = document.createElement("input");
+        slider.type = "range";
+        slider.id = "simDailySlider";
+        slider.min = "0";
+        slider.max = String(maxDaily);
+        slider.step = "1";
+        slider.value = String(defaultDaily);
+        slider.setAttribute("aria-label", "如果接下来每天花多少钱");
+        if (isLastDay) slider.disabled = true;
+        row.appendChild(slider);
+        var val = document.createElement("strong");
+        val.id = "simDailyVal";
+        val.textContent = "¥" + defaultDaily;
+        row.appendChild(val);
+        var reset = document.createElement("button");
+        reset.type = "button";
+        reset.id = "simResetBtn";
+        reset.className = "secondary-button";
+        reset.textContent = "重置";
+        if (isLastDay) reset.disabled = true;
+        row.appendChild(reset);
+        box.appendChild(row);
+        var result = document.createElement("div");
+        result.id = "simResultBox";
+        result.className = "sim-result";
+        box.appendChild(result);
+        var note = document.createElement("p");
+        note.className = "section-caption";
+        note.textContent = isLastDay
+          ? "本月最后一天，预测即实际。仅模拟试算，不会改动真实账单与预算。"
+          : "仅模拟试算，不会改动真实账单与预算。松开滑杆后计算。";
+        box.appendChild(note);
+        container.appendChild(box);
+
+        var updateResult = function (dailyX) {
+          var res = simulateForecast(forecast, dailyX);
+          result.textContent = "模拟月底总消费 ¥" + formatMoney(res.simulatedTotal) +
+            " · 预计剩余 " + formatSignedMoney(res.simulatedRemaining) +
+            (res.simulatedUsage === null ? "" : " · 预计使用率 " + formatPercent(res.simulatedUsage)) +
+            " · " + res.risk;
+        };
+        slider.addEventListener("input", function () {
+          val.textContent = "¥" + slider.value;
+        });
+        slider.addEventListener("change", function () {
+          val.textContent = "¥" + slider.value;
+          updateResult(Number(slider.value));
+        });
+        reset.addEventListener("click", function () {
+          slider.value = String(defaultDaily);
+          val.textContent = "¥" + defaultDaily;
+          updateResult(defaultDaily);
+        });
+        updateResult(defaultDaily);
       }
 
       function renderPeriodAnalysis() {
         var now = new Date();
+        statsDonutSelectedCategory = null;
+        statsLineSelectedDate = null;
+        clearStatsWidgetPanels();
         var period = resolveStatsPeriod(now);
         if (!isRealDateKey(period.start) || !isRealDateKey(period.end) || period.start > period.end) {
           setAnalysisText("statsPeriodRange", "开始日期不能晚于结束日期。");
@@ -5815,6 +6059,8 @@ function setupLast20DaysSection() {
             anomaly.appendChild(row);
           });
         }
+        statsCurrentPeriodItems = currentItems;
+        bindStatsWidgets();
       }
 
       function setupPeriodSection() {
