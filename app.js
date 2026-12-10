@@ -5615,7 +5615,11 @@ function setupLast20DaysSection() {
         });
         subs.sort(function (a, b) { return b.amount - a.amount; });
         var records = items.filter(function (item) { return getExpenseGroup(item) === category; })
-          .sort(function (a, b) { return b.date.localeCompare(a.date); })
+          .sort(function (a, b) {
+            var byDate = b.date.localeCompare(a.date);
+            if (byDate !== 0) return byDate;
+            return String(b.createdAt || "").localeCompare(String(a.createdAt || ""));
+          })
           .slice(0, 5);
         return { subs: subs, records: records };
       }
@@ -5636,9 +5640,22 @@ function setupLast20DaysSection() {
         });
       }
 
+      /* v2.1.6：小组件展开/收起瞬间临时剥离玻璃实时模糊（300ms，
+       * 与切页/主题展开的运动降级同 pattern），只影响展开那一帧
+       * 的重光栅，停稳立即恢复；静止视觉与交互行为不变。 */
+      var widgetAnimTimer = null;
+      function pulseWidgetAnimating() {
+        document.documentElement.classList.add("widget-animating");
+        if (widgetAnimTimer) window.clearTimeout(widgetAnimTimer);
+        widgetAnimTimer = window.setTimeout(function () {
+          document.documentElement.classList.remove("widget-animating");
+        }, 300);
+      }
+
       function renderDonutDrilldown() {
         var container = document.getElementById("statsDonutDrilldown");
         if (!container) return;
+        pulseWidgetAnimating();
         container.textContent = "";
         syncDonutExpanded();
         if (!statsDonutSelectedCategory) return;
@@ -5650,6 +5667,34 @@ function setupLast20DaysSection() {
         head.className = "stats-widget-title";
         head.textContent = statsDonutSelectedCategory + " · ¥" + formatMoney(catTotal) + "，再点一次收起";
         panel.appendChild(head);
+        /* v2.1.6 打磨：本分类本月已花 / 预算占比。只读展示，复用已有
+         * 分类预算口径（正餐 = 每日餐饮预算 × 本月天数，其余取对应
+         * 月预算）；周期本身的合计与子分类口径不动。 */
+        var nowForBudget = new Date();
+        var daysInMonth = new Date(nowForBudget.getFullYear(), nowForBudget.getMonth() + 1, 0).getDate();
+        var monthBudgetByCategory = {
+          "正餐": (Number(state.settings.dailyDining) || 0) * daysInMonth,
+          "非正餐": Number(state.settings.nonmeal) || 0,
+          "娱乐消费": Number(state.settings.entertainment) || 0,
+          "学习成长": Number(state.settings.study) || 0,
+          "固定支出": Number(state.settings.fixed) || 0,
+          "应急支出": Number(state.settings.unexpected) || 0
+        };
+        var monthBudget = monthBudgetByCategory[statsDonutSelectedCategory];
+        var budgetData = (typeof monthBudget === "number")
+          ? getCategoryBudgetData(statsDonutSelectedCategory, monthBudget, getMonthExpenses(nowForBudget))
+          : null;
+        var budgetLine = document.createElement("p");
+        budgetLine.className = "section-caption";
+        if (budgetData && budgetData.budgetSet) {
+          budgetLine.textContent = "本月已花 ¥" + formatMoney(budgetData.spent) + " / 预算 ¥" +
+            formatMoney(budgetData.total) + " · 已用 " + formatPercent(budgetData.usageRate) +
+            (budgetData.usageRate > 100
+              ? "（已超支 ¥" + formatMoney(budgetData.spent - budgetData.total) + "）" : "");
+        } else if (budgetData) {
+          budgetLine.textContent = "本月已花 ¥" + formatMoney(budgetData.spent) + " · 未设该分类预算";
+        }
+        if (budgetData) panel.appendChild(budgetLine);
         if (data.subs.length === 0) {
           var empty = document.createElement("p");
           empty.className = "section-caption";
@@ -5681,6 +5726,7 @@ function setupLast20DaysSection() {
       function renderLineDayDetail() {
         var container = document.getElementById("statsLineDetail");
         if (!container) return;
+        pulseWidgetAnimating();
         container.textContent = "";
         if (!statsLineSelectedDate) return;
         var dayItems = statsCurrentPeriodItems.filter(function (item) { return item.date === statsLineSelectedDate; });
@@ -5689,8 +5735,27 @@ function setupLast20DaysSection() {
         panel.className = "stats-widget-panel";
         var head = document.createElement("p");
         head.className = "stats-widget-title";
+        if (dayItems.length === 0) {
+          /* v2.1.6 打磨：当天没记账要明说，不要让人以为是 0 消费。 */
+          head.textContent = statsLineSelectedDate + " · 当天未记账，再点一次收起";
+          panel.appendChild(head);
+          var noRecord = document.createElement("p");
+          noRecord.className = "section-caption";
+          noRecord.textContent = "当天未记账，未记账 ≠ 当天没消费。";
+          panel.appendChild(noRecord);
+          container.appendChild(panel);
+          return;
+        }
         head.textContent = statsLineSelectedDate + " · 共 " + dayItems.length + " 笔 · 合计 ¥" + formatMoney(total) + "，再点一次收起";
         panel.appendChild(head);
+        var maxItem = dayItems.reduce(function (max, item) {
+          return (Number(item.amount) || 0) > (Number(max.amount) || 0) ? item : max;
+        }, dayItems[0]);
+        var maxLine = document.createElement("p");
+        maxLine.className = "section-caption";
+        maxLine.textContent = "最大一笔：" + (maxItem.subcategory || getExpenseGroup(maxItem)) +
+          " · ¥" + formatMoney(maxItem.amount);
+        panel.appendChild(maxLine);
         appendDayBreakdown(panel, dayItems);
         container.appendChild(panel);
       }
@@ -5783,6 +5848,12 @@ function setupLast20DaysSection() {
         result.id = "simResultBox";
         result.className = "sim-result";
         box.appendChild(result);
+        /* v2.1.6 打磨：给一句可执行的建议。上限 = 剩余可支配资金 ÷
+         * 剩余天数（向下取整），只读试算，不写真实账单与预算。 */
+        var advice = document.createElement("p");
+        advice.id = "simAdvice";
+        advice.className = "section-caption";
+        box.appendChild(advice);
         var note = document.createElement("p");
         note.className = "section-caption";
         note.textContent = isLastDay
@@ -5797,6 +5868,20 @@ function setupLast20DaysSection() {
             " · 预计剩余 " + formatSignedMoney(res.simulatedRemaining) +
             (res.simulatedUsage === null ? "" : " · 预计使用率 " + formatPercent(res.simulatedUsage)) +
             " · " + res.risk;
+          if (isLastDay) {
+            advice.textContent = "本月最后一天，预测即实际。";
+          } else if (forecast.ordinaryAvailable < 0) {
+            advice.textContent = "本月已超支 ¥" + formatMoney(-forecast.ordinaryAvailable) +
+              "，接下来每天不花也回不到预算内。";
+          } else {
+            var maxDaily = Math.floor(forecast.ordinaryAvailable / forecast.remainingDaysAfterToday);
+            if (res.simulatedRemaining >= 0) {
+              advice.textContent = "接下来每天控制在 ¥" + maxDaily + " 以内就不会超支。";
+            } else {
+              advice.textContent = "按每天 ¥" + res.dailyX + " 会超支 ¥" +
+                formatMoney(-res.simulatedRemaining) + "，降到每天 ¥" + maxDaily + " 以内就不会超支。";
+            }
+          }
         };
         slider.addEventListener("input", function () {
           val.textContent = "¥" + slider.value;

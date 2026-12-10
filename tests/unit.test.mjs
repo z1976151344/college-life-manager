@@ -30,7 +30,7 @@ function loadServiceWorker(fetchImpl) {
     fetch: fetchImpl,
     caches: {
       open: async () => cache,
-      keys: async () => ['college-life-manager-v56', 'college-life-manager-v57', 'college-life-manager-v58', 'college-life-manager-v59', 'college-life-manager-v60', 'college-life-manager-v2.1.1', 'college-life-manager-v2.1.2', 'college-life-manager-v2.1.3', 'college-life-manager-v2.1.4', 'college-life-manager-v2.1.5', 'other-app-cache'],
+      keys: async () => ['college-life-manager-v56', 'college-life-manager-v57', 'college-life-manager-v58', 'college-life-manager-v59', 'college-life-manager-v60', 'college-life-manager-v2.1.1', 'college-life-manager-v2.1.2', 'college-life-manager-v2.1.3', 'college-life-manager-v2.1.4', 'college-life-manager-v2.1.5', 'college-life-manager-v2.1.6', 'other-app-cache'],
       delete: async (name) => { deletedCaches.push(name); return true; },
       match: async (request) => cache.match(request)
     },
@@ -106,8 +106,8 @@ test('SW: 激活只删本应用旧缓存且不强制刷新任何窗口', async (
   const event = makeEvent(null);
   handlers.activate(event);
   await Promise.all(event.waitPromises);
-  /* v2.1.4→v2.1.5 升级：旧版缓存删除、当前 v2.1.5 与异应用缓存保留 */
-  assert.deepEqual(deletedCaches, ['college-life-manager-v56', 'college-life-manager-v57', 'college-life-manager-v58', 'college-life-manager-v59', 'college-life-manager-v60', 'college-life-manager-v2.1.1', 'college-life-manager-v2.1.2', 'college-life-manager-v2.1.3', 'college-life-manager-v2.1.4']);
+  /* v2.1.5→v2.1.6 升级：旧版缓存删除、当前 v2.1.6 与异应用缓存保留 */
+  assert.deepEqual(deletedCaches, ['college-life-manager-v56', 'college-life-manager-v57', 'college-life-manager-v58', 'college-life-manager-v59', 'college-life-manager-v60', 'college-life-manager-v2.1.1', 'college-life-manager-v2.1.2', 'college-life-manager-v2.1.3', 'college-life-manager-v2.1.4', 'college-life-manager-v2.1.5']);
   assert.equal(wasNavigated(), false);
 });
 
