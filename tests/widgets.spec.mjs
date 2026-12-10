@@ -122,6 +122,55 @@ test('预测模拟器：松手才算，试算不改真实预测', async ({ page 
   await expect(page.locator('#forecastBody')).toContainText('综合预计月底总消费');
 });
 
+test('v2.1.6 打磨：环形图钻取显示本月已花/预算占比', async ({ page }) => {
+  await openApp(page, SEED);
+  await openStats(page);
+  const drill = page.locator('#statsDonutDrilldown');
+  await page.locator('.donut-legend-item[data-category-name="正餐"]').click();
+  const now = new Date();
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const budget = (35 * daysInMonth).toFixed(2);
+  await expect(drill).toContainText('本月已花 ¥30.00 / 预算 ¥' + budget);
+  await expect(drill).toContainText('已用 2.8%');
+  // 固定支出：本月已花 60，预算 120，已用 50%
+  await page.locator('.donut-legend-item[data-category-name="固定支出"]').click();
+  await expect(drill).toContainText('本月已花 ¥60.00 / 预算 ¥120.00');
+  await expect(drill).toContainText('已用 50%');
+});
+
+test('v2.1.6 打磨：折线点选显示最大一笔，未记账当天明说', async ({ page }) => {
+  await openApp(page, SEED);
+  await openStats(page);
+  const detail = page.locator('#statsLineDetail');
+  const todayPoint = page.locator('#statsPeriodLineChart .chart-point[data-date="' + key(0) + '"]');
+  await todayPoint.click();
+  await expect(detail).toContainText('合计 ¥50.00');
+  await expect(detail).toContainText('最大一笔：午餐 · ¥30.00');
+  // 前天没记账：明确写“当天未记账”，不是 0 消费
+  const emptyPoint = page.locator('#statsPeriodLineChart .chart-point[data-date="' + key(-2) + '"]');
+  await emptyPoint.click();
+  await expect(detail).toContainText('当天未记账');
+  await expect(detail).toContainText('未记账 ≠ 当天没消费');
+  await expect(detail).not.toContainText('合计');
+});
+
+test('v2.1.6 打磨：预测模拟器给可执行的每天上限建议', async ({ page }) => {
+  await openApp(page, SEED);
+  await page.locator('.nav-button[data-page="statsPage"]').click();
+  await page.locator('#forecastSectionToggle').click();
+  const now = new Date();
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const remaining = daysInMonth - now.getDate();
+  const maxDaily = Math.floor(1890 / remaining);
+  const advice = page.locator('#simAdvice');
+  await expect(advice).toContainText('接下来每天控制在 ¥' + maxDaily + ' 以内就不会超支');
+  // 每天花 100 超过上限：建议降到上限以内
+  const slider = page.locator('#simDailySlider');
+  await slider.evaluate((el) => { el.value = '100'; el.dispatchEvent(new window.Event('change', { bubbles: true })); });
+  await expect(advice).toContainText('会超支');
+  await expect(advice).toContainText('降到每天 ¥' + maxDaily + ' 以内就不会超支');
+});
+
 test('预测模拟器：月末最后一天滑杆禁用', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 11, 31, 12, 0, 0) });
   await openApp(page, {

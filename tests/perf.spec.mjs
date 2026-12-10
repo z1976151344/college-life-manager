@@ -139,6 +139,63 @@ test('v2.1.4 主题分组屏外跳过渲染且展开后内容完整', async ({ p
   await page.locator('#themeCancelButton').click();
 });
 
+test('v2.1.6 运动中剥离全部玻璃面模糊、停稳恢复静止玻璃', async ({ page }) => {
+  await openApp(page);
+  // 探针用真正带实时模糊的元素：.hero（10px）、.bottom-nav、
+  // .theme-confirm-bar（14px）。注意 .card 等的模糊早已被“流畅度层”
+  // 收敛为半透明底+镜面高光、.app-header 的模糊在 v58 修顶部色带时
+  // 已去掉，静止时本就是 none，不能当探针。
+  // 开屏播放期间 hero 也被剥离，先等开屏退出再测静止值。
+  await page.waitForFunction(() =>
+    !document.documentElement.classList.contains('splash-playing') &&
+    !document.documentElement.classList.contains('splash-home-playing'),
+    null, { timeout: 8000 });
+  const heroBlur = () => page.evaluate(() =>
+    getComputedStyle(document.querySelector('#homePage .hero')).backdropFilter);
+  const navBlur = () => page.evaluate(() =>
+    getComputedStyle(document.querySelector('.bottom-nav')).backdropFilter);
+  const confirmBlur = () => page.evaluate(() =>
+    getComputedStyle(document.querySelector('.theme-confirm-bar')).backdropFilter);
+  // 静止：玻璃模糊存在（不降级）
+  expect(await heroBlur()).toContain('blur(');
+  expect(await navBlur()).toContain('blur(');
+  expect(await confirmBlur()).toContain('blur(');
+  // 切页动画期间：hero 剥离、底栏降档 8px
+  await page.evaluate(() => document.documentElement.classList.add('page-animating'));
+  expect(await heroBlur()).toBe('none');
+  expect(await navBlur()).toContain('blur(8px)');
+  await page.evaluate(() => document.documentElement.classList.remove('page-animating'));
+  expect(await heroBlur()).toContain('blur(');
+  // 主题展开期间确认条剥离
+  await page.evaluate(() => document.documentElement.classList.add('theme-animating'));
+  expect(await confirmBlur()).toBe('none');
+  await page.evaluate(() => document.documentElement.classList.remove('theme-animating'));
+  expect(await confirmBlur()).toContain('blur(');
+});
+
+test('v2.1.6 小组件钻取展开时瞬态降级、停稳恢复且内容正常', async ({ page }) => {
+  await openApp(page);
+  await page.locator('.nav-button[data-page="statsPage"]').click();
+  await page.locator('#periodSectionToggle').click();
+  await expect(page.locator('#periodSectionBody')).not.toHaveAttribute('hidden', '');
+  await page.locator('.donut-legend-item[data-category-name="正餐"]').click();
+  // 展开瞬间（300ms 内）挂上 widget-animating，hero 模糊剥离；先断言再等内容，避免等文本时窗口已过
+  expect(await page.evaluate(() =>
+    document.documentElement.classList.contains('widget-animating'))).toBe(true);
+  const blurDuring = await page.evaluate(() =>
+    getComputedStyle(document.querySelector('#homePage .hero')).backdropFilter);
+  expect(blurDuring).toBe('none');
+  await expect(page.locator('#statsDonutDrilldown')).toContainText('正餐');
+  // 停稳后恢复：类摘掉、模糊回来、钻取内容仍在
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() =>
+    document.documentElement.classList.contains('widget-animating'))).toBe(false);
+  const blurAfter = await page.evaluate(() =>
+    getComputedStyle(document.querySelector('#homePage .hero')).backdropFilter);
+  expect(blurAfter).toContain('blur(');
+  await expect(page.locator('#statsDonutDrilldown')).toContainText('正餐');
+});
+
 test('v2.1.4 快速连点主题展开收起不残留动画类、预绘类切页后清理', async ({ page }) => {
   await openApp(page);
   await page.locator('.nav-button[data-page="budgetPage"]').click();

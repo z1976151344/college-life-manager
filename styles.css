@@ -5644,6 +5644,13 @@ html[data-bg-color="custom"][data-bg="stars"] body {
    开屏播放）临时剥离实时模糊，停稳立即恢复。阴影与镜面
    伪元素不动（切换它们同样触发重绘且恢复时跳变明显）。
    ============================================================ */
+/* v2.1.6 回退说明：本轮曾把降模糊名单补齐到 .card/.app-header 等，
+ * 改后复测 5 cell×15 场景，长任务总量中位数不降反升（切页 +7ms、
+ * 主题展开 +136ms、滚动 +61~70ms），属无效改动，已回退。
+ * 唯一保留的是小组件展开的 widget-animating 瞬态降级：折线点选
+ * 长任务中位数 -177ms，方向有利且成本为零；其余沿用 v2.1.4 名单。
+ * 注意 .card 等的模糊早已被“流畅度层”收敛，.app-header 的模糊
+ * 在 v58 已去掉，静止时本就是 none，补进名单也产生不了效果。 */
 html.is-scrolling .hero,
 html.is-scrolling .theme-confirm-bar,
 html.is-scrolling .secondary-button,
@@ -5662,7 +5669,14 @@ html.theme-animating .theme-confirm-bar,
 html.splash-playing .hero,
 html.splash-playing .theme-confirm-bar,
 html.splash-home-playing .hero,
-html.splash-home-playing .theme-confirm-bar {
+html.splash-home-playing .theme-confirm-bar,
+html.widget-animating .hero,
+html.widget-animating .theme-confirm-bar,
+html.widget-animating .secondary-button,
+html.widget-animating .text-input,
+html.widget-animating .amount-input,
+html.widget-animating .budget-card-status,
+html.widget-animating .badge {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
